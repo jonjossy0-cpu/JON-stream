@@ -1853,7 +1853,7 @@ img.jon-ad-media{
 <style id="jonPhotoHorizontalFitPreview">
 /* Slight adaptive horizontal expansion of the centered original photo, capped before any crop. */
 .jonMediaHeroImage{
- transform:scaleX(var(--jon-photo-horizontal-scale,1))!important;
+ transform:translateY(calc(-1 * var(--jon-photo-vertical-shift,0px))) scaleX(var(--jon-photo-horizontal-scale,1))!important;
  transform-origin:center center!important;
 }
 </style>
@@ -6658,12 +6658,15 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
     const aw=Math.max(0,img.clientWidth-pl-pr),ah=Math.max(0,img.clientHeight-pt-pb);
     const scale=Math.min(aw/img.naturalWidth,ah/img.naturalHeight);
     const baseW=img.naturalWidth*scale,h=img.naturalHeight*scale;
-    /* Expand horizontally only as much as fits inside the frame: never crop the source photo. */
-    const horizontalScale=baseW>0?Math.min(1.06,aw/baseW):1;
+    /* Limit horizontal expansion to 2%, and never exceed the available frame width. */
+    const horizontalScale=baseW>0?Math.min(1.02,aw/baseW):1;
     const w=baseW*horizontalScale;
+    /* Nudge upward only within the available vertical letterbox space, so the photo is never cropped. */
+    const verticalShift=Math.min(Math.max(0,(ah-h)/2),ah*0.02);
     img.style.setProperty("--jon-photo-horizontal-scale",String(horizontalScale));
+    img.style.setProperty("--jon-photo-vertical-shift",verticalShift+"px");
     edgeShade.style.left=(frame.clientLeft+pl+(aw-w)/2)+"px";
-    edgeShade.style.top=(frame.clientTop+pt+(ah-h)/2)+"px";
+    edgeShade.style.top=(frame.clientTop+pt+(ah-h)/2-verticalShift)+"px";
     edgeShade.style.width=w+"px";edgeShade.style.height=h+"px";
    }
    function updateBackdrop(){
