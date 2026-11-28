@@ -1772,8 +1772,6 @@ img.jon-ad-media{
  transform:none!important;background:transparent;
 }
 .jonMediaHeroShade{z-index:2;background:linear-gradient(180deg,rgba(0,0,0,.02),rgba(0,0,0,.28) 78%,rgba(0,0,0,.48))}
-/* Darken the actual contained photo edges, not the outer 16:9 frame. */
-.jonMediaHeroEdgeShade{position:absolute;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 48%,rgba(0,0,0,.18) 72%,rgba(0,0,0,.62) 100%);}
 .jonPhotoFullscreenBtn{
  position:absolute;top:12px;right:12px;z-index:7;width:42px;height:42px;padding:0;
  display:grid;place-items:center;border-radius:13px;
@@ -1935,7 +1933,6 @@ img.jon-ad-media{
   <div class="jonMediaHeroFrame">
     <div class="jonMediaHeroBackdrop" aria-hidden="true"></div>
     <img class="jonMediaHeroImage" data-jon-hero-img="radio" alt="">
-    <div class="jonMediaHeroEdgeShade" aria-hidden="true"></div>
     <div class="jonMediaHeroShade"></div>
     <button type="button" class="jonPhotoFullscreenBtn" aria-label="View photo fullscreen" title="View photo fullscreen">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
@@ -6599,23 +6596,12 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
    const frame=hero.querySelector(".jonMediaHeroFrame");
    const img=hero.querySelector(".jonMediaHeroImage");
    const backdrop=hero.querySelector(".jonMediaHeroBackdrop");
-   const edgeShade=hero.querySelector(".jonMediaHeroEdgeShade");
    const button=hero.querySelector(".jonPhotoFullscreenBtn");
-   if(!frame||!img||!backdrop||!edgeShade||!button||frame.dataset.jonPhotoReady==="1")return;
+   if(!frame||!img||!backdrop||!button||frame.dataset.jonPhotoReady==="1")return;
    frame.dataset.jonPhotoReady="1";
    let hideTimer=null;
    function updateBackdrop(){
     if(img.currentSrc||img.src)backdrop.style.backgroundImage='url("'+String(img.currentSrc||img.src).replace(/"/g,"%22")+'")';
-    updateEdgeShade();
-   }
-   function updateEdgeShade(){
-    if(!img.naturalWidth||!img.naturalHeight)return;
-    const fw=frame.clientWidth,fh=frame.clientHeight,cs=getComputedStyle(img);
-    const pl=parseFloat(cs.paddingLeft)||0,pr=parseFloat(cs.paddingRight)||0,pt=parseFloat(cs.paddingTop)||0,pb=parseFloat(cs.paddingBottom)||0;
-    const aw=Math.max(0,fw-pl-pr),ah=Math.max(0,fh-pt-pb),scale=Math.min(aw/img.naturalWidth,ah/img.naturalHeight);
-    const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
-    edgeShade.style.left=(pl+(aw-w)/2)+"px";edgeShade.style.top=(pt+(ah-h)/2)+"px";
-    edgeShade.style.width=w+"px";edgeShade.style.height=h+"px";
    }
    function showControls(){
     hero.classList.remove("jon-photo-controls-hidden");
@@ -6651,8 +6637,6 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
     }
    }
    img.addEventListener("load",updateBackdrop);
-   if(typeof ResizeObserver!=="undefined"){const observer=new ResizeObserver(updateEdgeShade);observer.observe(frame);observer.observe(img);}
-   else window.addEventListener("resize",updateEdgeShade);
    if(img.complete)updateBackdrop();
    button.addEventListener("click",function(event){event.preventDefault();event.stopPropagation();void toggleFullscreen();});
    ["pointermove","pointerdown","touchstart","mousemove","keydown"].forEach(function(type){
