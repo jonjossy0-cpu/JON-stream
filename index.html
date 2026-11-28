@@ -1743,6 +1743,71 @@ img.jon-ad-media{
 @media(max-width:380px){#tvPlayerBox .jon-player-transport .jon-transport-btn.jon-play-btn{width:62px!important;height:62px!important;min-height:62px!important}}
 @media(prefers-reduced-motion:reduce){#tvPlayerBox .jon-player-transport .jon-transport-btn.jon-play-btn::before,#tvPlayerBox .jon-player-transport .jon-transport-btn.jon-play-btn::after{animation:none!important}}
 </style>
+
+<style id="jonAdvancedPhotoExperienceCSS">
+/* JON Stream Advanced Photo Experience — isolated hero-photo enhancement */
+.jonMediaHeroFrame{isolation:isolate;overflow:hidden;transition:border-color .45s ease,box-shadow .45s ease}
+/* Standard hero canvas: 16:9, while each source photo keeps its own aspect ratio. */
+.jonMediaHeroFrame{aspect-ratio:16/9;height:auto!important;min-height:0;}
+.jonMediaHeroFrame::after{
+ content:"";position:absolute;inset:0;border:1px solid rgba(0,190,255,.72);
+ border-radius:inherit;pointer-events:none;z-index:5;
+ box-shadow:inset 0 0 13px rgba(0,190,255,.22),0 0 13px rgba(0,190,255,.22);
+ animation:jonPhotoEdgeGlow 8s linear infinite;
+}
+@keyframes jonPhotoEdgeGlow{
+ 0%,100%{border-color:rgba(0,190,255,.82);box-shadow:inset 0 0 14px rgba(0,190,255,.22),0 0 15px rgba(0,190,255,.25)}
+ 33%{border-color:rgba(105,91,255,.82);box-shadow:inset 0 0 14px rgba(105,91,255,.2),0 0 16px rgba(105,91,255,.24)}
+ 66%{border-color:rgba(227,27,35,.78);box-shadow:inset 0 0 14px rgba(227,27,35,.18),0 0 15px rgba(227,27,35,.22)}
+}
+.jonMediaHeroBackdrop{
+ position:absolute;inset:-20px;z-index:0;pointer-events:none;
+ background-position:center;background-size:cover;background-repeat:no-repeat;
+ filter:blur(22px) brightness(.42) saturate(1.2);transform:scale(1.08);opacity:.88;
+ transition:opacity .5s ease;
+}
+.jonMediaHeroImage{
+ position:relative;z-index:1;object-fit:contain!important;
+ transform:none!important;background:transparent;
+}
+.jonMediaHeroShade{z-index:2;background:linear-gradient(180deg,rgba(0,0,0,.02),rgba(0,0,0,.28) 78%,rgba(0,0,0,.48))}
+.jonPhotoFullscreenBtn{
+ position:absolute;top:12px;right:12px;z-index:7;width:42px;height:42px;padding:0;
+ display:grid;place-items:center;border-radius:13px;
+ color:#eafaff;background:rgba(5,18,34,.72);
+ border:1px solid rgba(70,205,255,.6);
+ box-shadow:0 0 16px rgba(0,190,255,.22),inset 0 1px rgba(255,255,255,.12);
+ backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+ opacity:1;visibility:visible;transition:opacity .22s ease,transform .22s ease,background .22s ease;
+}
+.jonPhotoFullscreenBtn:hover{transform:translateY(-1px);background:rgba(7,35,58,.9)}
+.jonPhotoFullscreenBtn:focus-visible{outline:2px solid #68dcff;outline-offset:3px}
+.jonPhotoFullscreenBtn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.jonMediaHero.jon-photo-controls-hidden .jonPhotoFullscreenBtn{opacity:0;visibility:hidden;pointer-events:none}
+.jonMediaHeroFrame:fullscreen,.jonMediaHeroFrame.is-photo-fullscreen{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;
+ max-height:none!important;margin:0!important;padding:0!important;border:0!important;
+ border-radius:0!important;background:#020712!important;z-index:2147483000!important;
+ display:grid;place-items:center;overflow:hidden;
+}
+.jonMediaHeroFrame:fullscreen::before,.jonMediaHeroFrame.is-photo-fullscreen::before{border-radius:0}
+.jonMediaHeroFrame:fullscreen .jonMediaHeroBackdrop,.jonMediaHeroFrame.is-photo-fullscreen .jonMediaHeroBackdrop{inset:-35px;filter:blur(34px) brightness(.38) saturate(1.25)}
+.jonMediaHeroFrame:fullscreen .jonMediaHeroImage,.jonMediaHeroFrame.is-photo-fullscreen .jonMediaHeroImage{
+ width:100%!important;height:100%!important;max-width:100vw;max-height:100vh;
+ object-fit:contain!important;padding:clamp(8px,2.2vw,28px);
+}
+.jonMediaHeroFrame:fullscreen .jonMediaHeroBadge,.jonMediaHeroFrame.is-photo-fullscreen .jonMediaHeroBadge{bottom:clamp(16px,3vh,34px);left:clamp(16px,3vw,36px)}
+.jonMediaHeroFrame:fullscreen .jonPhotoFullscreenBtn,.jonMediaHeroFrame.is-photo-fullscreen .jonPhotoFullscreenBtn{top:clamp(14px,3vh,30px);right:clamp(14px,3vw,34px);width:48px;height:48px}
+@media(max-width:600px){
+ .jonPhotoFullscreenBtn{top:9px;right:9px;width:38px;height:38px;border-radius:11px}
+ .jonMediaHeroFrame:fullscreen .jonMediaHeroImage,.jonMediaHeroFrame.is-photo-fullscreen .jonMediaHeroImage{padding:7px}
+}
+@media(prefers-reduced-motion:reduce){
+ .jonMediaHeroFrame::after{animation:none}
+ .jonPhotoFullscreenBtn,.jonMediaHeroFrame{transition:none}
+}
+</style>
+
 </head>
 
 <body>
@@ -1865,8 +1930,12 @@ img.jon-ad-media{
 ===================================================== -->
 <div class="section radio-section active"><div class="jonMediaHero" data-jon-media="radio">
   <div class="jonMediaHeroFrame">
+    <div class="jonMediaHeroBackdrop" aria-hidden="true"></div>
     <img class="jonMediaHeroImage" data-jon-hero-img="radio" alt="">
     <div class="jonMediaHeroShade"></div>
+    <button type="button" class="jonPhotoFullscreenBtn" aria-label="View photo fullscreen" title="View photo fullscreen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+    </button>
     <div class="jonMediaHeroBadge">📻 RADIO</div>
   </div>
 </div>
@@ -1975,8 +2044,12 @@ img.jon-ad-media{
 ===================================================== -->
 <div class="section tv-section"><div class="jonMediaHero" data-jon-media="tv">
   <div class="jonMediaHeroFrame">
+    <div class="jonMediaHeroBackdrop" aria-hidden="true"></div>
     <img class="jonMediaHeroImage" data-jon-hero-img="tv" alt="">
     <div class="jonMediaHeroShade"></div>
+    <button type="button" class="jonPhotoFullscreenBtn" aria-label="View photo fullscreen" title="View photo fullscreen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+    </button>
     <div class="jonMediaHeroBadge">📺 TV</div>
   </div>
 </div>
@@ -6512,5 +6585,75 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 .jon-inbox-gate-primary:focus-visible,.jon-inbox-gate-secondary:focus-visible,.jon-inbox-gate-close:focus-visible{outline:2px solid #7bdcff;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.jon-inbox-gate-card{scroll-behavior:auto}}
 </style>
+
+<script id="jonAdvancedPhotoExperienceJS">
+(function(){
+ "use strict";
+ function init(){
+  document.querySelectorAll(".jonMediaHero").forEach(function(hero){
+   const frame=hero.querySelector(".jonMediaHeroFrame");
+   const img=hero.querySelector(".jonMediaHeroImage");
+   const backdrop=hero.querySelector(".jonMediaHeroBackdrop");
+   const button=hero.querySelector(".jonPhotoFullscreenBtn");
+   if(!frame||!img||!backdrop||!button||frame.dataset.jonPhotoReady==="1")return;
+   frame.dataset.jonPhotoReady="1";
+   let hideTimer=null;
+   function updateBackdrop(){
+    if(img.currentSrc||img.src)backdrop.style.backgroundImage='url("'+String(img.currentSrc||img.src).replace(/"/g,"%22")+'")';
+   }
+   function showControls(){
+    hero.classList.remove("jon-photo-controls-hidden");
+    clearTimeout(hideTimer);
+    hideTimer=setTimeout(function(){
+     if(!button.matches(":focus"))hero.classList.add("jon-photo-controls-hidden");
+    },3000);
+   }
+   function syncFullscreen(){
+    const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame;
+    if(active){frame.classList.add("is-photo-fullscreen");delete frame.dataset.photoFallback;}
+    else if(frame.dataset.photoFallback!=="1"){frame.classList.remove("is-photo-fullscreen");}
+    showControls();
+   }
+   async function toggleFullscreen(){
+    showControls();
+    const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.dataset.photoFallback==="1";
+    if(active){
+     try{
+      if(document.fullscreenElement===frame&&document.exitFullscreen)await document.exitFullscreen();
+      else if(document.webkitFullscreenElement===frame&&document.webkitExitFullscreen)document.webkitExitFullscreen();
+     }catch(_){}
+     frame.classList.remove("is-photo-fullscreen");delete frame.dataset.photoFallback;
+     return;
+    }
+    try{
+     if(frame.requestFullscreen)await frame.requestFullscreen();
+     else if(frame.webkitRequestFullscreen)frame.webkitRequestFullscreen();
+     else throw new Error("Fullscreen API unavailable");
+     frame.classList.add("is-photo-fullscreen");
+    }catch(_){
+     frame.dataset.photoFallback="1";frame.classList.add("is-photo-fullscreen");
+    }
+   }
+   img.addEventListener("load",updateBackdrop);
+   if(img.complete)updateBackdrop();
+   button.addEventListener("click",function(event){event.preventDefault();event.stopPropagation();void toggleFullscreen();});
+   ["pointermove","pointerdown","touchstart","mousemove","keydown"].forEach(function(type){
+    frame.addEventListener(type,showControls,{passive:type==="touchstart"||type==="pointermove"||type==="mousemove"});
+   });
+   window.addEventListener("keydown",function(event){
+    if(event.key==="Escape"&&frame.dataset.photoFallback==="1"){
+     frame.classList.remove("is-photo-fullscreen");delete frame.dataset.photoFallback;showControls();
+    }else if(frame.classList.contains("is-photo-fullscreen"))showControls();
+   });
+   document.addEventListener("fullscreenchange",syncFullscreen);
+   document.addEventListener("webkitfullscreenchange",syncFullscreen);
+   showControls();
+  });
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
+ else init();
+})();
+</script>
+
 </body>
 </html>
