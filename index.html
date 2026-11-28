@@ -1838,6 +1838,18 @@ img.jon-ad-media{
 }
 </style>
 
+
+<style id="jonGentleBackgroundZoomPreview">
+/* Preview-only: subtle 1.05x zoom on the backdrop, never on the original photo. */
+.jonMediaHeroBackdrop{
+ transform:scale(1.05)!important;
+}
+.jonMediaHeroFrame:fullscreen .jonMediaHeroBackdrop,
+.jonMediaHeroFrame.is-photo-fullscreen .jonMediaHeroBackdrop{
+ transform:scale(1.05)!important;
+}
+</style>
+
 </head>
 
 <body>
