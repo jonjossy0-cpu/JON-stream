@@ -1747,6 +1747,8 @@ img.jon-ad-media{
 <style id="jonAdvancedPhotoExperienceCSS">
 /* JON Stream Advanced Photo Experience — isolated hero-photo enhancement */
 .jonMediaHeroFrame{isolation:isolate;overflow:hidden;transition:border-color .45s ease,box-shadow .45s ease}
+/* Standard hero canvas: 16:9, while each source photo keeps its own aspect ratio. */
+.jonMediaHeroFrame{aspect-ratio:16/9;height:auto!important;min-height:0;}
 .jonMediaHeroFrame::after{
  content:"";position:absolute;inset:0;border:1px solid rgba(0,190,255,.72);
  border-radius:inherit;pointer-events:none;z-index:5;
