@@ -6725,8 +6725,8 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
    if(!frame||!img||!toggle||!panel||toggle.dataset.ready==="1")return;
    toggle.dataset.ready="1";
    function setMode(mode){
-    img.style.objectFit=mode==="cover"?"cover":mode==="fill"?"fill":"contain";
-    img.style.transform=mode==="zoom"?"scale(1.22)":"none";
+    img.style.setProperty("object-fit",mode==="cover"?"cover":mode==="fill"?"fill":"contain","important");
+    img.style.setProperty("transform",mode==="zoom"?"scale(1.22)":"none","important");
     panel.querySelectorAll("[data-photo-mode]").forEach(function(button){button.setAttribute("aria-pressed",button.dataset.photoMode===mode?"true":"false")});
    }
    toggle.addEventListener("click",function(event){
