@@ -1357,6 +1357,72 @@ img.jon-ad-media{
 @media(prefers-reduced-motion:reduce){.jon-radio-art-ring,.jon-radio-equalizer i,.jon-live-dot{animation:none!important}}
 </style>
 
+<style id="jonRadioGlassTransportCSS">
+/* JON Radio glass transport: Previous / Play-Pause / Next. Existing stream logic is unchanged. */
+.radio-section .player.jon-radio-player-premium .jon-radio-transport{
+ position:relative;display:flex;align-items:center;justify-content:center;gap:clamp(18px,5vw,34px);
+ width:100%;margin:17px auto 12px;padding:10px 8px 13px;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport button{
+ position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;gap:3px;flex:0 0 auto;padding:0;
+ color:#f4fbff;border-radius:50%;border:1px solid rgba(130,205,255,.55);
+ background:
+  radial-gradient(circle at 28% 18%,rgba(255,255,255,.48),transparent 27%),
+  radial-gradient(circle at 72% 85%,rgba(0,178,255,.23),transparent 48%),
+  linear-gradient(145deg,rgba(31,75,112,.78),rgba(8,20,39,.88) 55%,rgba(49,20,43,.82));
+ -webkit-backdrop-filter:blur(18px) saturate(165%);backdrop-filter:blur(18px) saturate(165%);
+ box-shadow:inset 0 1px 2px rgba(255,255,255,.38),inset 0 -8px 18px rgba(0,0,0,.25),0 0 13px rgba(0,145,255,.32),0 0 22px rgba(227,27,35,.14);
+ transition:transform .2s ease,box-shadow .3s ease,border-color .3s ease;
+ animation:jonRadioGlassGlow 4.2s ease-in-out infinite;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport button::before{
+ content:"";position:absolute;inset:5px;border-radius:50%;z-index:-1;
+ border:1px solid rgba(255,255,255,.16);
+ background:linear-gradient(145deg,rgba(255,255,255,.13),transparent 42%,rgba(0,190,255,.08));
+ box-shadow:inset 0 1px 7px rgba(255,255,255,.12);
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport button::after{
+ content:"";position:absolute;left:18%;top:10%;width:42%;height:19%;border-radius:50%;
+ background:rgba(255,255,255,.22);filter:blur(5px);transform:rotate(-28deg);pointer-events:none;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport .jon-radio-skip-btn{
+ width:62px;height:62px;border-color:rgba(67,174,255,.65);
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport .jon-radio-play-toggle{
+ width:88px;height:88px;border-width:1.5px;border-color:rgba(255,89,111,.78);
+ box-shadow:inset 0 1px 3px rgba(255,255,255,.48),inset 0 -10px 20px rgba(0,0,0,.28),0 0 16px rgba(0,145,255,.42),0 0 28px rgba(227,27,35,.3),0 0 46px rgba(0,145,255,.14);
+ animation:jonRadioGlassGlow 3.4s ease-in-out infinite;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport button:hover{
+ transform:translateY(-2px) scale(1.035);border-color:rgba(255,255,255,.82);
+ box-shadow:inset 0 1px 3px rgba(255,255,255,.5),0 0 18px rgba(0,160,255,.48),0 0 28px rgba(227,27,35,.28);
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport button:active{transform:scale(.94)}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport button:focus-visible{
+ outline:2px solid #75d8ff;outline-offset:4px;
+}
+.jon-radio-transport-icon{font-size:22px;line-height:1;text-shadow:0 0 10px rgba(95,201,255,.7)}
+.jon-radio-play-icon{font-size:29px;line-height:1;font-weight:900;text-shadow:0 0 13px rgba(255,255,255,.65),0 0 18px rgba(0,174,255,.7)}
+.jon-radio-transport button small{font-size:8px;line-height:1;font-weight:900;letter-spacing:1.1px;color:#cfeaff}
+.jon-radio-play-toggle small{font-size:9px;letter-spacing:1.5px;color:#fff}
+.radio-section .player.jon-radio-player-premium .jon-radio-secondary-controls{display:flex;gap:9px;margin-top:8px}
+.radio-section .player.jon-radio-player-premium .jon-radio-secondary-controls button{flex:1;min-height:43px}
+@keyframes jonRadioGlassGlow{
+ 0%,100%{filter:hue-rotate(0deg);box-shadow:inset 0 1px 2px rgba(255,255,255,.38),inset 0 -8px 18px rgba(0,0,0,.25),0 0 13px rgba(0,145,255,.34),0 0 22px rgba(227,27,35,.13)}
+ 50%{filter:hue-rotate(-9deg);box-shadow:inset 0 1px 2px rgba(255,255,255,.42),inset 0 -8px 18px rgba(0,0,0,.25),0 0 13px rgba(227,27,35,.38),0 0 24px rgba(0,145,255,.25)}
+}
+@media(max-width:520px){
+ .radio-section .player.jon-radio-player-premium .jon-radio-transport{gap:clamp(16px,7vw,27px);margin:14px auto 10px;padding:8px 4px 11px}
+ .radio-section .player.jon-radio-player-premium .jon-radio-transport .jon-radio-skip-btn{width:56px;height:56px}
+ .radio-section .player.jon-radio-player-premium .jon-radio-transport .jon-radio-play-toggle{width:78px;height:78px}
+ .jon-radio-transport-icon{font-size:20px}.jon-radio-play-icon{font-size:26px}
+}
+@media(prefers-reduced-motion:reduce){
+ .radio-section .player.jon-radio-player-premium .jon-radio-transport button{animation:none!important;transition:none}
+}
+</style>
+
 <style id="jonRadioMoreBlueRedGlowCSS">
 /* Premium MORE button: sculpted shape with alternating electric blue/red glow */
 .radio-section .player.jon-radio-player-premium .buttons .more-control-btn{
@@ -2020,9 +2086,20 @@ img.jon-ad-media{
    <button onclick="toggleMute()" id="muteBtn">🔊</button>
   </div>
 
-  <div class="buttons">
-   <button onclick="playCurrent()">▶ PLAY</button>
-   <button onclick="pauseRadio()">⏸ PAUSE</button>
+  <div class="jon-radio-transport" role="group" aria-label="Radio station playback controls">
+   <button type="button" class="jon-radio-skip-btn" onclick="previousStation()" aria-label="Previous station">
+    <span class="jon-radio-transport-icon" aria-hidden="true">⏮</span><small>PREV</small>
+   </button>
+   <button type="button" class="jon-radio-play-toggle" id="radioPlayToggle" onclick="toggleRadioPlayback()" aria-label="Play radio" aria-pressed="false">
+    <span class="jon-radio-play-icon" id="radioPlayToggleIcon" aria-hidden="true">▶</span>
+    <small id="radioPlayToggleLabel">PLAY</small>
+   </button>
+   <button type="button" class="jon-radio-skip-btn" onclick="nextStation()" aria-label="Next station">
+    <span class="jon-radio-transport-icon" aria-hidden="true">⏭</span><small>NEXT</small>
+   </button>
+  </div>
+
+  <div class="buttons jon-radio-secondary-controls">
    <button class="stop" onclick="stopRadio()">⏹ STOP</button>
    <button type="button" class="more-control-btn" onclick="toggleMoreControls('radio')" aria-expanded="false" id="radioMoreBtn">⋯ MORE</button>
   </div>
@@ -2481,7 +2558,42 @@ function stopRadio(){
  nowPlaying.innerHTML="Radio stopped";
  renderRadioStationIdentity(null);
  radioStatus.innerHTML="⚪ Stopped";
+ updateRadioTransportButton();
 }
+
+function updateRadioTransportButton(){
+ const button=document.getElementById("radioPlayToggle");
+ const icon=document.getElementById("radioPlayToggleIcon");
+ const label=document.getElementById("radioPlayToggleLabel");
+ if(!button||!icon||!label)return;
+ const isPlaying=!radioPlayer.paused&&!radioPlayer.ended;
+ icon.textContent=isPlaying?"Ⅱ":"▶";
+ label.textContent=isPlaying?"PAUSE":"PLAY";
+ button.setAttribute("aria-label",isPlaying?"Pause radio":"Play radio");
+ button.setAttribute("aria-pressed",isPlaying?"true":"false");
+}
+
+function toggleRadioPlayback(){
+ if(radioPlayer.paused||radioPlayer.ended)playCurrent();
+ else pauseRadio();
+ updateRadioTransportButton();
+}
+
+function stepRadioStation(direction){
+ if(!Array.isArray(stations)||!stations.length)return;
+ const currentIndex=currentStation?stations.indexOf(currentStation):-1;
+ const nextIndex=currentIndex<0
+  ?(direction>0?0:stations.length-1)
+  :(currentIndex+direction+stations.length)%stations.length;
+ selectStation(nextIndex);
+}
+
+function previousStation(){stepRadioStation(-1)}
+function nextStation(){stepRadioStation(1)}
+
+radioPlayer.addEventListener("playing",updateRadioTransportButton);
+radioPlayer.addEventListener("pause",updateRadioTransportButton);
+radioPlayer.addEventListener("ended",updateRadioTransportButton);
 
 radioPlayer.addEventListener("playing",()=>{
  const radioBox=document.querySelector(".radio-section .player");
