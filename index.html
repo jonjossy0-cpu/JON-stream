@@ -1808,6 +1808,17 @@ img.jon-ad-media{
 }
 </style>
 
+
+<style id="jonAdvancedPhotoDarkBackdropPreview">
+/* Preview-only: deepen the extended side background without darkening or altering the original center photo. */
+.jonMediaHeroBackdrop{
+  filter:blur(22px) brightness(.30) saturate(1.12)!important;
+}
+.jonMediaHeroFrame:fullscreen .jonMediaHeroBackdrop,
+.jonMediaHeroFrame.is-photo-fullscreen .jonMediaHeroBackdrop{
+  filter:blur(34px) brightness(.24) saturate(1.12)!important;
+}
+</style>
 </head>
 
 <body>
