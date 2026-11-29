@@ -1808,6 +1808,33 @@ img.jon-ad-media{
 }
 </style>
 
+<style id="jonFullscreenBackgroundFillPreview">
+/* Preview only: fill the fullscreen canvas while preserving the original photo. */
+.jonMediaHeroFrame:fullscreen .jonMediaHeroBackdrop,
+.jonMediaHeroFrame.is-photo-fullscreen .jonMediaHeroBackdrop{
+  inset:-4% -6% !important;
+  background-position:center !important;
+  background-size:cover !important;
+  background-repeat:no-repeat !important;
+  filter:blur(8px) brightness(.34) saturate(1.12) !important;
+  transform:scaleX(1.10) !important;
+  opacity:1 !important;
+}
+.jonMediaHeroFrame:fullscreen .jonMediaHeroImage,
+.jonMediaHeroFrame.is-photo-fullscreen .jonMediaHeroImage{
+  width:100% !important;
+  height:100% !important;
+  max-width:100vw !important;
+  max-height:100vh !important;
+  object-fit:contain !important;
+  padding:clamp(6px,1.2vw,14px) !important;
+}
+.jonMediaHeroFrame:fullscreen .jonMediaHeroShade,
+.jonMediaHeroFrame.is-photo-fullscreen .jonMediaHeroShade{
+  background:linear-gradient(180deg,rgba(0,0,0,.04),rgba(0,0,0,.16)) !important;
+}
+</style>
+
 </head>
 
 <body>
