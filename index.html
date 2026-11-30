@@ -4907,7 +4907,7 @@ body.jon-ad-visible{padding-bottom:85px}
     try{localStorage.setItem(notificationReadKey,JSON.stringify(Array.from(read).slice(-300)));}catch(_){}
     updateUnreadBadge();
   }
-  function renderNotificationCard(){
+  function renderNotificationCard(markRead){
     if(!notificationItems.length){
       panel.innerHTML='<div class="jon-notify-card"><b>No notifications</b></div>';
       return;
@@ -4926,14 +4926,14 @@ body.jon-ad-visible{padding-bottom:85px}
           '<button type="button" class="jon-notify-arrow" data-notify-next aria-label="Next notification" title="Next" '+(notificationIndex===notificationItems.length-1?'disabled':'')+'>›</button>'+
         '</div>'+
       '</div>';
-    markCurrentNotificationRead();
+    if(markRead)markCurrentNotificationRead();
   }
   function moveNotification(step){
     if(!notificationItems.length)return;
     const next=notificationIndex+step;
     if(next<0||next>=notificationItems.length)return;
     notificationIndex=next;
-    renderNotificationCard();
+    renderNotificationCard(true);
   }
   function renderNotifications(items){
     const previous=notificationItems[notificationIndex];
@@ -4942,13 +4942,13 @@ body.jon-ad-visible{padding-bottom:85px}
     const preservedIndex=previousKey?notificationItems.findIndex(x=>notificationKey(x)===previousKey):-1;
     notificationIndex=preservedIndex>=0?preservedIndex:0;
     updateUnreadBadge();
-    renderNotificationCard();
+    if(panel.style.display==='block')renderNotificationCard(false);
   }
 
   bell.addEventListener('click',()=>{
     const opening=panel.style.display!=='block';
     panel.style.display=opening?'block':'none';
-    if(opening)renderNotificationCard();
+    if(opening)renderNotificationCard(true);
   });
   panel.addEventListener('click',event=>{
     const previous=event.target.closest('[data-notify-prev]');
@@ -4956,7 +4956,7 @@ body.jon-ad-visible{padding-bottom:85px}
     if(previous){event.preventDefault();moveNotification(-1);}
     else if(next){event.preventDefault();moveNotification(1);}
   });
-  panel.addEventListener('keydown',event=>{
+  document.addEventListener('keydown',event=>{
     if(panel.style.display!=='block'||event.altKey||event.ctrlKey||event.metaKey)return;
     if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
     if(event.target.matches('input,textarea,select,[contenteditable="true"]'))return;
