@@ -886,7 +886,7 @@ audio,video{
 @media(prefers-reduced-motion:reduce){.jon-profile-avatar-character,.jon-profile-avatar-wrap.jon-character-change .jon-profile-avatar-character{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.jon-profile-trigger.jon-profile-premium{animation:none}}
 </style>
-<style id="jonGithubMediaFix">.jonMediaHeroImage{visibility:visible!important}.jonMediaHeroImage.show{visibility:visible!important;opacity:1!important}.jon-ad-media{visibility:visible!important}</style>
+<style id="jonGithubMediaFix">.jonMediaHeroImage{visibility:visible!important}.jonMediaHeroImage.show{visibility:visible!important}.jon-ad-media{visibility:visible!important}</style>
 <style id="jonLandscapeReadMoreFix">
 /* JON additive fix: keep Read More / Read Less usable in landscape. */
 @media (orientation:landscape){
@@ -945,9 +945,10 @@ audio,video{
  pointer-events:none;z-index:3;
 }
 .jonMediaHeroImage{
- width:100%;height:100%;object-fit:cover;display:block;
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
  opacity:0;transform:none;
- transition:opacity .28s ease;
+ transition:opacity .85s ease;
+ will-change:opacity;
 }
 .jonMediaHeroImage.show{opacity:1;transform:none}
 .jonMediaHeroShade{
@@ -5050,12 +5051,27 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
 <script id="jonProfessionalMediaJS">
 (function(){
  "use strict";
- let list=[],idx=0,timer=null;
+ let list=[],idx=0,timer=null,activeUrl="",nextReady=null,runId=0;
+ const FADE_MS=850;
  const images={
   radio:document.querySelector('[data-jon-hero-img="radio"]'),
   tv:document.querySelector('[data-jon-hero-img="tv"]')
  };
+ const targets=Object.values(images).filter(Boolean);
  function ok(u){try{const x=new URL(u);return x.protocol==="http:"||x.protocol==="https:"}catch(e){return false}}
+ function preload(url){
+  return new Promise((resolve,reject)=>{
+   const image=new Image();let settled=false;
+   const done=async()=>{if(settled)return;settled=true;try{if(image.decode)await image.decode()}catch(_){}resolve(image)};
+   image.decoding="async";image.onload=done;image.onerror=()=>{if(!settled){settled=true;reject(new Error("Image preload failed"))}};
+   image.src=url;if(image.complete&&image.naturalWidth>0)void done();
+  });
+ }
+ function warmNext(){
+  if(list.length<2){nextReady=null;return}
+  const url=list[(idx+1)%list.length].url;
+  nextReady=url===activeUrl?Promise.resolve(null):preload(url).catch(()=>null);
+ }
  async function setList(remote){
   const raw=Array.isArray(remote?.backgrounds)?remote.backgrounds.filter(x=>x&&x.enabled!==false):[];
   const next=[];
@@ -5074,33 +5090,53 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
    if(url)next.push({url,seconds:Math.max(1,Number(x.seconds||x.duration||x.durationSeconds)||5)});
   }
   if(JSON.stringify(next)===JSON.stringify(list)){
-   if(list.length&&!Object.values(images).some(img=>img&&img.getAttribute("src")))show();
+   if(list.length&&!activeUrl)void showInitial(runId);
    return;
   }
-  list=next;idx=0;clearTimeout(timer);show();
+  list=next;idx=0;activeUrl="";nextReady=null;clearTimeout(timer);
+  const id=++runId;if(list.length)void showInitial(id);
  }
- function show(){
+ async function showInitial(id){
   if(!list.length)return;
   const item=list[idx];
-  let pending=0,failed=false;
-  const targets=Object.values(images).filter(Boolean);
+  try{
+   await preload(item.url);
+   if(id!==runId||!list.length)return;
+   targets.forEach(img=>{img.src=item.url;img.classList.add("show");img.style.opacity="1"});
+   activeUrl=item.url;warmNext();schedule(id,item.seconds);
+  }catch(_){skip(id)}
+ }
+ function schedule(id,seconds){
+  clearTimeout(timer);if(list.length>1)timer=setTimeout(()=>{if(id===runId)void advance(id)},seconds*1000);
+ }
+ async function advance(id){
+  if(id!==runId||!list.length)return;
+  const nextIndex=(idx+1)%list.length,item=list[nextIndex];
+  let ready=nextReady;if(!ready||item.url===activeUrl)ready=preload(item.url).catch(()=>null);
+  const loaded=await ready;if(id!==runId)return;if(!loaded){skip(id);return}
+  const overlays=[];
   targets.forEach(img=>{
-   img.classList.remove("show");
-   img.onload=function(){img.classList.add("show")};
-   img.onerror=function(){
-    img.classList.remove("show");
-    if(!failed){failed=true;clearTimeout(timer);if(list.length>1){idx=(idx+1)%list.length;show()}}
-   };
-   img.src=item.url;
-   if(img.complete&&img.naturalWidth>0)img.classList.add("show");
+   const layer=img.cloneNode(false);layer.removeAttribute("id");layer.classList.remove("show");
+   layer.onload=null;layer.onerror=null;layer.src=item.url;
+   Object.assign(layer.style,{position:"absolute",inset:"0",width:"100%",height:"100%",objectFit:getComputedStyle(img).objectFit,opacity:"0",zIndex:"1",transition:"opacity "+FADE_MS+"ms ease, transform 6s ease",pointerEvents:"none"});
+   img.parentNode.appendChild(layer);overlays.push({img,layer});
   });
-  clearTimeout(timer);
-  if(list.length>1)timer=setTimeout(()=>{idx=(idx+1)%list.length;show()},item.seconds*1000);
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  if(id!==runId){overlays.forEach(x=>x.layer.remove());return}
+  overlays.forEach(({img,layer})=>{img.style.transition="opacity "+FADE_MS+"ms ease";img.style.opacity="0";layer.style.opacity="1";layer.classList.add("show")});
+  setTimeout(()=>{
+   if(id!==runId){overlays.forEach(x=>x.layer.remove());return}
+   overlays.forEach(({img,layer})=>{img.src=item.url;img.classList.add("show");img.style.opacity="1";layer.remove()});
+   idx=nextIndex;activeUrl=item.url;warmNext();schedule(id,item.seconds);
+  },FADE_MS+40);
+ }
+ function skip(id){
+  if(id!==runId||!list.length)return;clearTimeout(timer);
+  if(list.length===1)return;idx=(idx+1)%list.length;nextReady=null;
+  const nextId=++runId;void showInitial(nextId);
  }
  function receive(event){void setList(event&&event.detail)}
  window.addEventListener("jon-firebase-data",receive);
- // Also read the already-loaded public data in case its first event fired
- // before this slideshow listener was registered.
  if(window.__JON_FIREBASE_DATA)void setList(window.__JON_FIREBASE_DATA);
 })();
 </script><script id="jonTVFavoriteRestoreJS">
