@@ -122,6 +122,13 @@ public class MainActivity extends Activity {
                 Uri uri=request.getUrl();
                 String url=uri.toString();
                 if(url.startsWith(HOME)) return false;
+                // Keep the official JON Stream Inbox inside the APK WebView.
+                // Only this exact HTTPS host is trusted; other external links
+                // continue to open in the user's external browser as before.
+                if ("https".equalsIgnoreCase(uri.getScheme()) &&
+                    "jon-stream-inbox.vercel.app".equalsIgnoreCase(uri.getHost())) {
+                    return false;
+                }
                 try { startActivity(new Intent(Intent.ACTION_VIEW,uri)); return true; }
                 catch(Exception ignored) { return false; }
             }
