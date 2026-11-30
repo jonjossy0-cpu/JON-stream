@@ -1823,16 +1823,19 @@ img.jon-ad-media{
 .jonMediaHeroFrame:fullscreen .jonPhotoAdjustPanel,.jonMediaHeroFrame.is-photo-fullscreen .jonPhotoAdjustPanel{top:clamp(70px,10vh,88px);left:clamp(14px,3vw,34px)}
 @media(max-width:600px){.jonPhotoAdjustToggle{top:9px;left:9px;width:38px;height:38px}.jonPhotoAdjustPanel{top:54px;left:9px}}
 
-.jonPhotoTransitionToggle{position:absolute;bottom:12px;left:12px;z-index:8;width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:13px;color:#eafaff;background:rgba(5,18,34,.76);border:1px solid rgba(70,205,255,.62);box-shadow:0 0 15px rgba(0,160,255,.2),inset 0 1px rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:opacity .22s ease,transform .22s ease}
+.jonPhotoTransitionToggle{position:absolute;bottom:12px;right:12px;z-index:8;width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:13px;color:#eafaff;background:rgba(5,18,34,.76);border:1px solid rgba(70,205,255,.62);box-shadow:0 0 15px rgba(0,160,255,.2),inset 0 1px rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:opacity .22s ease,transform .22s ease}
+.jonPhotoTransitionToggle:focus-visible,.jonPhotoTransitionPanel button:focus-visible{outline:2px solid #78dcff;outline-offset:3px;box-shadow:0 0 0 4px rgba(0,150,255,.2),0 0 16px rgba(0,190,255,.3)}
+.jonPhotoTransitionToggle{touch-action:manipulation;cursor:pointer}
+.jonPhotoTransitionPanel button{cursor:pointer;touch-action:manipulation}
 .jonPhotoTransitionToggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.jonPhotoTransitionPanel{position:absolute;bottom:62px;left:12px;z-index:9;display:flex;flex-wrap:wrap;gap:7px;max-width:min(340px,calc(100% - 24px));padding:9px;border:1px solid rgba(73,190,255,.5);border-radius:15px;background:rgba(5,18,34,.9);box-shadow:0 12px 32px rgba(0,0,0,.38),0 0 18px rgba(0,145,255,.18);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.jonPhotoTransitionPanel{position:absolute;bottom:62px;right:12px;left:auto;z-index:9;display:flex;flex-wrap:wrap;gap:7px;max-width:min(340px,calc(100% - 24px));padding:9px;border:1px solid rgba(73,190,255,.5);border-radius:15px;background:rgba(5,18,34,.9);box-shadow:0 12px 32px rgba(0,0,0,.38),0 0 18px rgba(0,145,255,.18);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .jonPhotoTransitionPanel[hidden]{display:none!important}
 .jonPhotoTransitionPanel button{min-width:82px;min-height:36px;padding:7px 10px;border-radius:10px;color:#eafaff;background:linear-gradient(145deg,#173451,#101d31);border:1px solid rgba(90,177,230,.35);font-size:11px;font-weight:900}
 .jonPhotoTransitionPanel button[aria-pressed="true"]{color:#fff;border-color:#55caff;background:linear-gradient(120deg,#087fc7,#1455b7 65%,#a7192b);box-shadow:0 0 13px rgba(0,160,255,.25)}
 .jonMediaHero.jon-photo-controls-hidden .jonPhotoTransitionToggle,.jonMediaHero.jon-photo-controls-hidden .jonPhotoTransitionPanel{opacity:0;visibility:hidden;pointer-events:none}
-.jonMediaHeroFrame:fullscreen .jonPhotoTransitionToggle,.jonMediaHeroFrame.is-photo-fullscreen .jonPhotoTransitionToggle{bottom:clamp(14px,3vh,30px);left:clamp(14px,3vw,34px);width:48px;height:48px}
-.jonMediaHeroFrame:fullscreen .jonPhotoTransitionPanel,.jonMediaHeroFrame.is-photo-fullscreen .jonPhotoTransitionPanel{bottom:clamp(70px,10vh,88px);left:clamp(14px,3vw,34px)}
-@media(max-width:600px){.jonPhotoTransitionToggle{bottom:9px;left:9px;width:38px;height:38px}.jonPhotoTransitionPanel{bottom:54px;left:9px}}
+.jonMediaHeroFrame:fullscreen .jonPhotoTransitionToggle,.jonMediaHeroFrame.is-photo-fullscreen .jonPhotoTransitionToggle{bottom:clamp(14px,3vh,30px);right:clamp(14px,3vw,34px);width:48px;height:48px}
+.jonMediaHeroFrame:fullscreen .jonPhotoTransitionPanel,.jonMediaHeroFrame.is-photo-fullscreen .jonPhotoTransitionPanel{bottom:clamp(70px,10vh,88px);right:clamp(14px,3vw,34px);left:auto}
+@media(max-width:600px){.jonPhotoTransitionToggle{bottom:9px;right:9px;width:40px;height:40px}.jonPhotoTransitionPanel{bottom:56px;right:9px;left:auto}}
 @media(prefers-reduced-motion:reduce){.jonPhotoTransitionToggle{transition:none}}
 @media(prefers-reduced-motion:reduce){.jonPhotoAdjustToggle{transition:none}}
 </style>
@@ -7044,6 +7047,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
+</script>
 
 <script id="jonPhotoTransitionControlsJS">
 (function(){
@@ -7061,63 +7065,76 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
   return lowMemory||reduced?250:450;
  }
  function applyImage(img){
-  if(!img||!img.matches(".jonMediaHeroImage"))return;
-  img.style.transition="opacity "+duration()+"ms ease";
+  if(img&&img.matches&&img.matches(".jonMediaHeroImage"))img.style.transition="opacity "+duration()+"ms ease";
  }
  function sync(){
   document.querySelectorAll(".jonMediaHero").forEach(hero=>{
-   hero.querySelectorAll("[data-jon-transition]").forEach(button=>{
-    button.setAttribute("aria-pressed",button.dataset.jonTransition===selected?"true":"false");
-   });
+   hero.querySelectorAll("[data-jon-transition]").forEach(button=>button.setAttribute("aria-pressed",button.dataset.jonTransition===selected?"true":"false"));
    const toggle=hero.querySelector(".jonPhotoTransitionToggle");
    if(toggle)toggle.title="Transition: "+labels[selected];
   });
   document.querySelectorAll(".jonMediaHeroFrame .jonMediaHeroImage").forEach(applyImage);
  }
- function set(value,save){
-  if(!valid.includes(value))value="auto";
-  selected=value;
-  if(save){try{localStorage.setItem(storageKey,value)}catch(_){}}
+ function set(value){
+  selected=valid.includes(value)?value:"auto";
+  try{localStorage.setItem(storageKey,selected)}catch(_){}
   sync();
  }
  function init(){
   selected=read();
-  sync();
   document.querySelectorAll(".jonMediaHero").forEach(hero=>{
    const frame=hero.querySelector(".jonMediaHeroFrame");
    const toggle=hero.querySelector(".jonPhotoTransitionToggle");
    const panel=hero.querySelector(".jonPhotoTransitionPanel");
    if(!frame||!toggle||!panel||toggle.dataset.ready==="1")return;
    toggle.dataset.ready="1";
-   toggle.addEventListener("click",event=>{
-    event.preventDefault();event.stopPropagation();
-    const open=panel.hidden;panel.hidden=!open;
-    toggle.setAttribute("aria-expanded",open?"true":"false");
+   function closePanel(){panel.hidden=true;toggle.setAttribute("aria-expanded","false")}
+   function openPanel(){
+    panel.hidden=false;toggle.setAttribute("aria-expanded","true");
     hero.classList.remove("jon-photo-controls-hidden");
     frame.dispatchEvent(new Event("pointerdown",{bubbles:true}));
+    const active=panel.querySelector('[data-jon-transition="'+selected+'"]')||panel.querySelector("button");
+    if(active)active.focus({preventScroll:true});
+   }
+   toggle.addEventListener("click",event=>{
+    event.preventDefault();event.stopPropagation();
+    if(panel.hidden)openPanel();else closePanel();
    });
    panel.addEventListener("click",event=>{
     const button=event.target.closest("[data-jon-transition]");
     if(!button)return;
-    set(button.dataset.jonTransition,true);
-    panel.hidden=true;toggle.setAttribute("aria-expanded","false");
-    hero.classList.remove("jon-photo-controls-hidden");
+    set(button.dataset.jonTransition);
+    closePanel();
+    toggle.focus({preventScroll:true});
     frame.dispatchEvent(new Event("pointerdown",{bubbles:true}));
    });
+   panel.addEventListener("keydown",event=>{
+    const buttons=Array.from(panel.querySelectorAll("button[data-jon-transition]"));
+    const index=buttons.indexOf(document.activeElement);
+    if(!buttons.length)return;
+    let next=index;
+    if(["ArrowRight","ArrowDown"].includes(event.key))next=(index+1+buttons.length)%buttons.length;
+    else if(["ArrowLeft","ArrowUp"].includes(event.key))next=(index-1+buttons.length)%buttons.length;
+    else if(event.key==="Home")next=0;
+    else if(event.key==="End")next=buttons.length-1;
+    else if(event.key==="Escape"){event.preventDefault();closePanel();toggle.focus({preventScroll:true});return}
+    else return;
+    event.preventDefault();buttons[next].focus({preventScroll:true});
+   });
+   document.addEventListener("pointerdown",event=>{
+    if(!panel.hidden&&!panel.contains(event.target)&&event.target!==toggle)closePanel();
+   },true);
   });
-  const observer=new MutationObserver(records=>{
-   records.forEach(record=>record.addedNodes.forEach(node=>{
-    if(node.nodeType!==1)return;
-    if(node.matches&&node.matches(".jonMediaHeroImage"))applyImage(node);
-    if(node.querySelectorAll)node.querySelectorAll(".jonMediaHeroImage").forEach(applyImage);
-   }));
-  });
+  const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{
+   if(node.nodeType!==1)return;
+   if(node.matches&&node.matches(".jonMediaHeroImage"))applyImage(node);
+   if(node.querySelectorAll)node.querySelectorAll(".jonMediaHeroImage").forEach(applyImage);
+  })));
   document.querySelectorAll(".jonMediaHeroFrame").forEach(frame=>observer.observe(frame,{childList:true,subtree:true}));
   sync();
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
-</script>
 </script>
 
 </body>
