@@ -4628,6 +4628,23 @@ body.jon-ad-visible{padding-bottom:85px}
 <div id="jonLiveUpdates"></div>
 <button id="jonNotificationBell" type="button" aria-label="Notifications">🔔</button>
 <div id="jonNotificationPanel"></div>
+<style id="jonNotificationCarouselPreview">
+#jonNotificationBell{position:fixed}
+#jonNotificationBell .jon-notify-unread{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;display:grid;place-items:center;border:2px solid var(--bg);border-radius:999px;background:#ef233c;color:#fff;font-size:10px;font-weight:900;line-height:1}
+#jonNotificationBell .jon-notify-unread[hidden]{display:none}
+#jonNotificationPanel{box-sizing:border-box;max-width:calc(100vw - 28px);overflow-x:hidden;overflow-y:auto;max-height:min(52vh,360px)}
+#jonNotificationPanel .jon-notify-card{box-sizing:border-box;min-width:0;max-width:100%;padding:10px 11px;overflow-wrap:anywhere;word-break:break-word}
+#jonNotificationPanel .jon-notify-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+#jonNotificationPanel .jon-notify-card h3{min-width:0;max-width:100%;margin:0 0 5px;font-size:14px;line-height:1.35;overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+#jonNotificationPanel .jon-notify-msg{min-width:0;max-width:100%;margin:5px 0 9px;font-size:12px;line-height:1.5;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+#jonNotificationPanel .jon-notify-new{flex:0 0 auto;padding:3px 6px;border-radius:999px;background:rgba(227,27,35,.16);color:#ff6670;font-size:9px;font-weight:900;letter-spacing:.04em}
+#jonNotificationPanel .jon-notify-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px}
+#jonNotificationPanel .jon-notify-arrow{width:34px;height:30px;min-width:34px;padding:0;border:1px solid var(--border);border-radius:9px;background:var(--card2);color:var(--text);font-size:23px;line-height:1;display:grid;place-items:center}
+#jonNotificationPanel .jon-notify-arrow:disabled{opacity:.3;cursor:default}
+#jonNotificationPanel .jon-notify-position{color:var(--muted);font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
+#jonNotificationPanel .jon-notify-arrow:focus-visible{outline:2px solid #55caff;outline-offset:2px}
+</style>
+
 
 <script id="jonAdScrollClearanceFix">
 (function(){
@@ -4855,14 +4872,96 @@ body.jon-ad-visible{padding-bottom:85px}
     };
   }
 
+  let notificationItems=[];
+  let notificationIndex=0;
+  const notificationReadKey='jonStream:notificationRead:v1';
+  function notificationKey(item){
+    if(item && item.id!=null && String(item.id).trim()) return 'id:'+String(item.id);
+    return 'msg:'+String(item&&item.title||'Notification')+'|'+String(item&&item.message||'')+'|'+String(item&&item.createdAt||item&&item.start||'');
+  }
+  function readNotificationKeys(){
+    try{
+      const value=JSON.parse(localStorage.getItem(notificationReadKey)||'[]');
+      return new Set(Array.isArray(value)?value.filter(x=>typeof x==='string'):[]);
+    }catch(_){return new Set();}
+  }
+  function updateUnreadBadge(){
+    const read=readNotificationKeys();
+    const unread=notificationItems.reduce((count,item)=>count+(read.has(notificationKey(item))?0:1),0);
+    let badge=bell.querySelector('.jon-notify-unread');
+    if(!badge){
+      badge=document.createElement('span');
+      badge.className='jon-notify-unread';
+      badge.setAttribute('aria-live','polite');
+      bell.appendChild(badge);
+    }
+    badge.textContent=unread>99?'99+':String(unread);
+    badge.hidden=unread===0;
+    bell.setAttribute('aria-label',unread?('Notifications, '+unread+' unread'):'Notifications');
+  }
+  function markCurrentNotificationRead(){
+    const item=notificationItems[notificationIndex];
+    if(!item)return;
+    const read=readNotificationKeys();
+    read.add(notificationKey(item));
+    try{localStorage.setItem(notificationReadKey,JSON.stringify(Array.from(read).slice(-300)));}catch(_){}
+    updateUnreadBadge();
+  }
+  function renderNotificationCard(){
+    if(!notificationItems.length){
+      panel.innerHTML='<div class="jon-notify-card"><b>No notifications</b></div>';
+      return;
+    }
+    const item=notificationItems[notificationIndex];
+    const read=readNotificationKeys();
+    const unread=!read.has(notificationKey(item));
+    panel.innerHTML=
+      '<div class="jon-notify-card">'+
+        '<div class="jon-notify-card-top"><h3>🔔 '+safe(item.title||'Notification')+'</h3>'+
+        (unread?'<span class="jon-notify-new">NEW</span>':'')+'</div>'+
+        '<div class="jon-notify-msg">'+safe(item.message||'')+'</div>'+
+        '<div class="jon-notify-nav">'+
+          '<button type="button" class="jon-notify-arrow" data-notify-prev aria-label="Previous notification" title="Previous" '+(notificationIndex===0?'disabled':'')+'>‹</button>'+
+          '<span class="jon-notify-position">'+(notificationIndex+1)+' / '+notificationItems.length+'</span>'+
+          '<button type="button" class="jon-notify-arrow" data-notify-next aria-label="Next notification" title="Next" '+(notificationIndex===notificationItems.length-1?'disabled':'')+'>›</button>'+
+        '</div>'+
+      '</div>';
+    markCurrentNotificationRead();
+  }
+  function moveNotification(step){
+    if(!notificationItems.length)return;
+    const next=notificationIndex+step;
+    if(next<0||next>=notificationItems.length)return;
+    notificationIndex=next;
+    renderNotificationCard();
+  }
   function renderNotifications(items){
-    if(!Array.isArray(items)){panel.innerHTML='<div class="jon-notify-card"><b>No notifications</b></div>';return;}
-    const list=items.filter(x=>x && x.enabled!==false);
-    panel.innerHTML=list.length ? list.map(x=>'<div class="jon-notify-card"><h3>🔔 '+safe(x.title||'Notification')+'</h3><div class="jon-notify-msg">'+safe(x.message||'')+'</div></div>').join('') : '<div class="jon-notify-card"><b>No notifications</b></div>';
+    const previous=notificationItems[notificationIndex];
+    notificationItems=Array.isArray(items)?items.filter(x=>x&&x.enabled!==false):[];
+    const previousKey=previous?notificationKey(previous):'';
+    const preservedIndex=previousKey?notificationItems.findIndex(x=>notificationKey(x)===previousKey):-1;
+    notificationIndex=preservedIndex>=0?preservedIndex:0;
+    updateUnreadBadge();
+    renderNotificationCard();
   }
 
   bell.addEventListener('click',()=>{
-    panel.style.display=panel.style.display==='block'?'none':'block';
+    const opening=panel.style.display!=='block';
+    panel.style.display=opening?'block':'none';
+    if(opening)renderNotificationCard();
+  });
+  panel.addEventListener('click',event=>{
+    const previous=event.target.closest('[data-notify-prev]');
+    const next=event.target.closest('[data-notify-next]');
+    if(previous){event.preventDefault();moveNotification(-1);}
+    else if(next){event.preventDefault();moveNotification(1);}
+  });
+  panel.addEventListener('keydown',event=>{
+    if(panel.style.display!=='block'||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+    if(event.target.matches('input,textarea,select,[contenteditable="true"]'))return;
+    event.preventDefault();
+    moveNotification(event.key==='ArrowRight'?1:-1);
   });
 
   function syncFirebaseData(remote){
