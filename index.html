@@ -946,10 +946,12 @@ audio,video{
 }
 .jonMediaHeroImage{
  width:100%;height:100%;object-fit:cover;display:block;
- opacity:0;transform:scale(1.015);
- transition:opacity .8s ease,transform 6s ease;
+ opacity:0;transform:scale(1);
+ transition:opacity .45s ease;
 }
 .jonMediaHeroImage.show{opacity:1;transform:scale(1)}
+/* Aspect-ratio animation is enabled only during an explicit user selection. */
+.jonMediaHeroImage.jon-photo-mode-animating{transition:transform .35s ease,opacity .45s ease!important}
 .jonMediaHeroShade{
  position:absolute;inset:0;z-index:2;
  background:linear-gradient(180deg,rgba(0,0,0,.06) 20%,rgba(0,0,0,.48) 100%);
@@ -5063,6 +5065,7 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
 </style>
 <script id="jonProfessionalMediaJS">
 (function(){
+ "use strict";
  let list=[],idx=0,timer=null;
  const images={
   radio:document.querySelector('[data-jon-hero-img="radio"]'),
@@ -5070,24 +5073,39 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
  };
  function ok(u){try{let x=new URL(u);return x.protocol==="http:"||x.protocol==="https:"}catch(e){return false}}
  async function setList(remote){
-  const raw=Array.isArray(remote?.backgrounds)?remote.backgrounds.filter(x=>x&&x.enabled!==false):[]; const a=[];
-  for(const x of raw){const candidates=[x.url,x.image,x.imageUrl,x.imageURL,x.background,x.backgroundUrl,x.backgroundURL,x.photo,x.photoUrl,x.photoURL,x.src,x.downloadURL,x.downloadUrl,x.path,x.storagePath];let u="";for(const v of candidates){if(typeof v!=="string"||!v.trim())continue;if(ok(v.trim())||/^data:/i.test(v.trim())){u=v.trim();break;}if(typeof window.__JON_RESOLVE_MEDIA_URL==="function"){u=await window.__JON_RESOLVE_MEDIA_URL(v.trim());if(u)break;}}if(u)a.push({url:u,seconds:Math.max(1,Number(x.seconds||x.duration||x.durationSeconds)||5)});}
+  const raw=Array.isArray(remote?.backgrounds)?remote.backgrounds.filter(x=>x&&x.enabled!==false):[];
+  const a=[];
+  for(const x of raw){
+   const candidates=[x.url,x.image,x.imageUrl,x.imageURL,x.background,x.backgroundUrl,x.backgroundURL,x.photo,x.photoUrl,x.photoURL,x.src,x.downloadURL,x.downloadUrl,x.path,x.storagePath];
+   let u="";
+   for(const v of candidates){
+    if(typeof v!=="string"||!v.trim())continue;
+    if(ok(v.trim())||/^data:/i.test(v.trim())){u=v.trim();break;}
+    if(typeof window.__JON_RESOLVE_MEDIA_URL==="function"){u=await window.__JON_RESOLVE_MEDIA_URL(v.trim());if(u)break;}
+   }
+   if(u)a.push({url:u,seconds:Math.max(1,Number(x.seconds||x.duration||x.durationSeconds)||5)});
+  }
   if(JSON.stringify(a)!==JSON.stringify(list)){list=a;idx=0;clearTimeout(timer);show()}
  }
  function show(){
   if(!list.length)return;
   const item=list[idx],pre=new Image();
-  pre.onload=function(){
+  let applied=false;
+  function applyReadyImage(){
+   if(applied)return;
+   applied=true;
    const targets=Object.values(images).filter(Boolean);
    targets.forEach(im=>im.classList.remove("show"));
-   setTimeout(()=>{targets.forEach(im=>{im.src=item.url;im.classList.add("show")})},450)
+   setTimeout(()=>{targets.forEach(im=>{if(im.src!==item.url)im.src=item.url;im.classList.add("show")})},180);
    clearTimeout(timer);
    if(list.length>1)timer=setTimeout(()=>{idx=(idx+1)%list.length;show()},item.seconds*1000);
-  };
-  pre.onerror=function(){
-   if(list.length>1){idx=(idx+1)%list.length;show()}
-  };
+  }
+  pre.decoding="async";
+  pre.fetchPriority="low";
+  pre.onload=applyReadyImage;
+  pre.onerror=function(){if(list.length>1){idx=(idx+1)%list.length;show()}};
   pre.src=item.url;
+  if(typeof pre.decode==="function")pre.decode().then(applyReadyImage).catch(()=>{});
  }
  window.addEventListener("jon-firebase-data",e=>setList(e.detail));
 })();
@@ -6836,9 +6854,22 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
    const toggle=hero.querySelector(".jonPhotoAdjustToggle"),panel=hero.querySelector(".jonPhotoAdjustPanel");
    if(!frame||!img||!toggle||!panel||toggle.dataset.ready==="1")return;
    toggle.dataset.ready="1";
-   function setMode(mode){
-    img.style.setProperty("object-fit",mode==="cover"?"cover":mode==="fill"?"fill":"contain","important");
-    img.style.setProperty("transform",mode==="zoom"?"scale(1.22)":"none","important");
+   let animationTimer=null;
+   function setMode(mode,animate){
+    const fit=mode==="cover"?"cover":mode==="fill"?"fill":"contain";
+    if(animate){
+     img.classList.add("jon-photo-mode-animating");
+     requestAnimationFrame(function(){
+      img.style.setProperty("object-fit",fit,"important");
+      img.style.setProperty("transform",mode==="zoom"?"scale(1.22)":"none","important");
+     });
+     clearTimeout(animationTimer);
+     animationTimer=setTimeout(function(){img.classList.remove("jon-photo-mode-animating")},420);
+    }else{
+     img.classList.remove("jon-photo-mode-animating");
+     img.style.setProperty("object-fit",fit,"important");
+     img.style.setProperty("transform",mode==="zoom"?"scale(1.22)":"none","important");
+    }
     panel.querySelectorAll("[data-photo-mode]").forEach(function(button){button.setAttribute("aria-pressed",button.dataset.photoMode===mode?"true":"false")});
    }
    toggle.addEventListener("click",function(event){
@@ -6849,11 +6880,11 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
    });
    panel.addEventListener("click",function(event){
     const button=event.target.closest("[data-photo-mode]");if(!button)return;
-    setMode(button.dataset.photoMode);panel.hidden=false;toggle.setAttribute("aria-expanded","true");
+    setMode(button.dataset.photoMode,true);panel.hidden=false;toggle.setAttribute("aria-expanded","true");
     hero.classList.remove("jon-photo-controls-hidden");
     frame.dispatchEvent(new Event("pointerdown",{bubbles:true}));
    });
-   setMode("contain");
+   setMode("contain",false);
   });
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
