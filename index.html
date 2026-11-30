@@ -7128,5 +7128,41 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 })();
 </script>
 
+
+<style id="jonTvFullscreenEdgeToEdgePreview">
+/* TV-only fullscreen canvas: remove the inner photo gutter without changing
+   the user's selected Crop / Zoom / Stretch / Fit mode or mobile layout. */
+.tv-section .jonMediaHeroFrame:fullscreen,
+.tv-section .jonMediaHeroFrame.is-photo-fullscreen{
+  inset:0 !important;
+  width:100vw !important;
+  height:100vh !important;
+  height:100dvh !important;
+  max-width:none !important;
+  max-height:none !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+}
+.tv-section .jonMediaHeroFrame:fullscreen .jonMediaHeroImage,
+.tv-section .jonMediaHeroFrame.is-photo-fullscreen .jonMediaHeroImage{
+  width:100% !important;
+  height:100% !important;
+  max-width:none !important;
+  max-height:none !important;
+  padding:0 !important;
+  margin:0 !important;
+  object-position:center center !important;
+}
+.tv-section .jonMediaHeroFrame:fullscreen::before,
+.tv-section .jonMediaHeroFrame.is-photo-fullscreen::before,
+.tv-section .jonMediaHeroFrame:fullscreen::after,
+.tv-section .jonMediaHeroFrame.is-photo-fullscreen::after{
+  border:0 !important;
+  box-shadow:none !important;
+}
+</style>
+
 </body>
 </html>
