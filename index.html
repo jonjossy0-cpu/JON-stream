@@ -613,6 +613,11 @@ audio,video{
  opacity:0;transform:scale(1.015);
  transition:opacity .8s ease,transform 6s ease;
 }
+.jonMediaHeroFrame{position:relative}
+.jonMediaHeroImage{position:relative;z-index:0}
+.jonMediaNextLayer{position:absolute!important;inset:0;width:100%;height:100%;object-fit:inherit;display:block;z-index:1;opacity:0!important;transform:scale(1.015);transition:opacity .85s ease,transform .85s ease;pointer-events:none}
+.jonMediaNextLayer.show{opacity:1!important;transform:scale(1)!important}
+
 .jonMediaHeroImage.show{opacity:1;transform:scale(1)}
 .jonMediaHeroShade{
  position:absolute;inset:0;z-index:2;
@@ -2613,34 +2618,106 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
 </style>
 <script id="jonProfessionalMediaJS">
 (function(){
- let list=[],idx=0,timer=null;
+ "use strict";
+ let list=[],idx=0,timer=null,requestId=0,preloaded=null;
+ const FADE_MS=850;
  const images={
   radio:document.querySelector('[data-jon-hero-img="radio"]'),
   tv:document.querySelector('[data-jon-hero-img="tv"]')
  };
- function ok(u){try{let x=new URL(u);return x.protocol==="http:"||x.protocol==="https:"}catch(e){return false}}
- function setList(remote){
-  const a=Array.isArray(remote?.backgrounds)?remote.backgrounds
-    .filter(x=>x&&x.enabled!==false&&ok(x.url))
-    .map(x=>({url:String(x.url),seconds:Math.max(1,Number(x.seconds)||5)})):[];
-  if(JSON.stringify(a)!==JSON.stringify(list)){list=a;idx=0;clearTimeout(timer);show()}
+ function ok(u){try{const x=new URL(u);return x.protocol==="http:"||x.protocol==="https:"}catch(e){return false}}
+ function loadImage(url){
+  return new Promise((resolve,reject)=>{
+   const image=new Image();
+   image.onload=async()=>{try{if(image.decode)await image.decode();resolve(image)}catch(e){resolve(image)}};
+   image.onerror=()=>reject(new Error("Background image failed to load"));
+   image.src=url;
+   if(image.complete&&image.naturalWidth>0){if(image.decode)image.decode().then(()=>resolve(image)).catch(()=>resolve(image));else resolve(image)}
+  });
  }
- function show(){
+ function warm(index){
+  if(!list.length)return Promise.reject(new Error("No background photos"));
+  const item=list[index];
+  if(preloaded&&preloaded.url===item.url)return preloaded.promise;
+  const entry={url:item.url,promise:loadImage(item.url)};
+  preloaded=entry;
+  entry.promise.catch(()=>{if(preloaded===entry)preloaded=null});
+  return entry.promise;
+ }
+ function swap(target,url){
+  if(!target)return;
+  const parent=target.parentElement;
+  if(!parent)return;
+  const hasCurrent=!!(target.getAttribute("src")&&target.complete&&target.naturalWidth>0);
+  if(!hasCurrent){
+   target.src=url;
+   target.classList.add("show");
+   return;
+  }
+  const layer=document.createElement("img");
+  layer.className=target.className+" jonMediaNextLayer";
+  layer.alt="";
+  layer.setAttribute("aria-hidden","true");
+  layer.src=url;
+  parent.appendChild(layer);
+  requestAnimationFrame(()=>layer.classList.add("show"));
+  window.setTimeout(()=>{
+   target.onload=()=>{target.onload=null;target.classList.add("show");layer.remove()};
+   target.onerror=()=>{target.onerror=null;layer.remove()};
+   target.src=url;
+   if(target.complete&&target.naturalWidth>0){target.onload=null;target.classList.add("show");layer.remove()}
+  },FADE_MS+40);
+ }
+ function schedule(id){
+  clearTimeout(timer);
+  if(list.length<2)return;
+  const seconds=Math.max(1,Number(list[idx]?.seconds)||5);
+  timer=window.setTimeout(()=>advance(id),seconds*1000);
+  const next=(idx+1)%list.length;
+  void warm(next).catch(()=>{});
+ }
+ async function advance(id){
+  if(id!==requestId||list.length<2)return;
+  const next=(idx+1)%list.length;
+  try{
+   await warm(next);
+   if(id!==requestId)return;
+   idx=next;
+   const url=list[idx].url;
+   Object.values(images).filter(Boolean).forEach(img=>swap(img,url));
+   preloaded=null;
+   schedule(id);
+  }catch(error){
+   if(id!==requestId)return;
+   preloaded=null;
+   idx=next;
+   schedule(id);
+  }
+ }
+ async function showFirst(id){
   if(!list.length)return;
-  const item=list[idx],pre=new Image();
-  pre.onload=function(){
-   const targets=Object.values(images).filter(Boolean);
-   targets.forEach(im=>im.classList.remove("show"));
-   setTimeout(()=>{targets.forEach(im=>{im.src=item.url;im.classList.add("show")})},450)
-   clearTimeout(timer);
-   if(list.length>1)timer=setTimeout(()=>{idx=(idx+1)%list.length;show()},item.seconds*1000);
-  };
-  pre.onerror=function(){
-   if(list.length>1){idx=(idx+1)%list.length;show()}
-  };
-  pre.src=item.url;
+  const url=list[idx].url;
+  try{
+   await warm(idx);
+   if(id!==requestId)return;
+   Object.values(images).filter(Boolean).forEach(img=>swap(img,url));
+   preloaded=null;
+   schedule(id);
+  }catch(error){
+   if(id!==requestId)return;
+   preloaded=null;
+   if(list.length>1){idx=(idx+1)%list.length;schedule(id)}
+  }
  }
- window.addEventListener("jon-firebase-data",e=>setList(e.detail));
+ function setList(remote){
+  const next=Array.isArray(remote?.backgrounds)?remote.backgrounds
+   .filter(x=>x&&x.enabled!==false&&ok(x.url))
+   .map(x=>({url:String(x.url),seconds:Math.max(1,Number(x.seconds)||5)})):[];
+  if(JSON.stringify(next)===JSON.stringify(list))return;
+  list=next;idx=0;requestId++;preloaded=null;clearTimeout(timer);
+  if(list.length)void showFirst(requestId);
+ }
+ window.addEventListener("jon-firebase-data",event=>setList(event.detail));
 })();
 </script><script id="jonTVFavoriteRestoreJS">
 (function(){
