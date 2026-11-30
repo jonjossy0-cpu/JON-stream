@@ -103,6 +103,47 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         if (html.contains("jon-sponsor-carousel.js") || html.contains("jon-sponsor-carousel.css")) {
             throw new GradleException("Mobile sponsor carousel is already injected in the base HTML.")
         }
+        /* Mobile APK only: pause the hero-photo slideshow while the TV video is fullscreen. */
+        def photoPauseCss = '\n<style id="jonMobileTVFullscreenPhotoPauseCSS">html.jon-tv-photo-paused .tv-section .jonMediaHeroImage{transition:none!important}html.jon-tv-photo-paused .tv-section .jonMediaHeroImage:not(.show){opacity:0!important}html.jon-tv-photo-paused .tv-section .jonMediaHeroImage.show{opacity:1!important}</style>\n'
+        if (!html.contains('id="jonMobileTVFullscreenPhotoPauseCSS"')) {
+            if (!html.contains("</head>")) throw new GradleException("Missing HTML head closing tag for Mobile TV photo pause.")
+            html = html.replace("</head>", photoPauseCss + "</head>")
+        }
+        /* Patch only the Mobile-generated HTML copy; never edit the shared source index.html. */
+        def photoSchedule = ''' function scheduleNext(){
+  clearTimeout(timer);
+  if(list.length>1){
+   const seconds=Math.max(1,Number(list[idx].seconds)||5);
+   timer=setTimeout(advance,seconds*1000);
+  }
+ }'''
+        def photoSchedulePaused = ''' function isTVVideoFullscreen(){
+  const frame=document.getElementById("tvVideoFrame");
+  const fullscreen=document.fullscreenElement||document.webkitFullscreenElement;
+  return !!frame&&(fullscreen===frame||(fullscreen&&frame.contains(fullscreen)));
+ }
+ function syncTVFullscreenPhotoPause(){
+  const paused=isTVVideoFullscreen();
+  document.documentElement.classList.toggle("jon-tv-photo-paused",paused);
+  if(paused){clearTimeout(timer);timer=null;}
+  else scheduleNext();
+ }
+ function scheduleNext(){
+  clearTimeout(timer);
+  timer=null;
+  if(isTVVideoFullscreen())return;
+  if(list.length>1){
+   const seconds=Math.max(1,Number(list[idx].seconds)||5);
+   timer=setTimeout(advance,seconds*1000);
+  }
+ }
+ document.addEventListener("fullscreenchange",syncTVFullscreenPhotoPause);
+ document.addEventListener("webkitfullscreenchange",syncTVFullscreenPhotoPause);'''
+        if (html.count(photoSchedule) != 1) {
+            throw new GradleException("Mobile TV photo pause: expected exactly one slideshow scheduler; refusing unsafe patch.")
+        }
+        html = html.replace(photoSchedule, photoSchedulePaused)
+
         def bottomMarker = '    <div class="tv-fullscreen-bottom">\n'
         if (html.count(bottomMarker) != 1) {
             throw new GradleException("Expected one fullscreen bottom bar in the base HTML.")
