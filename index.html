@@ -6923,7 +6923,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
     hero.classList.remove("jon-photo-controls-hidden");
     clearTimeout(hideTimer);
     hideTimer=setTimeout(function(){
-     if(!button.matches(":focus"))hero.classList.add("jon-photo-controls-hidden");
+     if(!button.matches(":focus")&&!hero.querySelector(".jonPhotoAdjustPanel :focus,.jonPhotoTransitionPanel :focus"))hero.classList.add("jon-photo-controls-hidden");
     },3000);
    }
    function syncFullscreen(){
@@ -7081,6 +7081,8 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
    panel.hidden=!opening;
    toggle.setAttribute("aria-expanded",opening?"true":"false");
    hero.classList.remove("jon-photo-controls-hidden");
+   const frame=hero.querySelector(".jonMediaHeroFrame");
+   if(frame)frame.dispatchEvent(new Event("pointerdown",{bubbles:true}));
    if(opening){
     const current=panel.querySelector('[data-jon-transition="'+selected+'"]')||panel.querySelector("button");
     if(current)current.focus({preventScroll:true});
@@ -7094,7 +7096,12 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
    const hero=choice.closest(".jonMediaHero");
    const button=hero&&hero.querySelector(".jonPhotoTransitionToggle");
    setChoice(choice.dataset.jonTransition);
-   if(panel&&button){close(panel,button);button.focus({preventScroll:true});}
+   if(panel&&button){
+    close(panel,button);
+    const frame=hero&&hero.querySelector(".jonMediaHeroFrame");
+    if(frame)frame.dispatchEvent(new Event("pointerdown",{bubbles:true}));
+    button.focus({preventScroll:true});
+   }
    return;
   }
   document.querySelectorAll(".jonPhotoTransitionPanel:not([hidden])").forEach(panel=>{
