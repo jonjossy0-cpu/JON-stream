@@ -140,7 +140,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
                 throw new GradleException("Duplicate embedded Mobile playback asset: " + asset.id)
             }
             if (count == 1) {
-                def pattern = "(?s)<" + asset.tag + "\\s+id=\\"" + asset.id + "\\"[^>]*>.*?</" + asset.tag + ">"
+                def pattern = "(?s)<" + asset.tag + "\\s+id=\"" + asset.id + "\"[^>]*>.*?</" + asset.tag + ">"
                 def cleaned = html.replaceAll(pattern, "")
                 if (cleaned == html) {
                     throw new GradleException("Could not safely replace embedded Mobile playback asset: " + asset.id)
