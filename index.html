@@ -5062,33 +5062,109 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
 <script id="jonProfessionalMediaJS">
 (function(){
  "use strict";
- let list=[],idx=0,timer=null,currentImage=null,currentUrl="";
+ let list=[],idx=0,timer=null,activeTarget=null;
  const images={
   radio:document.querySelector('[data-jon-hero-img="radio"]'),
   tv:document.querySelector('[data-jon-hero-img="tv"]')
  };
+ const states=new WeakMap();
  function ok(u){try{let x=new URL(u);return x.protocol==="http:"||x.protocol==="https:"}catch(e){return false}}
  function activeImage(){
   if(document.querySelector(".radio-section.active"))return images.radio;
   if(document.querySelector(".tv-section.active"))return images.tv;
   return null;
  }
+ function makeState(base){
+  let frame=base.closest(".jonMediaHeroFrame");
+  if(!frame)return null;
+  const next=document.createElement("img");
+  next.className=base.className;
+  next.removeAttribute("data-jon-hero-img");
+  next.alt="";
+  next.setAttribute("aria-hidden","true");
+  [base,next].forEach((im,i)=>{
+   im.style.position="absolute";
+   im.style.inset="0";
+   im.style.width="100%";
+   im.style.height="100%";
+   im.style.zIndex=i===0?"1":"1";
+   im.style.transition="opacity .65s ease";
+   im.style.opacity="0";
+  });
+  frame.insertBefore(next,base.nextSibling);
+  return {layers:[base,next],front:base,back:next,url:""};
+ }
+ function stateFor(base){
+  let state=states.get(base);
+  if(!state){state=makeState(base);if(state)states.set(base,state)}
+  return state;
+ }
+ function showInitial(target,item){
+  const state=stateFor(target);
+  if(!state||!item)return;
+  if(state.url===item.url&&state.front.classList.contains("show"))return;
+  const layer=state.front;
+  layer.onload=function(){
+   layer.onload=null;
+   if(activeTarget===target&&list[idx]&&list[idx].url===item.url){
+    layer.classList.add("show");
+    state.back.classList.remove("show");
+    state.url=item.url;
+   }
+  };
+  layer.onerror=function(){layer.onload=null};
+  layer.src=item.url;
+ }
  function displayCurrent(){
   const target=activeImage();
-  if(target===currentImage&&target&&target.getAttribute("src")===currentUrl)return;
-  if(currentImage&&currentImage!==target){
-   currentImage.classList.remove("show");
-   currentImage.removeAttribute("src");
-  }
-  currentImage=target;
   if(!target||!list.length)return;
-  const item=list[idx];
-  currentUrl=item.url;
-  if(target.getAttribute("src")===item.url){target.classList.add("show");return}
-  target.classList.remove("show");
-  target.onload=function(){if(currentImage===target&&target.getAttribute("src")===currentUrl)target.classList.add("show")};
-  target.onerror=function(){target.classList.remove("show")};
-  target.src=item.url;
+  activeTarget=target;
+  const state=stateFor(target);
+  if(!state)return;
+  if(state.url===list[idx].url&&state.front.classList.contains("show"))return;
+  showInitial(target,list[idx]);
+ }
+ function advance(){
+  if(list.length<2)return;
+  const target=activeImage();
+  if(!target){scheduleNext();return}
+  activeTarget=target;
+  const state=stateFor(target);
+  if(!state){scheduleNext();return}
+  const nextIndex=(idx+1)%list.length;
+  const nextItem=list[nextIndex];
+  if(state.url===nextItem.url){
+   idx=nextIndex;
+   scheduleNext();
+   return;
+  }
+  const incoming=state.back;
+  const outgoing=state.front;
+  incoming.onload=function(){
+   incoming.onload=null;
+   if(activeTarget!==target||!list[nextIndex]||list[nextIndex].url!==nextItem.url)return;
+   incoming.classList.add("show");
+   outgoing.classList.remove("show");
+   state.front=incoming;
+   state.back=outgoing;
+   state.url=nextItem.url;
+   idx=nextIndex;
+   scheduleNext();
+  };
+  incoming.onerror=function(){
+   incoming.onload=null;
+   // Keep the currently visible photo if the next image fails.
+   scheduleNext();
+  };
+  incoming.classList.remove("show");
+  incoming.src=nextItem.url;
+ }
+ function scheduleNext(){
+  clearTimeout(timer);
+  if(list.length>1){
+   const seconds=Math.max(1,Number(list[idx].seconds)||5);
+   timer=setTimeout(advance,seconds*1000);
+  }
  }
  async function setList(remote){
   const raw=Array.isArray(remote?.backgrounds)?remote.backgrounds.filter(x=>x&&x.enabled!==false):[];
@@ -5104,14 +5180,16 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
    if(u)a.push({url:u,seconds:Math.max(1,Number(x.seconds||x.duration||x.durationSeconds)||5)});
   }
   if(JSON.stringify(a)!==JSON.stringify(list)){
-   list=a;idx=0;clearTimeout(timer);currentUrl="";displayCurrent();scheduleNext();
-  }
- }
- function scheduleNext(){
-  clearTimeout(timer);
-  if(list.length>1){
-   const item=list[idx];
-   timer=setTimeout(()=>{idx=(idx+1)%list.length;currentUrl="";displayCurrent();scheduleNext()},item.seconds*1000);
+   list=a;idx=0;clearTimeout(timer);
+   Object.values(images).forEach(base=>{
+    if(!base)return;
+    const state=stateFor(base);
+    if(!state)return;
+    state.url="";
+    state.layers.forEach(layer=>{layer.classList.remove("show");layer.removeAttribute("src")});
+   });
+   displayCurrent();
+   scheduleNext();
   }
  }
  window.addEventListener("jon-firebase-data",e=>setList(e.detail));
