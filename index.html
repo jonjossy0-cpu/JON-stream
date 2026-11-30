@@ -596,43 +596,20 @@ audio,video{
 </style>
 <style id="jonProfessionalMediaCSS">
 .jonMediaHero{width:100%;margin:0 0 16px;padding:0 2px}
-.jonMediaHeroFrame{
- position:relative;width:100%;height:clamp(170px,30vw,320px);
- overflow:hidden;border-radius:20px;
- border:1px solid rgba(255,255,255,.16);
- background:linear-gradient(135deg,rgba(20,28,42,.95),rgba(8,12,20,.98));
- box-shadow:0 14px 38px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.09);
-}
-.jonMediaHeroFrame::before{
- content:"";position:absolute;inset:0;border-radius:20px;
- box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),inset 0 -60px 100px rgba(0,0,0,.22);
- pointer-events:none;z-index:3;
-}
-.jonMediaHeroImage{
- width:100%;height:100%;object-fit:cover;display:block;
- opacity:0;transform:scale(1.015);
- transition:opacity .8s ease,transform 6s ease;
-}
-.jonMediaHeroImage.show{opacity:1;transform:scale(1)}
-.jonMediaHeroShade{
- position:absolute;inset:0;z-index:2;
- background:linear-gradient(180deg,rgba(0,0,0,.06) 20%,rgba(0,0,0,.48) 100%);
- pointer-events:none;
-}
-.jonMediaHeroBadge{
- position:absolute;left:16px;bottom:14px;z-index:4;
- padding:8px 12px;border-radius:999px;
- background:rgba(0,0,0,.52);backdrop-filter:blur(10px);
- border:1px solid rgba(255,255,255,.16);
- color:#fff;font-weight:900;font-size:12px;letter-spacing:.5px;
- box-shadow:0 5px 16px rgba(0,0,0,.22);
-}
-@media(max-width:600px){
- .jonMediaHero{margin-bottom:12px}
- .jonMediaHeroFrame{height:clamp(145px,42vw,220px);border-radius:15px}
- .jonMediaHeroFrame::before{border-radius:15px}
- .jonMediaHeroBadge{left:11px;bottom:10px;padding:7px 10px;font-size:11px}
-}
+.jonMediaHeroFrame{position:relative;width:100%;height:clamp(170px,30vw,320px);overflow:hidden;border-radius:20px;border:1px solid rgba(255,255,255,.12);background:radial-gradient(ellipse at 16% 52%,rgba(220,24,58,.30),transparent 48%),radial-gradient(ellipse at 84% 48%,rgba(0,132,255,.32),transparent 50%),linear-gradient(135deg,#03050b 0%,#080d18 52%,#03050b 100%);box-shadow:0 14px 38px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.06)}
+.jonMediaHeroFrame::before{content:"";position:absolute;inset:0;border-radius:20px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.035),inset 0 -60px 100px rgba(0,0,0,.16);pointer-events:none;z-index:3}
+.jonMediaHeroImage{width:100%;height:100%;object-fit:contain;display:block;opacity:0;pointer-events:none}
+.jonMediaHeroShade{display:none!important}
+.jonMediaHeroBadge{position:absolute;left:16px;bottom:14px;z-index:4;padding:8px 12px;border-radius:999px;background:rgba(0,0,0,.52);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.16);color:#fff;font-weight:900;font-size:12px;letter-spacing:.5px;box-shadow:0 5px 16px rgba(0,0,0,.22)}
+@media(max-width:600px){.jonMediaHero{margin-bottom:12px}.jonMediaHeroFrame{height:clamp(145px,42vw,220px);border-radius:15px}.jonMediaHeroFrame::before{border-radius:15px}.jonMediaHeroBadge{left:11px;bottom:10px;padding:7px 10px;font-size:11px}}
+.jonPhotoAdjustToggle{position:absolute;top:12px;left:12px;z-index:8;width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:13px;color:#eafaff;background:rgba(5,18,34,.76);border:1px solid rgba(70,205,255,.62);box-shadow:0 0 15px rgba(0,160,255,.2),inset 0 1px rgba(255,255,255,.12);backdrop-filter:blur(12px);transition:opacity .22s ease,transform .22s ease}
+.jonPhotoAdjustToggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.jonPhotoAdjustPanel{position:absolute;top:62px;left:12px;z-index:9;display:flex;flex-wrap:wrap;gap:7px;max-width:min(330px,calc(100% - 24px));padding:9px;border:1px solid rgba(73,190,255,.5);border-radius:15px;background:rgba(5,18,34,.88);box-shadow:0 12px 32px rgba(0,0,0,.38);backdrop-filter:blur(14px)}
+.jonPhotoAdjustPanel[hidden]{display:none!important}
+.jonPhotoAdjustPanel button{min-width:66px;min-height:36px;padding:7px 10px;border-radius:10px;color:#eafaff;background:linear-gradient(145deg,#173451,#101d31);border:1px solid rgba(90,177,230,.35);font-size:11px;font-weight:900}
+.jonPhotoAdjustPanel button[aria-pressed="true"]{color:#fff;border-color:#55caff;background:linear-gradient(120deg,#087fc7,#1455b7 65%,#a7192b)}
+.jonMediaHero.jon-photo-controls-hidden .jonPhotoAdjustToggle{opacity:0;visibility:hidden;pointer-events:none}
+@media(max-width:600px){.jonPhotoAdjustToggle{top:9px;left:9px;width:38px;height:38px}.jonPhotoAdjustPanel{top:54px;left:9px}}
 </style>
 <style id="jonRadioLogoCSS">
 .radio-logo{width:48px;height:48px;flex:0 0 48px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid rgba(255,255,255,.12);box-shadow:0 4px 14px rgba(0,0,0,.18)}
@@ -727,6 +704,10 @@ audio,video{
 <div class="section radio-section active"><div class="jonMediaHero" data-jon-media="radio">
   <div class="jonMediaHeroFrame">
     <img class="jonMediaHeroImage" data-jon-hero-img="radio" alt="">
+    <button type="button" class="jonPhotoAdjustToggle" aria-label="Adjust background photo" title="Adjust background photo" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 4v6M7 14v6"/></svg></button>
+    <div class="jonPhotoAdjustPanel" hidden aria-label="Background photo display options">
+      <button type="button" data-photo-mode="cover" aria-pressed="false">Crop</button><button type="button" data-photo-mode="zoom" aria-pressed="false">Zoom</button><button type="button" data-photo-mode="fill" aria-pressed="false">Stretch</button><button type="button" data-photo-mode="contain" aria-pressed="true">Fit</button>
+    </div>
     <div class="jonMediaHeroShade"></div>
     <div class="jonMediaHeroBadge">📻 RADIO</div>
   </div>
@@ -821,6 +802,10 @@ audio,video{
 <div class="section tv-section"><div class="jonMediaHero" data-jon-media="tv">
   <div class="jonMediaHeroFrame">
     <img class="jonMediaHeroImage" data-jon-hero-img="tv" alt="">
+    <button type="button" class="jonPhotoAdjustToggle" aria-label="Adjust background photo" title="Adjust background photo" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M13 4v6M7 14v6"/></svg></button>
+    <div class="jonPhotoAdjustPanel" hidden aria-label="Background photo display options">
+      <button type="button" data-photo-mode="cover" aria-pressed="false">Crop</button><button type="button" data-photo-mode="zoom" aria-pressed="false">Zoom</button><button type="button" data-photo-mode="fill" aria-pressed="false">Stretch</button><button type="button" data-photo-mode="contain" aria-pressed="true">Fit</button>
+    </div>
     <div class="jonMediaHeroShade"></div>
     <div class="jonMediaHeroBadge">📺 TV</div>
   </div>
@@ -2611,38 +2596,7 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
 .tv-channel-lock{width:45px;height:43px;padding:0;flex-shrink:0;background:#263750;font-size:18px}
 @media(max-width:520px){.tv-channel-lock{width:34px;height:34px;font-size:15px}}
 </style>
-<script id="jonProfessionalMediaJS">
-(function(){
- let list=[],idx=0,timer=null;
- const images={
-  radio:document.querySelector('[data-jon-hero-img="radio"]'),
-  tv:document.querySelector('[data-jon-hero-img="tv"]')
- };
- function ok(u){try{let x=new URL(u);return x.protocol==="http:"||x.protocol==="https:"}catch(e){return false}}
- function setList(remote){
-  const a=Array.isArray(remote?.backgrounds)?remote.backgrounds
-    .filter(x=>x&&x.enabled!==false&&ok(x.url))
-    .map(x=>({url:String(x.url),seconds:Math.max(1,Number(x.seconds)||5)})):[];
-  if(JSON.stringify(a)!==JSON.stringify(list)){list=a;idx=0;clearTimeout(timer);show()}
- }
- function show(){
-  if(!list.length)return;
-  const item=list[idx],pre=new Image();
-  pre.onload=function(){
-   const targets=Object.values(images).filter(Boolean);
-   targets.forEach(im=>im.classList.remove("show"));
-   setTimeout(()=>{targets.forEach(im=>{im.src=item.url;im.classList.add("show")})},450)
-   clearTimeout(timer);
-   if(list.length>1)timer=setTimeout(()=>{idx=(idx+1)%list.length;show()},item.seconds*1000);
-  };
-  pre.onerror=function(){
-   if(list.length>1){idx=(idx+1)%list.length;show()}
-  };
-  pre.src=item.url;
- }
- window.addEventListener("jon-firebase-data",e=>setList(e.detail));
-})();
-</script><script id="jonTVFavoriteRestoreJS">
+<script id="jonProfessionalMediaJS">/* Background photo rotation paused; photo assets and adjustment logic remain preserved. */</script><script id="jonTVFavoriteRestoreJS">
 (function(){
  const icon=document.getElementById("jonTVFavoriteIcon"),panel=document.getElementById("jonTVFavoritePanel"),items=document.getElementById("jonTVFavoriteItems"),count=document.getElementById("jonTVFavoriteCount");
  if(!icon||!panel||!items)return;
@@ -2739,6 +2693,26 @@ window.addEventListener("jon-firebase-data",render);setTimeout(render,300);
  /* Keep shortcut state correct when Radio/TV mode changes. */
  document.getElementById('tvModeBtn')?.addEventListener('click',function(){setTimeout(showShortcut,120)});
  document.getElementById('radioModeBtn')?.addEventListener('click',hideShortcut);
+})();
+</script>
+<script id="jonPhotoAdjustmentControlsJS">
+(function(){
+ "use strict";
+ function init(){
+  document.querySelectorAll(".jonMediaHero").forEach(function(hero){
+   const img=hero.querySelector(".jonMediaHeroImage"),toggle=hero.querySelector(".jonPhotoAdjustToggle"),panel=hero.querySelector(".jonPhotoAdjustPanel");
+   if(!img||!toggle||!panel||toggle.dataset.ready==="1")return;
+   toggle.dataset.ready="1";const key="jonStreamPhotoMode:"+String(hero.dataset.jonMedia||"default");let timer=null;
+   function setMode(mode,save){if(!["cover","zoom","fill","contain"].includes(mode))mode="contain";img.style.setProperty("object-fit",mode==="cover"?"cover":mode==="fill"?"fill":"contain","important");img.style.setProperty("transition",mode==="zoom"?"transform .45s ease, opacity .28s ease":"opacity .28s ease","important");img.style.setProperty("transform",mode==="zoom"?"scale(1.22)":"none","important");panel.querySelectorAll("[data-photo-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.photoMode===mode?"true":"false"));if(save){try{localStorage.setItem(key,mode)}catch(_){}}}
+   function reveal(){hero.classList.remove("jon-photo-controls-hidden");clearTimeout(timer);timer=setTimeout(()=>{if(panel.hidden)hero.classList.add("jon-photo-controls-hidden")},3000)}
+   toggle.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();const open=panel.hidden;panel.hidden=!open;toggle.setAttribute("aria-expanded",open?"true":"false");reveal()});
+   panel.addEventListener("click",e=>{const b=e.target.closest("[data-photo-mode]");if(!b)return;setMode(b.dataset.photoMode,true);panel.hidden=false;toggle.setAttribute("aria-expanded","true");reveal()});
+   hero.addEventListener("pointermove",reveal,{passive:true});hero.addEventListener("pointerdown",reveal,{passive:true});
+   document.addEventListener("click",e=>{if(!hero.contains(e.target)){panel.hidden=true;toggle.setAttribute("aria-expanded","false");reveal()}});
+   let saved="contain";try{saved=localStorage.getItem(key)||"contain"}catch(_){}setMode(saved,false);reveal();
+  });
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
 </script>
 </body>
