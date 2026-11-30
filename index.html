@@ -7052,88 +7052,72 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 <script id="jonPhotoTransitionControlsJS">
 (function(){
  "use strict";
- const storageKey="jonPhotoTransition:global";
- const durations={quick:250,smooth:450,crossfade:650,gentle:900,soft:1200};
+ const key="jonPhotoTransition:global";
  const labels={auto:"Auto",quick:"Quick Fade",smooth:"Smooth Fade",crossfade:"Crossfade",gentle:"Gentle Fade",soft:"Soft Fade"};
+ const ms={quick:250,smooth:450,crossfade:650,gentle:900,soft:1200};
  const valid=Object.keys(labels);
  let selected="auto";
- function read(){try{const v=localStorage.getItem(storageKey);return valid.includes(v)?v:"auto"}catch(_){return "auto"}}
- function duration(){
-  if(selected!=="auto")return durations[selected];
-  const lowMemory=Number(navigator.deviceMemory)>0&&Number(navigator.deviceMemory)<=2;
+ try{const saved=localStorage.getItem(key);if(valid.includes(saved))selected=saved;}catch(_){}
+ function setChoice(value){
+  if(!valid.includes(value))return;
+  selected=value;
+  try{localStorage.setItem(key,value);}catch(_){}
+  document.querySelectorAll(".jonPhotoTransitionPanel [data-jon-transition]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.jonTransition===selected?"true":"false"));
+  document.querySelectorAll(".jonPhotoTransitionToggle").forEach(b=>b.title="Transition: "+labels[selected]);
+  const low=Number(navigator.deviceMemory)>0&&Number(navigator.deviceMemory)<=2;
   const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  return lowMemory||reduced?250:450;
+  const duration=selected==="auto"?(low||reduced?250:450):ms[selected];
+  document.querySelectorAll(".jonMediaHeroImage").forEach(img=>img.style.transition="opacity "+duration+"ms ease");
  }
- function applyImage(img){
-  if(img&&img.matches&&img.matches(".jonMediaHeroImage"))img.style.transition="opacity "+duration()+"ms ease";
- }
- function sync(){
-  document.querySelectorAll(".jonMediaHero").forEach(hero=>{
-   hero.querySelectorAll("[data-jon-transition]").forEach(button=>button.setAttribute("aria-pressed",button.dataset.jonTransition===selected?"true":"false"));
-   const toggle=hero.querySelector(".jonPhotoTransitionToggle");
-   if(toggle)toggle.title="Transition: "+labels[selected];
-  });
-  document.querySelectorAll(".jonMediaHeroFrame .jonMediaHeroImage").forEach(applyImage);
- }
- function set(value){
-  selected=valid.includes(value)?value:"auto";
-  try{localStorage.setItem(storageKey,selected)}catch(_){}
-  sync();
- }
- function init(){
-  selected=read();
-  document.querySelectorAll(".jonMediaHero").forEach(hero=>{
-   const frame=hero.querySelector(".jonMediaHeroFrame");
-   const toggle=hero.querySelector(".jonPhotoTransitionToggle");
-   const panel=hero.querySelector(".jonPhotoTransitionPanel");
-   if(!frame||!toggle||!panel||toggle.dataset.ready==="1")return;
-   toggle.dataset.ready="1";
-   function closePanel(){panel.hidden=true;toggle.setAttribute("aria-expanded","false")}
-   function openPanel(){
-    panel.hidden=false;toggle.setAttribute("aria-expanded","true");
-    hero.classList.remove("jon-photo-controls-hidden");
-    frame.dispatchEvent(new Event("pointerdown",{bubbles:true}));
-    const active=panel.querySelector('[data-jon-transition="'+selected+'"]')||panel.querySelector("button");
-    if(active)active.focus({preventScroll:true});
+ function close(panel,toggle){panel.hidden=true;toggle.setAttribute("aria-expanded","false");}
+ document.addEventListener("click",function(event){
+  const toggle=event.target.closest&&event.target.closest(".jonPhotoTransitionToggle");
+  if(toggle){
+   event.preventDefault();event.stopPropagation();
+   const hero=toggle.closest(".jonMediaHero");
+   const panel=hero&&hero.querySelector(".jonPhotoTransitionPanel");
+   if(!panel)return;
+   const opening=panel.hidden;
+   panel.hidden=!opening;
+   toggle.setAttribute("aria-expanded",opening?"true":"false");
+   hero.classList.remove("jon-photo-controls-hidden");
+   if(opening){
+    const current=panel.querySelector('[data-jon-transition="'+selected+'"]')||panel.querySelector("button");
+    if(current)current.focus({preventScroll:true});
    }
-   toggle.addEventListener("click",event=>{
-    event.preventDefault();event.stopPropagation();
-    if(panel.hidden)openPanel();else closePanel();
-   });
-   panel.addEventListener("click",event=>{
-    const button=event.target.closest("[data-jon-transition]");
-    if(!button)return;
-    set(button.dataset.jonTransition);
-    closePanel();
-    toggle.focus({preventScroll:true});
-    frame.dispatchEvent(new Event("pointerdown",{bubbles:true}));
-   });
-   panel.addEventListener("keydown",event=>{
-    const buttons=Array.from(panel.querySelectorAll("button[data-jon-transition]"));
-    const index=buttons.indexOf(document.activeElement);
-    if(!buttons.length)return;
-    let next=index;
-    if(["ArrowRight","ArrowDown"].includes(event.key))next=(index+1+buttons.length)%buttons.length;
-    else if(["ArrowLeft","ArrowUp"].includes(event.key))next=(index-1+buttons.length)%buttons.length;
-    else if(event.key==="Home")next=0;
-    else if(event.key==="End")next=buttons.length-1;
-    else if(event.key==="Escape"){event.preventDefault();closePanel();toggle.focus({preventScroll:true});return}
-    else return;
-    event.preventDefault();buttons[next].focus({preventScroll:true});
-   });
-   document.addEventListener("pointerdown",event=>{
-    if(!panel.hidden&&!panel.contains(event.target)&&event.target!==toggle)closePanel();
-   },true);
+   return;
+  }
+  const choice=event.target.closest&&event.target.closest(".jonPhotoTransitionPanel [data-jon-transition]");
+  if(choice){
+   event.preventDefault();event.stopPropagation();
+   const panel=choice.closest(".jonPhotoTransitionPanel");
+   const hero=choice.closest(".jonMediaHero");
+   const button=hero&&hero.querySelector(".jonPhotoTransitionToggle");
+   setChoice(choice.dataset.jonTransition);
+   if(panel&&button){close(panel,button);button.focus({preventScroll:true});}
+   return;
+  }
+  document.querySelectorAll(".jonPhotoTransitionPanel:not([hidden])").forEach(panel=>{
+   const hero=panel.closest(".jonMediaHero");
+   const button=hero&&hero.querySelector(".jonPhotoTransitionToggle");
+   if(hero&&!hero.contains(event.target)&&button)close(panel,button);
   });
-  const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{
-   if(node.nodeType!==1)return;
-   if(node.matches&&node.matches(".jonMediaHeroImage"))applyImage(node);
-   if(node.querySelectorAll)node.querySelectorAll(".jonMediaHeroImage").forEach(applyImage);
-  })));
-  document.querySelectorAll(".jonMediaHeroFrame").forEach(frame=>observer.observe(frame,{childList:true,subtree:true}));
-  sync();
- }
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+ },true);
+ document.addEventListener("keydown",function(event){
+  const panel=event.target.closest&&event.target.closest(".jonPhotoTransitionPanel");
+  if(!panel)return;
+  const buttons=Array.from(panel.querySelectorAll("button[data-jon-transition]"));
+  const index=buttons.indexOf(document.activeElement);
+  let next=index;
+  if(event.key==="ArrowRight"||event.key==="ArrowDown")next=(index+1+buttons.length)%buttons.length;
+  else if(event.key==="ArrowLeft"||event.key==="ArrowUp")next=(index-1+buttons.length)%buttons.length;
+  else if(event.key==="Home")next=0;
+  else if(event.key==="End")next=buttons.length-1;
+  else if(event.key==="Escape"){const hero=panel.closest(".jonMediaHero");const toggle=hero&&hero.querySelector(".jonPhotoTransitionToggle");if(toggle){event.preventDefault();close(panel,toggle);toggle.focus({preventScroll:true});}return;}
+  else return;
+  if(buttons.length){event.preventDefault();buttons[next].focus({preventScroll:true});}
+ });
+ setChoice(selected);
 })();
 </script>
 
