@@ -886,7 +886,7 @@ audio,video{
 @media(prefers-reduced-motion:reduce){.jon-profile-avatar-character,.jon-profile-avatar-wrap.jon-character-change .jon-profile-avatar-character{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.jon-profile-trigger.jon-profile-premium{animation:none}}
 </style>
-<style id="jonGithubMediaFix">.jonMediaHeroImage{visibility:visible!important}.jonMediaHeroImage.show{visibility:visible!important;opacity:1!important}.jon-ad-media{visibility:visible!important}</style>
+<style id="jonGithubMediaFix">.jonMediaHeroImage{visibility:visible!important}.jonMediaHeroImage.show{visibility:visible!important}.jon-ad-media{visibility:visible!important}</style>
 <style id="jonLandscapeReadMoreFix">
 /* JON additive fix: keep Read More / Read Less usable in landscape. */
 @media (orientation:landscape){
@@ -931,12 +931,16 @@ audio,video{
 }
 </style>
 <style id="jonProfessionalMediaCSS">
+/* Static lightweight red/blue glow background: no rotating images or animation. */
 .jonMediaHero{width:100%;margin:0 0 16px;padding:0 2px}
 .jonMediaHeroFrame{
  position:relative;width:100%;height:clamp(170px,30vw,320px);
  overflow:hidden;border-radius:20px;
  border:1px solid rgba(255,255,255,.16);
- background:linear-gradient(135deg,rgba(20,28,42,.95),rgba(8,12,20,.98));
+ background:
+  radial-gradient(ellipse at 12% 18%,rgba(220,25,48,.28) 0%,rgba(220,25,48,0) 54%),
+  radial-gradient(ellipse at 88% 82%,rgba(0,135,255,.30) 0%,rgba(0,135,255,0) 56%),
+  linear-gradient(135deg,#070b13 0%,#0b1321 55%,#060a12 100%);
  box-shadow:0 14px 38px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.09);
 }
 .jonMediaHeroFrame::before{
@@ -944,15 +948,10 @@ audio,video{
  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),inset 0 -60px 100px rgba(0,0,0,.22);
  pointer-events:none;z-index:3;
 }
-.jonMediaHeroImage{
- width:100%;height:100%;object-fit:cover;display:block;
- opacity:0;transform:scale(1.015);
- transition:opacity .8s ease,transform 6s ease;
-}
-.jonMediaHeroImage.show{opacity:1;transform:scale(1)}
+.jonMediaHeroImage{display:none!important}
 .jonMediaHeroShade{
  position:absolute;inset:0;z-index:2;
- background:linear-gradient(180deg,rgba(0,0,0,.06) 20%,rgba(0,0,0,.48) 100%);
+ background:linear-gradient(180deg,rgba(0,0,0,.02) 20%,rgba(0,0,0,.20) 100%);
  pointer-events:none;
 }
 .jonMediaHeroBadge{
@@ -1830,22 +1829,11 @@ img.jon-ad-media{
 .jonMediaHeroFrame{isolation:isolate;overflow:hidden;transition:border-color .45s ease,box-shadow .45s ease}
 /* Standard hero canvas: 16:9, while each source photo keeps its own aspect ratio. */
 .jonMediaHeroFrame{aspect-ratio:16/9;height:auto!important;min-height:0;}
+/* Static edge treatment: no continuously running glow animation. */
 .jonMediaHeroFrame::after{
- content:"";position:absolute;inset:0;border:1px solid rgba(0,190,255,.72);
+ content:"";position:absolute;inset:0;border:1px solid rgba(0,190,255,.55);
  border-radius:inherit;pointer-events:none;z-index:5;
- box-shadow:inset 0 0 13px rgba(0,190,255,.22),0 0 13px rgba(0,190,255,.22);
- animation:jonPhotoEdgeGlow 8s linear infinite;
-}
-@keyframes jonPhotoEdgeGlow{
- 0%,100%{border-color:rgba(0,190,255,.82);box-shadow:inset 0 0 14px rgba(0,190,255,.22),0 0 15px rgba(0,190,255,.25)}
- 33%{border-color:rgba(105,91,255,.82);box-shadow:inset 0 0 14px rgba(105,91,255,.2),0 0 16px rgba(105,91,255,.24)}
- 66%{border-color:rgba(227,27,35,.78);box-shadow:inset 0 0 14px rgba(227,27,35,.18),0 0 15px rgba(227,27,35,.22)}
-}
-.jonMediaHeroBackdrop{
- position:absolute;inset:-20px;z-index:0;pointer-events:none;
- background-position:center;background-size:cover;background-repeat:no-repeat;
- filter:blur(22px) brightness(.42) saturate(1.2);transform:scale(1.08);opacity:.88;
- transition:opacity .5s ease;
+ box-shadow:inset 0 0 8px rgba(0,190,255,.10);
 }
 .jonMediaHeroImage{
  position:relative;z-index:1;object-fit:contain!important;
@@ -1872,7 +1860,6 @@ img.jon-ad-media{
  display:grid;place-items:center;overflow:hidden;
 }
 .jonMediaHeroFrame:fullscreen::before,.jonMediaHeroFrame.is-photo-fullscreen::before{border-radius:0}
-.jonMediaHeroFrame:fullscreen .jonMediaHeroBackdrop,.jonMediaHeroFrame.is-photo-fullscreen .jonMediaHeroBackdrop{inset:-35px;filter:blur(34px) brightness(.38) saturate(1.25)}
 .jonMediaHeroFrame:fullscreen .jonMediaHeroImage,.jonMediaHeroFrame.is-photo-fullscreen .jonMediaHeroImage{
  width:100%!important;height:100%!important;max-width:100vw;max-height:100vh;
  object-fit:contain!important;padding:clamp(8px,2.2vw,28px);
@@ -2038,8 +2025,7 @@ img.jon-ad-media{
 ===================================================== -->
 <div class="section radio-section active"><div class="jonMediaHero" data-jon-media="radio">
   <div class="jonMediaHeroFrame">
-    <div class="jonMediaHeroBackdrop" aria-hidden="true"></div>
-    <img class="jonMediaHeroImage" data-jon-hero-img="radio" alt="">
+    <img class="jonMediaHeroImage" data-jon-hero-img="radio" alt="" decoding="async" fetchpriority="low">
     <div class="jonMediaHeroShade"></div>
     <button type="button" class="jonPhotoFullscreenBtn" aria-label="View photo fullscreen" title="View photo fullscreen">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
@@ -2172,8 +2158,7 @@ img.jon-ad-media{
 ===================================================== -->
 <div class="section tv-section"><div class="jonMediaHero" data-jon-media="tv">
   <div class="jonMediaHeroFrame">
-    <div class="jonMediaHeroBackdrop" aria-hidden="true"></div>
-    <img class="jonMediaHeroImage" data-jon-hero-img="tv" alt="">
+    <img class="jonMediaHeroImage" data-jon-hero-img="tv" alt="" decoding="async" fetchpriority="low">
     <div class="jonMediaHeroShade"></div>
     <button type="button" class="jonPhotoFullscreenBtn" aria-label="View photo fullscreen" title="View photo fullscreen">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
@@ -5062,35 +5047,7 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
 
 </style>
 <script id="jonProfessionalMediaJS">
-(function(){
- let list=[],idx=0,timer=null;
- const images={
-  radio:document.querySelector('[data-jon-hero-img="radio"]'),
-  tv:document.querySelector('[data-jon-hero-img="tv"]')
- };
- function ok(u){try{let x=new URL(u);return x.protocol==="http:"||x.protocol==="https:"}catch(e){return false}}
- async function setList(remote){
-  const raw=Array.isArray(remote?.backgrounds)?remote.backgrounds.filter(x=>x&&x.enabled!==false):[]; const a=[];
-  for(const x of raw){const candidates=[x.url,x.image,x.imageUrl,x.imageURL,x.background,x.backgroundUrl,x.backgroundURL,x.photo,x.photoUrl,x.photoURL,x.src,x.downloadURL,x.downloadUrl,x.path,x.storagePath];let u="";for(const v of candidates){if(typeof v!=="string"||!v.trim())continue;if(ok(v.trim())||/^data:/i.test(v.trim())){u=v.trim();break;}if(typeof window.__JON_RESOLVE_MEDIA_URL==="function"){u=await window.__JON_RESOLVE_MEDIA_URL(v.trim());if(u)break;}}if(u)a.push({url:u,seconds:Math.max(1,Number(x.seconds||x.duration||x.durationSeconds)||5)});}
-  if(JSON.stringify(a)!==JSON.stringify(list)){list=a;idx=0;clearTimeout(timer);show()}
- }
- function show(){
-  if(!list.length)return;
-  const item=list[idx],pre=new Image();
-  pre.onload=function(){
-   const targets=Object.values(images).filter(Boolean);
-   targets.forEach(im=>im.classList.remove("show"));
-   setTimeout(()=>{targets.forEach(im=>{im.src=item.url;im.classList.add("show")})},450)
-   clearTimeout(timer);
-   if(list.length>1)timer=setTimeout(()=>{idx=(idx+1)%list.length;show()},item.seconds*1000);
-  };
-  pre.onerror=function(){
-   if(list.length>1){idx=(idx+1)%list.length;show()}
-  };
-  pre.src=item.url;
- }
- window.addEventListener("jon-firebase-data",e=>setList(e.detail));
-})();
+/* Background photo rotation intentionally disabled for lightweight static glow UI. */
 </script><script id="jonTVFavoriteRestoreJS">
 (function(){
  const icon=document.getElementById("jonTVFavoriteIcon"),panel=document.getElementById("jonTVFavoritePanel"),items=document.getElementById("jonTVFavoriteItems"),count=document.getElementById("jonTVFavoriteCount");
@@ -6765,14 +6722,10 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
   document.querySelectorAll(".jonMediaHero").forEach(function(hero){
    const frame=hero.querySelector(".jonMediaHeroFrame");
    const img=hero.querySelector(".jonMediaHeroImage");
-   const backdrop=hero.querySelector(".jonMediaHeroBackdrop");
    const button=hero.querySelector(".jonPhotoFullscreenBtn");
-   if(!frame||!img||!backdrop||!button||frame.dataset.jonPhotoReady==="1")return;
+   if(!frame||!img||!button||frame.dataset.jonPhotoReady==="1")return;
    frame.dataset.jonPhotoReady="1";
    let hideTimer=null;
-   function updateBackdrop(){
-    if(img.currentSrc||img.src)backdrop.style.backgroundImage='url("'+String(img.currentSrc||img.src).replace(/"/g,"%22")+'")';
-   }
    function showControls(){
     hero.classList.remove("jon-photo-controls-hidden");
     clearTimeout(hideTimer);
@@ -6806,8 +6759,6 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
      frame.dataset.photoFallback="1";frame.classList.add("is-photo-fullscreen");
     }
    }
-   img.addEventListener("load",updateBackdrop);
-   if(img.complete)updateBackdrop();
    button.addEventListener("click",function(event){event.preventDefault();event.stopPropagation();void toggleFullscreen();});
    ["pointermove","pointerdown","touchstart","mousemove","keydown"].forEach(function(type){
     frame.addEventListener(type,showControls,{passive:type==="touchstart"||type==="pointermove"||type==="mousemove"});
@@ -6836,10 +6787,26 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
    const toggle=hero.querySelector(".jonPhotoAdjustToggle"),panel=hero.querySelector(".jonPhotoAdjustPanel");
    if(!frame||!img||!toggle||!panel||toggle.dataset.ready==="1")return;
    toggle.dataset.ready="1";
-   function setMode(mode){
+   const mediaKey=String(hero.dataset.jonMedia||"default");
+   const storageKey="jonStreamPhotoMode:"+mediaKey;
+   const cookieKey="jonStreamPhotoMode_"+mediaKey.replace(/[^a-z0-9_-]/gi,"_");
+   function readSavedMode(){
+    let value="";
+    try{value=localStorage.getItem(storageKey)||""}catch(_){}
+    if(!value){try{const part=document.cookie.split("; ").find(x=>x.indexOf(cookieKey+"=")===0);if(part)value=decodeURIComponent(part.slice(cookieKey.length+1))}catch(_){}}
+    return ["cover","zoom","fill","contain"].includes(value)?value:"contain";
+   }
+   function saveMode(mode){
+    try{localStorage.setItem(storageKey,mode)}catch(_){}
+    try{document.cookie=cookieKey+"="+encodeURIComponent(mode)+"; max-age=31536000; path=/; SameSite=Lax"+(location.protocol==="https:"?"; Secure":"")}catch(_){}
+   }
+   function setMode(mode,save){
+    if(!["cover","zoom","fill","contain"].includes(mode))mode="contain";
     img.style.setProperty("object-fit",mode==="cover"?"cover":mode==="fill"?"fill":"contain","important");
+    img.style.setProperty("transition",mode==="zoom"?"transform .45s ease, opacity .28s ease":"opacity .28s ease","important");
     img.style.setProperty("transform",mode==="zoom"?"scale(1.22)":"none","important");
     panel.querySelectorAll("[data-photo-mode]").forEach(function(button){button.setAttribute("aria-pressed",button.dataset.photoMode===mode?"true":"false")});
+    if(save)saveMode(mode);
    }
    toggle.addEventListener("click",function(event){
     event.preventDefault();event.stopPropagation();
@@ -6849,11 +6816,11 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
    });
    panel.addEventListener("click",function(event){
     const button=event.target.closest("[data-photo-mode]");if(!button)return;
-    setMode(button.dataset.photoMode);panel.hidden=false;toggle.setAttribute("aria-expanded","true");
+    setMode(button.dataset.photoMode,true);panel.hidden=false;toggle.setAttribute("aria-expanded","true");
     hero.classList.remove("jon-photo-controls-hidden");
     frame.dispatchEvent(new Event("pointerdown",{bubbles:true}));
    });
-   setMode("contain");
+   setMode(readSavedMode(),false);
   });
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
