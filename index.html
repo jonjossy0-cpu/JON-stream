@@ -7182,3 +7182,28 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
   background:#000 !important;
 }
 </style>
+
+
+<style id="jonTvFullscreenRemoveRemainingFramePreview">
+/* TV fullscreen only: remove the remaining decorative shade and frame treatments.
+   Keep the photo's selected Crop / Zoom / Stretch / Fit object-fit behavior intact. */
+.jonMediaHeroFrame.jon-tv-photo-fullscreen{
+  background:transparent !important;
+  border:0 !important;
+  outline:0 !important;
+  box-shadow:none !important;
+}
+.jonMediaHeroFrame.jon-tv-photo-fullscreen::before,
+.jonMediaHeroFrame.jon-tv-photo-fullscreen::after{
+  content:none !important;
+  display:none !important;
+  border:0 !important;
+  outline:0 !important;
+  box-shadow:none !important;
+}
+.jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroShade{
+  display:none !important;
+  opacity:0 !important;
+  background:none !important;
+}
+</style>
