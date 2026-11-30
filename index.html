@@ -7029,10 +7029,10 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
     const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame;
     if(active){
      frame.classList.add("is-photo-fullscreen");
-     if(hero.dataset.jonMedia==="tv")frame.classList.add("jon-tv-photo-fullscreen");
+     frame.classList.add("jon-media-photo-fullscreen");
      delete frame.dataset.photoFallback;
     }else if(frame.dataset.photoFallback!=="1"){
-     frame.classList.remove("is-photo-fullscreen","jon-tv-photo-fullscreen");
+     frame.classList.remove("is-photo-fullscreen","jon-media-photo-fullscreen");
     }
     showControls();
    }
@@ -7044,7 +7044,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
       if(document.fullscreenElement===frame&&document.exitFullscreen)await document.exitFullscreen();
       else if(document.webkitFullscreenElement===frame&&document.webkitExitFullscreen)document.webkitExitFullscreen();
      }catch(_){}
-     frame.classList.remove("is-photo-fullscreen","jon-tv-photo-fullscreen");delete frame.dataset.photoFallback;
+     frame.classList.remove("is-photo-fullscreen","jon-media-photo-fullscreen");delete frame.dataset.photoFallback;
      return;
     }
     try{
@@ -7052,10 +7052,10 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
      else if(frame.webkitRequestFullscreen)frame.webkitRequestFullscreen();
      else throw new Error("Fullscreen API unavailable");
      frame.classList.add("is-photo-fullscreen");
-     if(hero.dataset.jonMedia==="tv")frame.classList.add("jon-tv-photo-fullscreen");
+     frame.classList.add("jon-media-photo-fullscreen");
     }catch(_){
      frame.dataset.photoFallback="1";frame.classList.add("is-photo-fullscreen");
-     if(hero.dataset.jonMedia==="tv")frame.classList.add("jon-tv-photo-fullscreen");
+     frame.classList.add("jon-media-photo-fullscreen");
     }
    }
    updateBackdrop();
@@ -7065,7 +7065,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
    });
    window.addEventListener("keydown",function(event){
     if(event.key==="Escape"&&frame.dataset.photoFallback==="1"){
-     frame.classList.remove("is-photo-fullscreen","jon-tv-photo-fullscreen");delete frame.dataset.photoFallback;showControls();
+     frame.classList.remove("is-photo-fullscreen","jon-media-photo-fullscreen");delete frame.dataset.photoFallback;showControls();
     }else if(frame.classList.contains("is-photo-fullscreen"))showControls();
    });
    document.addEventListener("fullscreenchange",syncFullscreen);
@@ -7095,18 +7095,18 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
  }
  function applyToImage(img,mode){
   if(!img||!img.matches(".jonMediaHeroImage"))return;
-  const tvFullscreen=!!img.closest(".jonMediaHeroFrame.jon-tv-photo-fullscreen");
+  const mediaFullscreen=!!img.closest(".jonMediaHeroFrame.jon-media-photo-fullscreen");
   // In TV fullscreen, Fit fills the complete display canvas without cropping.
   // This intentionally allows proportional stretching to the screen dimensions.
-  const fit=tvFullscreen&&mode==="contain"?"fill":mode==="cover"?"cover":mode==="fill"?"fill":"contain";
+  const fit=mediaFullscreen&&mode==="contain"?"fill":mode==="cover"?"cover":mode==="fill"?"fill":"contain";
   img.style.setProperty("object-fit",fit,"important");
   img.style.setProperty("transform",mode==="zoom"?"scale(1.22)":"none","important");
  }
  document.addEventListener("fullscreenchange",function(){
-  document.querySelectorAll(".jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroImage").forEach(function(img){applyToImage(img,currentMode);});
+  document.querySelectorAll(".jonMediaHeroFrame.jon-media-photo-fullscreen .jonMediaHeroImage").forEach(function(img){applyToImage(img,currentMode);});
  });
  document.addEventListener("webkitfullscreenchange",function(){
-  document.querySelectorAll(".jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroImage").forEach(function(img){applyToImage(img,currentMode);});
+  document.querySelectorAll(".jonMediaHeroFrame.jon-media-photo-fullscreen .jonMediaHeroImage").forEach(function(img){applyToImage(img,currentMode);});
  });
  function syncUI(){
   document.querySelectorAll(".jonMediaHero").forEach(function(hero){
@@ -7246,9 +7246,9 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 
 
 <style id="jonTvFullscreenEdgeToEdgePreview">
-/* TV photo fullscreen only: remove inset and image padding that stopped the
+/* Radio and TV photo fullscreen: remove inset and image padding that stopped the
    photo canvas reaching the display edges. Preserve the selected display mode. */
-.jonMediaHeroFrame.jon-tv-photo-fullscreen{
+.jonMediaHeroFrame.jon-media-photo-fullscreen{
   position:fixed !important; inset:0 !important;
   width:100vw !important; height:100vh !important; height:100dvh !important;
   max-width:none !important; max-height:none !important;
@@ -7256,29 +7256,29 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
   margin:0 !important; padding:0 !important; border:0 !important;
   border-radius:0 !important; box-sizing:border-box !important; overflow:hidden !important;
 }
-.jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroImage{
+.jonMediaHeroFrame.jon-media-photo-fullscreen .jonMediaHeroImage{
   display:block !important; width:100% !important; height:100% !important;
   min-width:0 !important; min-height:0 !important;
   max-width:none !important; max-height:none !important;
   margin:0 !important; padding:0 !important;
   object-position:center center !important;
 }
-.jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroBackdrop,
-.jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroShade{inset:0 !important}
-.jonMediaHeroFrame.jon-tv-photo-fullscreen::before,
-.jonMediaHeroFrame.jon-tv-photo-fullscreen::after{border:0 !important;box-shadow:none !important}
+.jonMediaHeroFrame.jon-media-photo-fullscreen .jonMediaHeroBackdrop,
+.jonMediaHeroFrame.jon-media-photo-fullscreen .jonMediaHeroShade{inset:0 !important}
+.jonMediaHeroFrame.jon-media-photo-fullscreen::before,
+.jonMediaHeroFrame.jon-media-photo-fullscreen::after{border:0 !important;box-shadow:none !important}
 </style>
 
 </body>
 </html>
 
 <style id="jonTvFullscreenPhotoOwnsCanvasPreview">
-/* TV fullscreen only: remove the decorative backdrop layer so it cannot appear as a second frame. */
-.jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroBackdrop{
+/* Radio and TV fullscreen: remove the decorative backdrop layer so it cannot appear as a second frame. */
+.jonMediaHeroFrame.jon-media-photo-fullscreen .jonMediaHeroBackdrop{
   display:none !important;
   background:none !important;
 }
-.jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroImage{
+.jonMediaHeroFrame.jon-media-photo-fullscreen .jonMediaHeroImage{
   position:absolute !important;
   inset:0 !important;
   display:block !important;
@@ -7287,30 +7287,30 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
   margin:0 !important;
   padding:0 !important;
 }
-.jonMediaHeroFrame.jon-tv-photo-fullscreen{
+.jonMediaHeroFrame.jon-media-photo-fullscreen{
   background:#000 !important;
 }
 </style>
 
 
 <style id="jonTvFullscreenRemoveRemainingFramePreview">
-/* TV fullscreen only: remove the remaining decorative shade and frame treatments.
+/* Radio and TV fullscreen: remove the remaining decorative shade and frame treatments.
    Keep the photo's selected Crop / Zoom / Stretch / Fit object-fit behavior intact. */
-.jonMediaHeroFrame.jon-tv-photo-fullscreen{
+.jonMediaHeroFrame.jon-media-photo-fullscreen{
   background:transparent !important;
   border:0 !important;
   outline:0 !important;
   box-shadow:none !important;
 }
-.jonMediaHeroFrame.jon-tv-photo-fullscreen::before,
-.jonMediaHeroFrame.jon-tv-photo-fullscreen::after{
+.jonMediaHeroFrame.jon-media-photo-fullscreen::before,
+.jonMediaHeroFrame.jon-media-photo-fullscreen::after{
   content:none !important;
   display:none !important;
   border:0 !important;
   outline:0 !important;
   box-shadow:none !important;
 }
-.jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroShade{
+.jonMediaHeroFrame.jon-media-photo-fullscreen .jonMediaHeroShade{
   display:none !important;
   opacity:0 !important;
   background:none !important;
