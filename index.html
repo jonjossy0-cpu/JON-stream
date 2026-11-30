@@ -7162,3 +7162,23 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 
 </body>
 </html>
+
+<style id="jonTvFullscreenPhotoOwnsCanvasPreview">
+/* TV fullscreen only: remove the decorative backdrop layer so it cannot appear as a second frame. */
+.jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroBackdrop{
+  display:none !important;
+  background:none !important;
+}
+.jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroImage{
+  position:absolute !important;
+  inset:0 !important;
+  display:block !important;
+  width:100% !important;
+  height:100% !important;
+  margin:0 !important;
+  padding:0 !important;
+}
+.jonMediaHeroFrame.jon-tv-photo-fullscreen{
+  background:#000 !important;
+}
+</style>
