@@ -120,6 +120,35 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         if (!html.contains('id="jonMobileFullscreenChannelNav"')) {
             html = html.replace("</head>", style + "</head>")
         }
+        /*
+         * The shared root HTML already contains these ticker/carousel components.
+         * Mobile APK 7.4 ships the mobile asset versions below, so remove the
+         * embedded copies from the generated Mobile-only HTML before injecting
+         * the assets. This prevents duplicate DOM nodes and duplicate animations.
+         * The source index.html (Web/TV) is never modified.
+         */
+        def mobileInlineAssets = [
+                [tag: "style", id: "jonFullscreenNewsTickerStyle"],
+                [tag: "script", id: "jonFullscreenNewsTickerJS"],
+                [tag: "style", id: "jonSponsorLogoCarouselCSS"],
+                [tag: "script", id: "jonSponsorLogoCarouselJS"]
+        ]
+        mobileInlineAssets.each { asset ->
+            def marker = 'id="' + asset.id + '"'
+            def count = html.count(marker)
+            if (count > 1) {
+                throw new GradleException("Duplicate embedded Mobile playback asset: " + asset.id)
+            }
+            if (count == 1) {
+                def pattern = "(?s)<" + asset.tag + "\\s+id=\\"" + asset.id + "\\"[^>]*>.*?</" + asset.tag + ">"
+                def cleaned = html.replaceAll(pattern, "")
+                if (cleaned == html) {
+                    throw new GradleException("Could not safely replace embedded Mobile playback asset: " + asset.id)
+                }
+                html = cleaned
+            }
+        }
+
         def mobileLinks = ''
         if (!html.contains('href="jon-news-ticker.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-news-ticker.css">\n'
         if (!html.contains('href="jon-sponsor-carousel.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-sponsor-carousel.css">\n'
