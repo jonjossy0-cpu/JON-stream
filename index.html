@@ -5114,6 +5114,7 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
   };
   layer.onerror=function(){layer.onload=null};
   layer.src=item.url;
+  if(layer.complete&&layer.naturalWidth&&layer.onload)layer.onload();
  }
  function displayCurrent(){
   const target=activeImage();
@@ -5142,7 +5143,7 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
   const outgoing=state.front;
   incoming.onload=function(){
    incoming.onload=null;
-   if(activeTarget!==target||!list[nextIndex]||list[nextIndex].url!==nextItem.url)return;
+   if(activeTarget!==target||!list[nextIndex]||list[nextIndex].url!==nextItem.url){scheduleNext();return;}
    incoming.classList.add("show");
    outgoing.classList.remove("show");
    state.front=incoming;
@@ -5158,6 +5159,7 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
   };
   incoming.classList.remove("show");
   incoming.src=nextItem.url;
+  if(incoming.complete&&incoming.naturalWidth&&incoming.onload)incoming.onload();
  }
  function scheduleNext(){
   clearTimeout(timer);
