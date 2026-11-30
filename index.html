@@ -5061,33 +5061,63 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
 </style>
 <script id="jonProfessionalMediaJS">
 (function(){
- let list=[],idx=0,timer=null;
+ "use strict";
+ let list=[],idx=0,timer=null,currentImage=null,currentUrl="";
  const images={
   radio:document.querySelector('[data-jon-hero-img="radio"]'),
   tv:document.querySelector('[data-jon-hero-img="tv"]')
  };
  function ok(u){try{let x=new URL(u);return x.protocol==="http:"||x.protocol==="https:"}catch(e){return false}}
- async function setList(remote){
-  const raw=Array.isArray(remote?.backgrounds)?remote.backgrounds.filter(x=>x&&x.enabled!==false):[]; const a=[];
-  for(const x of raw){const candidates=[x.url,x.image,x.imageUrl,x.imageURL,x.background,x.backgroundUrl,x.backgroundURL,x.photo,x.photoUrl,x.photoURL,x.src,x.downloadURL,x.downloadUrl,x.path,x.storagePath];let u="";for(const v of candidates){if(typeof v!=="string"||!v.trim())continue;if(ok(v.trim())||/^data:/i.test(v.trim())){u=v.trim();break;}if(typeof window.__JON_RESOLVE_MEDIA_URL==="function"){u=await window.__JON_RESOLVE_MEDIA_URL(v.trim());if(u)break;}}if(u)a.push({url:u,seconds:Math.max(1,Number(x.seconds||x.duration||x.durationSeconds)||5)});}
-  if(JSON.stringify(a)!==JSON.stringify(list)){list=a;idx=0;clearTimeout(timer);show()}
+ function activeImage(){
+  if(document.querySelector(".radio-section.active"))return images.radio;
+  if(document.querySelector(".tv-section.active"))return images.tv;
+  return null;
  }
- function show(){
-  if(!list.length)return;
-  const item=list[idx],pre=new Image();
-  pre.onload=function(){
-   const targets=Object.values(images).filter(Boolean);
-   targets.forEach(im=>im.classList.remove("show"));
-   setTimeout(()=>{targets.forEach(im=>{im.src=item.url;im.classList.add("show")})},450)
-   clearTimeout(timer);
-   if(list.length>1)timer=setTimeout(()=>{idx=(idx+1)%list.length;show()},item.seconds*1000);
-  };
-  pre.onerror=function(){
-   if(list.length>1){idx=(idx+1)%list.length;show()}
-  };
-  pre.src=item.url;
+ function displayCurrent(){
+  const target=activeImage();
+  if(target===currentImage&&target&&target.getAttribute("src")===currentUrl)return;
+  if(currentImage&&currentImage!==target){
+   currentImage.classList.remove("show");
+   currentImage.removeAttribute("src");
+  }
+  currentImage=target;
+  if(!target||!list.length)return;
+  const item=list[idx];
+  currentUrl=item.url;
+  if(target.getAttribute("src")===item.url){target.classList.add("show");return}
+  target.classList.remove("show");
+  target.onload=function(){if(currentImage===target&&target.getAttribute("src")===currentUrl)target.classList.add("show")};
+  target.onerror=function(){target.classList.remove("show")};
+  target.src=item.url;
+ }
+ async function setList(remote){
+  const raw=Array.isArray(remote?.backgrounds)?remote.backgrounds.filter(x=>x&&x.enabled!==false):[];
+  const a=[];
+  for(const x of raw){
+   const candidates=[x.url,x.image,x.imageUrl,x.imageURL,x.background,x.backgroundUrl,x.backgroundURL,x.photo,x.photoUrl,x.photoURL,x.src,x.downloadURL,x.downloadUrl,x.path,x.storagePath];
+   let u="";
+   for(const v of candidates){
+    if(typeof v!=="string"||!v.trim())continue;
+    if(ok(v.trim())||/^data:/i.test(v.trim())){u=v.trim();break}
+    if(typeof window.__JON_RESOLVE_MEDIA_URL==="function"){u=await window.__JON_RESOLVE_MEDIA_URL(v.trim());if(u)break}
+   }
+   if(u)a.push({url:u,seconds:Math.max(1,Number(x.seconds||x.duration||x.durationSeconds)||5)});
+  }
+  if(JSON.stringify(a)!==JSON.stringify(list)){
+   list=a;idx=0;clearTimeout(timer);currentUrl="";displayCurrent();scheduleNext();
+  }
+ }
+ function scheduleNext(){
+  clearTimeout(timer);
+  if(list.length>1){
+   const item=list[idx];
+   timer=setTimeout(()=>{idx=(idx+1)%list.length;currentUrl="";displayCurrent();scheduleNext()},item.seconds*1000);
+  }
  }
  window.addEventListener("jon-firebase-data",e=>setList(e.detail));
+ const observer=new MutationObserver(()=>displayCurrent());
+ document.querySelectorAll(".radio-section,.tv-section").forEach(section=>observer.observe(section,{attributes:true,attributeFilter:["class"]}));
+ displayCurrent();
 })();
 </script><script id="jonTVFavoriteRestoreJS">
 (function(){
