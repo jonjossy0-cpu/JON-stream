@@ -1822,6 +1822,18 @@ img.jon-ad-media{
 .jonMediaHeroFrame:fullscreen .jonPhotoAdjustToggle,.jonMediaHeroFrame.is-photo-fullscreen .jonPhotoAdjustToggle{top:clamp(14px,3vh,30px);left:clamp(14px,3vw,34px);width:48px;height:48px}
 .jonMediaHeroFrame:fullscreen .jonPhotoAdjustPanel,.jonMediaHeroFrame.is-photo-fullscreen .jonPhotoAdjustPanel{top:clamp(70px,10vh,88px);left:clamp(14px,3vw,34px)}
 @media(max-width:600px){.jonPhotoAdjustToggle{top:9px;left:9px;width:38px;height:38px}.jonPhotoAdjustPanel{top:54px;left:9px}}
+
+.jonPhotoTransitionToggle{position:absolute;bottom:12px;left:12px;z-index:8;width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:13px;color:#eafaff;background:rgba(5,18,34,.76);border:1px solid rgba(70,205,255,.62);box-shadow:0 0 15px rgba(0,160,255,.2),inset 0 1px rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:opacity .22s ease,transform .22s ease}
+.jonPhotoTransitionToggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.jonPhotoTransitionPanel{position:absolute;bottom:62px;left:12px;z-index:9;display:flex;flex-wrap:wrap;gap:7px;max-width:min(340px,calc(100% - 24px));padding:9px;border:1px solid rgba(73,190,255,.5);border-radius:15px;background:rgba(5,18,34,.9);box-shadow:0 12px 32px rgba(0,0,0,.38),0 0 18px rgba(0,145,255,.18);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.jonPhotoTransitionPanel[hidden]{display:none!important}
+.jonPhotoTransitionPanel button{min-width:82px;min-height:36px;padding:7px 10px;border-radius:10px;color:#eafaff;background:linear-gradient(145deg,#173451,#101d31);border:1px solid rgba(90,177,230,.35);font-size:11px;font-weight:900}
+.jonPhotoTransitionPanel button[aria-pressed="true"]{color:#fff;border-color:#55caff;background:linear-gradient(120deg,#087fc7,#1455b7 65%,#a7192b);box-shadow:0 0 13px rgba(0,160,255,.25)}
+.jonMediaHero.jon-photo-controls-hidden .jonPhotoTransitionToggle,.jonMediaHero.jon-photo-controls-hidden .jonPhotoTransitionPanel{opacity:0;visibility:hidden;pointer-events:none}
+.jonMediaHeroFrame:fullscreen .jonPhotoTransitionToggle,.jonMediaHeroFrame.is-photo-fullscreen .jonPhotoTransitionToggle{bottom:clamp(14px,3vh,30px);left:clamp(14px,3vw,34px);width:48px;height:48px}
+.jonMediaHeroFrame:fullscreen .jonPhotoTransitionPanel,.jonMediaHeroFrame.is-photo-fullscreen .jonPhotoTransitionPanel{bottom:clamp(70px,10vh,88px);left:clamp(14px,3vw,34px)}
+@media(max-width:600px){.jonPhotoTransitionToggle{bottom:9px;left:9px;width:38px;height:38px}.jonPhotoTransitionPanel{bottom:54px;left:9px}}
+@media(prefers-reduced-motion:reduce){.jonPhotoTransitionToggle{transition:none}}
 @media(prefers-reduced-motion:reduce){.jonPhotoAdjustToggle{transition:none}}
 </style>
 
@@ -2051,6 +2063,17 @@ img.jon-ad-media{
        <button type="button" data-photo-mode="fill" aria-pressed="false">Stretch</button>
        <button type="button" data-photo-mode="contain" aria-pressed="true">Fit</button>
      </div>
+     <button type="button" class="jonPhotoTransitionToggle" aria-label="Choose background transition" title="Choose background transition" aria-expanded="false">
+       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16M8 4l-4 3 4 3M16 9l4 3-4 3"/></svg>
+     </button>
+     <div class="jonPhotoTransitionPanel" hidden aria-label="Background transition options">
+       <button type="button" data-jon-transition="auto">Auto</button>
+       <button type="button" data-jon-transition="quick">Quick Fade</button>
+       <button type="button" data-jon-transition="smooth">Smooth Fade</button>
+       <button type="button" data-jon-transition="crossfade">Crossfade</button>
+       <button type="button" data-jon-transition="gentle">Gentle Fade</button>
+       <button type="button" data-jon-transition="soft">Soft Fade</button>
+     </div>
     <div class="jonMediaHeroBadge">📻 RADIO</div>
   </div>
 </div>
@@ -2184,6 +2207,17 @@ img.jon-ad-media{
        <button type="button" data-photo-mode="zoom" aria-pressed="false">Zoom</button>
        <button type="button" data-photo-mode="fill" aria-pressed="false">Stretch</button>
        <button type="button" data-photo-mode="contain" aria-pressed="true">Fit</button>
+     </div>
+     <button type="button" class="jonPhotoTransitionToggle" aria-label="Choose background transition" title="Choose background transition" aria-expanded="false">
+       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16M8 4l-4 3 4 3M16 9l4 3-4 3"/></svg>
+     </button>
+     <div class="jonPhotoTransitionPanel" hidden aria-label="Background transition options">
+       <button type="button" data-jon-transition="auto">Auto</button>
+       <button type="button" data-jon-transition="quick">Quick Fade</button>
+       <button type="button" data-jon-transition="smooth">Smooth Fade</button>
+       <button type="button" data-jon-transition="crossfade">Crossfade</button>
+       <button type="button" data-jon-transition="gentle">Gentle Fade</button>
+       <button type="button" data-jon-transition="soft">Soft Fade</button>
      </div>
     <div class="jonMediaHeroBadge">📺 TV</div>
   </div>
@@ -7010,6 +7044,80 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
+
+<script id="jonPhotoTransitionControlsJS">
+(function(){
+ "use strict";
+ const storageKey="jonPhotoTransition:global";
+ const durations={quick:250,smooth:450,crossfade:650,gentle:900,soft:1200};
+ const labels={auto:"Auto",quick:"Quick Fade",smooth:"Smooth Fade",crossfade:"Crossfade",gentle:"Gentle Fade",soft:"Soft Fade"};
+ const valid=Object.keys(labels);
+ let selected="auto";
+ function read(){try{const v=localStorage.getItem(storageKey);return valid.includes(v)?v:"auto"}catch(_){return "auto"}}
+ function duration(){
+  if(selected!=="auto")return durations[selected];
+  const lowMemory=Number(navigator.deviceMemory)>0&&Number(navigator.deviceMemory)<=2;
+  const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return lowMemory||reduced?250:450;
+ }
+ function applyImage(img){
+  if(!img||!img.matches(".jonMediaHeroImage"))return;
+  img.style.transition="opacity "+duration()+"ms ease";
+ }
+ function sync(){
+  document.querySelectorAll(".jonMediaHero").forEach(hero=>{
+   hero.querySelectorAll("[data-jon-transition]").forEach(button=>{
+    button.setAttribute("aria-pressed",button.dataset.jonTransition===selected?"true":"false");
+   });
+   const toggle=hero.querySelector(".jonPhotoTransitionToggle");
+   if(toggle)toggle.title="Transition: "+labels[selected];
+  });
+  document.querySelectorAll(".jonMediaHeroFrame .jonMediaHeroImage").forEach(applyImage);
+ }
+ function set(value,save){
+  if(!valid.includes(value))value="auto";
+  selected=value;
+  if(save){try{localStorage.setItem(storageKey,value)}catch(_){}}
+  sync();
+ }
+ function init(){
+  selected=read();
+  sync();
+  document.querySelectorAll(".jonMediaHero").forEach(hero=>{
+   const frame=hero.querySelector(".jonMediaHeroFrame");
+   const toggle=hero.querySelector(".jonPhotoTransitionToggle");
+   const panel=hero.querySelector(".jonPhotoTransitionPanel");
+   if(!frame||!toggle||!panel||toggle.dataset.ready==="1")return;
+   toggle.dataset.ready="1";
+   toggle.addEventListener("click",event=>{
+    event.preventDefault();event.stopPropagation();
+    const open=panel.hidden;panel.hidden=!open;
+    toggle.setAttribute("aria-expanded",open?"true":"false");
+    hero.classList.remove("jon-photo-controls-hidden");
+    frame.dispatchEvent(new Event("pointerdown",{bubbles:true}));
+   });
+   panel.addEventListener("click",event=>{
+    const button=event.target.closest("[data-jon-transition]");
+    if(!button)return;
+    set(button.dataset.jonTransition,true);
+    panel.hidden=true;toggle.setAttribute("aria-expanded","false");
+    hero.classList.remove("jon-photo-controls-hidden");
+    frame.dispatchEvent(new Event("pointerdown",{bubbles:true}));
+   });
+  });
+  const observer=new MutationObserver(records=>{
+   records.forEach(record=>record.addedNodes.forEach(node=>{
+    if(node.nodeType!==1)return;
+    if(node.matches&&node.matches(".jonMediaHeroImage"))applyImage(node);
+    if(node.querySelectorAll)node.querySelectorAll(".jonMediaHeroImage").forEach(applyImage);
+   }));
+  });
+  document.querySelectorAll(".jonMediaHeroFrame").forEach(frame=>observer.observe(frame,{childList:true,subtree:true}));
+  sync();
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
+</script>
 </script>
 
 </body>
