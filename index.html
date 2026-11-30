@@ -6938,20 +6938,49 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 <script id="jonPhotoAdjustmentControlsJS">
 (function(){
  "use strict";
- function init(){
+ const storageKey="jonPhotoMode:global";
+ const valid=["cover","zoom","fill","contain"];
+ let currentMode="contain";
+ function readMode(){
+  try{
+   const shared=localStorage.getItem(storageKey);
+   if(valid.includes(shared))return shared;
+   // Migrate the previous per-section choice into one shared setting.
+   const legacy=localStorage.getItem("jonPhotoMode:radio")||localStorage.getItem("jonPhotoMode:tv");
+   return valid.includes(legacy)?legacy:"contain";
+  }catch(_){return "contain"}
+ }
+ function applyToImage(img,mode){
+  if(!img||!img.matches(".jonMediaHeroImage"))return;
+  img.style.setProperty("object-fit",mode==="cover"?"cover":mode==="fill"?"fill":"contain","important");
+  img.style.setProperty("transform",mode==="zoom"?"scale(1.22)":"none","important");
+ }
+ function syncUI(){
   document.querySelectorAll(".jonMediaHero").forEach(function(hero){
-   const frame=hero.querySelector(".jonMediaHeroFrame"),img=hero.querySelector(".jonMediaHeroImage");
-   const toggle=hero.querySelector(".jonPhotoAdjustToggle"),panel=hero.querySelector(".jonPhotoAdjustPanel");
-   if(!frame||!img||!toggle||!panel||toggle.dataset.ready==="1")return;
+   hero.querySelectorAll("[data-photo-mode]").forEach(function(button){
+    button.setAttribute("aria-pressed",button.dataset.photoMode===currentMode?"true":"false");
+   });
+  });
+ }
+ function applyAll(){
+  document.querySelectorAll(".jonMediaHeroFrame .jonMediaHeroImage").forEach(img=>applyToImage(img,currentMode));
+  syncUI();
+ }
+ function setMode(mode,save){
+  if(!valid.includes(mode))mode="contain";
+  currentMode=mode;
+  if(save){try{localStorage.setItem(storageKey,mode)}catch(_){}}
+  applyAll();
+ }
+ function init(){
+  currentMode=readMode();
+  applyAll();
+  document.querySelectorAll(".jonMediaHero").forEach(function(hero){
+   const frame=hero.querySelector(".jonMediaHeroFrame");
+   const toggle=hero.querySelector(".jonPhotoAdjustToggle");
+   const panel=hero.querySelector(".jonPhotoAdjustPanel");
+   if(!frame||!toggle||!panel||toggle.dataset.ready==="1")return;
    toggle.dataset.ready="1";
-   const storageKey="jonPhotoMode:"+(hero.getAttribute("data-jon-media")||"default");
-   function setMode(mode,save){
-    if(!["cover","zoom","fill","contain"].includes(mode))mode="contain";
-    img.style.setProperty("object-fit",mode==="cover"?"cover":mode==="fill"?"fill":"contain","important");
-    img.style.setProperty("transform",mode==="zoom"?"scale(1.22)":"none","important");
-    panel.querySelectorAll("[data-photo-mode]").forEach(function(button){button.setAttribute("aria-pressed",button.dataset.photoMode===mode?"true":"false")});
-    if(save){try{localStorage.setItem(storageKey,mode)}catch(_){}}
-   }
    toggle.addEventListener("click",function(event){
     event.preventDefault();event.stopPropagation();
     const open=panel.hidden;panel.hidden=!open;toggle.setAttribute("aria-expanded",open?"true":"false");
@@ -6960,14 +6989,24 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
    });
    panel.addEventListener("click",function(event){
     const button=event.target.closest("[data-photo-mode]");if(!button)return;
-    setMode(button.dataset.photoMode,true);panel.hidden=false;toggle.setAttribute("aria-expanded","true");
+    setMode(button.dataset.photoMode,true);
+    panel.hidden=false;toggle.setAttribute("aria-expanded","true");
     hero.classList.remove("jon-photo-controls-hidden");
     frame.dispatchEvent(new Event("pointerdown",{bubbles:true}));
    });
-   let savedMode="contain";
-   try{savedMode=localStorage.getItem(storageKey)||"contain"}catch(_){}
-   setMode(savedMode,false);
   });
+  // The slideshow uses a second image layer; apply the same global mode when it is created.
+  const observer=new MutationObserver(function(records){
+   records.forEach(function(record){
+    record.addedNodes.forEach(function(node){
+     if(node.nodeType!==1)return;
+     if(node.matches&&node.matches(".jonMediaHeroImage"))applyToImage(node,currentMode);
+     if(node.querySelectorAll)node.querySelectorAll(".jonMediaHeroImage").forEach(img=>applyToImage(img,currentMode));
+    });
+   });
+  });
+  document.querySelectorAll(".jonMediaHeroFrame").forEach(frame=>observer.observe(frame,{childList:true,subtree:true}));
+  syncUI();
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
