@@ -8,6 +8,90 @@
   var lastWallTime = 0;
   var panelOpen = false;
   var timer = null;
+  var effectsDisabled = false;
+  var longTaskCount = 0;
+  var longTaskTotalMs = 0;
+  var longTaskMaxMs = 0;
+  var frameGaps = [];
+  var lastRafTime = 0;
+  var animationSnapshot = [];
+  var perfObserver = null;
+  var rafStarted = false;
+
+  function isTVFullscreen() {
+    var frame = document.getElementById('tvVideoFrame');
+    var fullscreen = document.fullscreenElement || document.webkitFullscreenElement;
+    return !!frame && (fullscreen === frame || (fullscreen && frame.contains(fullscreen)));
+  }
+  function syncEffectsMode() {
+    document.documentElement.classList.toggle('jon-tv-effects-off', effectsDisabled && isTVFullscreen());
+    var button = document.getElementById('jonMobileDiagAB');
+    if (button) button.textContent = effectsDisabled ? 'A/B: EFFECTS OFF' : 'A/B: EFFECTS ON';
+  }
+  function installEffectsStyle() {
+    if (document.getElementById('jonMobileDiagEffectsCSS')) return;
+    var style = document.createElement('style');
+    style.id = 'jonMobileDiagEffectsCSS';
+    style.textContent =
+      'html.jon-tv-effects-off .tv-fullscreen-brand,html.jon-tv-effects-off .tv-fullscreen-bottom{' +
+      'backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}' +
+      'html.jon-tv-effects-off .tv-fullscreen-brand *,html.jon-tv-effects-off .tv-fullscreen-bottom *{' +
+      'animation:none!important;filter:none!important;box-shadow:none!important;text-shadow:none!important}' +
+      'html.jon-tv-effects-off .jon-player-pro,html.jon-tv-effects-off .advanced-media-player.jon-player-pro,' +
+      'html.jon-tv-effects-off .jon-player-pro *,html.jon-tv-effects-off #jonSponsorLogoCarousel,' +
+      'html.jon-tv-effects-off #jonSponsorLogoCarousel *{' +
+      'animation:none!important;filter:none!important;box-shadow:none!important;text-shadow:none!important}';
+    (document.head || document.documentElement).appendChild(style);
+  }
+  function monitorFrameGaps(now) {
+    if (lastRafTime && isTVFullscreen()) {
+      var gap = now - lastRafTime;
+      frameGaps.push(+gap.toFixed(1));
+      if (frameGaps.length > 240) frameGaps.shift();
+    }
+    lastRafTime = now;
+    requestAnimationFrame(monitorFrameGaps);
+  }
+  function summarizeFrameGaps() {
+    var values = frameGaps.slice();
+    if (!values.length) return { samples: 0, over34ms: 0, over50ms: 0, over100ms: 0, maxMs: null };
+    return {
+      samples: values.length,
+      over34ms: values.filter(function (x) { return x > 34; }).length,
+      over50ms: values.filter(function (x) { return x > 50; }).length,
+      over100ms: values.filter(function (x) { return x > 100; }).length,
+      maxMs: Math.max.apply(Math, values)
+    };
+  }
+  function getAnimationSnapshot() {
+    try {
+      return document.getAnimations().filter(function (a) { return a.playState === 'running'; }).slice(0, 20).map(function (a) {
+        var target = a.effect && a.effect.target;
+        return {
+          name: a.animationName || (a.id || 'web-animation'),
+          target: target ? (target.id ? '#' + target.id : target.tagName.toLowerCase() + (typeof target.className === 'string' && target.className ? '.' + target.className.trim().replace(/\\s+/g, '.') : '')) : 'unknown'
+        };
+      });
+    } catch (_) { return []; }
+  }
+  function installPerformanceObservers() {
+    try {
+      if ('PerformanceObserver' in window && PerformanceObserver.supportedEntryTypes && PerformanceObserver.supportedEntryTypes.indexOf('longtask') !== -1) {
+        perfObserver = new PerformanceObserver(function (list) {
+          list.getEntries().forEach(function (entry) {
+            longTaskCount++;
+            longTaskTotalMs += entry.duration;
+            longTaskMaxMs = Math.max(longTaskMaxMs, entry.duration);
+          });
+        });
+        perfObserver.observe({ type: 'longtask', buffered: true });
+      }
+    } catch (_) {}
+    if (!rafStarted) {
+      rafStarted = true;
+      requestAnimationFrame(monitorFrameGaps);
+    }
+  }
 
   function addEvent(type, detail) {
     events.push({ at: new Date().toISOString(), type: type, detail: detail || '' });
@@ -91,6 +175,11 @@
       hlsBuffer: hls && hls.mainForwardBufferInfo && typeof hls.mainForwardBufferInfo.len === 'number' ? +hls.mainForwardBufferInfo.len.toFixed(2) : null,
       connection: conn ? { type: conn.effectiveType || null, downlink: conn.downlink || null, rtt: conn.rtt || null } : null,
       runningAnimations: runningAnimations,
+      animationTargets: getAnimationSnapshot(),
+      fullscreen: isTVFullscreen(),
+      effectsDisabled: effectsDisabled,
+      frameGaps: summarizeFrameGaps(),
+      longTasks: { count: longTaskCount, totalMs: +longTaskTotalMs.toFixed(1), maxMs: +longTaskMaxMs.toFixed(1) },
       pendingImages: pendingImages,
       sampleIntervalSec: +elapsed.toFixed(2)
     };
@@ -109,7 +198,12 @@
       userAgent: navigator.userAgent,
       viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
       samples: samples,
-      events: events
+      events: events,
+      performance: {
+        longTasks: { count: longTaskCount, totalMs: +longTaskTotalMs.toFixed(1), maxMs: +longTaskMaxMs.toFixed(1) },
+        fullscreenFrameGaps: summarizeFrameGaps(),
+        runningAnimationTargets: animationSnapshot
+      }
     }, null, 2);
   }
   function render() {
@@ -127,7 +221,10 @@
       'HLS level/latency: ' + s.hlsLevel + ' / ' + s.hlsLatency +
       ' | HLS buffer: ' + s.hlsBuffer + '\n' +
       'Animations: ' + s.runningAnimations +
-      ' | pending images: ' + s.pendingImages +
+      ' | pending images: ' + s.pendingImages + '\\n' +
+      'Fullscreen frame gaps >34/>50/>100ms: ' + s.frameGaps.over34ms + '/' + s.frameGaps.over50ms + '/' + s.frameGaps.over100ms +
+      ' | max: ' + s.frameGaps.maxMs + 'ms\\n' +
+      'Long tasks: ' + s.longTasks.count + ' | max: ' + s.longTasks.maxMs + 'ms\\n' +
       ' | net: ' + (s.connection ? s.connection.type : 'n/a') +
       '\nSamples: ' + samples.length + ' | Events: ' + events.length;
   }
@@ -148,6 +245,16 @@
     copy.type = 'button';
     copy.textContent = 'COPY DIAGNOSTIC REPORT';
     copy.style.cssText = 'margin-top:8px;background:#087e8b;color:white;border:0;border-radius:6px;padding:7px 9px;font-weight:700;';
+    var ab = document.createElement('button');
+    ab.id = 'jonMobileDiagAB';
+    ab.type = 'button';
+    ab.textContent = 'A/B: EFFECTS ON';
+    ab.style.cssText = 'margin:8px 0 0 0;background:#7c3aed;color:white;border:0;border-radius:6px;padding:7px 9px;font-weight:700;';
+    ab.addEventListener('click', function () {
+      effectsDisabled = !effectsDisabled;
+      syncEffectsMode();
+      addEvent('ab-effects-' + (effectsDisabled ? 'disabled' : 'enabled'), 'fullscreen blur/glow/shadow only; video and news ticker retained');
+    });
     var close = document.createElement('button');
     close.type = 'button';
     close.textContent = 'HIDE';
@@ -178,6 +285,7 @@
     });
     panel.appendChild(content);
     panel.appendChild(copy);
+    panel.appendChild(ab);
     panel.appendChild(close);
     root.appendChild(toggle);
     root.appendChild(panel);
@@ -185,6 +293,11 @@
   }
   function start() {
     buildUI();
+    installEffectsStyle();
+    installPerformanceObservers();
+    document.addEventListener('fullscreenchange', syncEffectsMode);
+    document.addEventListener('webkitfullscreenchange', syncEffectsMode);
+    syncEffectsMode();
     document.addEventListener('waiting', function () { addEvent('video-waiting'); }, true);
     document.addEventListener('stalled', function () { addEvent('video-stalled'); }, true);
     document.addEventListener('playing', function () { addEvent('video-playing'); }, true);
@@ -206,7 +319,11 @@
       if (e.target && e.target.tagName === 'IMG') addEvent('image-loaded', e.target.currentSrc || e.target.src);
     }, true);
     sample();
-    timer = window.setInterval(sample, 2000);
+    timer = window.setInterval(function () {
+      sample();
+      animationSnapshot = getAnimationSnapshot();
+      syncEffectsMode();
+    }, 2000);
     window.__JON_MOBILE_TV_DIAG__ = { report: report, stop: function () { if (timer) clearInterval(timer); } };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
