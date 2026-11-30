@@ -6996,9 +6996,19 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
  }
  function applyToImage(img,mode){
   if(!img||!img.matches(".jonMediaHeroImage"))return;
-  img.style.setProperty("object-fit",mode==="cover"?"cover":mode==="fill"?"fill":"contain","important");
+  const tvFullscreen=!!img.closest(".jonMediaHeroFrame.jon-tv-photo-fullscreen");
+  // In TV fullscreen, Fit fills the complete display canvas without cropping.
+  // This intentionally allows proportional stretching to the screen dimensions.
+  const fit=tvFullscreen&&mode==="contain"?"fill":mode==="cover"?"cover":mode==="fill"?"fill":"contain";
+  img.style.setProperty("object-fit",fit,"important");
   img.style.setProperty("transform",mode==="zoom"?"scale(1.22)":"none","important");
  }
+ document.addEventListener("fullscreenchange",function(){
+  document.querySelectorAll(".jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroImage").forEach(function(img){applyToImage(img,currentMode);});
+ });
+ document.addEventListener("webkitfullscreenchange",function(){
+  document.querySelectorAll(".jonMediaHeroFrame.jon-tv-photo-fullscreen .jonMediaHeroImage").forEach(function(img){applyToImage(img,currentMode);});
+ });
  function syncUI(){
   document.querySelectorAll(".jonMediaHero").forEach(function(hero){
    hero.querySelectorAll("[data-photo-mode]").forEach(function(button){
