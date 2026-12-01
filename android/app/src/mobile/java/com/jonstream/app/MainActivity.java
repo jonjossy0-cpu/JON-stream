@@ -139,6 +139,14 @@ public class MainActivity extends Activity {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
             }
 
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (view == webView) {
+                    String configuredOrigin = BuildConfig.JON_PREMIUM_API_ORIGIN;
+                    view.evaluateJavascript("window.JON_PREMIUM_API_ORIGIN=" + JSONObject.quote(configuredOrigin) + ";", null);
+                }
+            }
+
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri=request.getUrl();
                 if (isHomeUrl(uri)) return false;
