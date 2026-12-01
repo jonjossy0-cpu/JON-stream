@@ -6,74 +6,56 @@ Baseline: `mainv` (no production changes)
 
 ## Scope and safety
 
-This is a read-only source audit recorded on the rebuild branch. It does not modify the production website, Firebase configuration/data, production APIs, existing distributed APKs, or the baseline branch. No Firebase runtime calls were made.
+This audit and implementation are confined to the rebuild branch. The production website, Firebase configuration/data, production APIs, existing distributed APKs, and `mainv` are not modified. No Firebase runtime calls are made.
 
-## Verified source integration points
+## Current implementation
 
-### Mobile WebView
+### Mobile packaging and WebView
 
-File: `android/app/src/mobile/java/com/jonstream/app/MainActivity.java`
+- Mobile package ID remains `com.jonstream.app`; branch version is 7.5 / versionCode 11.
+- Mobile minimum SDK is 26; Mobile target SDK is 36; compile SDK is 36.
+- Mobile loads the packaged root `index.html` through `WebViewAssetLoader`.
+- The Inbox host `jon-stream-inbox.vercel.app` opens in a second in-app WebView layer while preserving the Home WebView underneath.
+- Inbox microphone and camera permissions are requested only for the Inbox origin and only for audio/video capture resources.
+- Non-Inbox external main-frame navigations are handed to Android external URL handling. Authentication redirects to other domains have not yet been mapped or verified and may leave the app.
+- Inbox sign-in, premium entitlement, media upload, voice/video calls, and session persistence have not been device-verified.
 
-- The app loads the packaged `index.html` through `WebViewAssetLoader` at `https://appassets.androidplatform.net/assets/index.html`.
-- JavaScript and DOM storage are enabled.
-- The current `shouldOverrideUrlLoading` returns `false` only for the local app-assets home URL. Other navigations are sent to Android `ACTION_VIEW`, which opens external browser/app handling.
-- Therefore the current native navigation policy is a direct cause of Inbox leaving the app when the web page navigates to the Inbox domain.
-- The Mobile Gradle task generates the packaged HTML from the repository-root `index.html`; editing the stale `android/app/src/main/assets/index.html` would not reliably change the Mobile build output.
-- Existing WebView behavior must be preserved while adding a strict HTTPS host allowlist. The Inbox domain is `jon-stream-inbox.vercel.app`; authentication redirects and required subresources must be mapped before changing navigation policy.
+### Mobile radio
 
-### Radio player
-
-File: repository-root `index.html`
-
-Verified integration points:
-
-- Audio element: `#radioPlayer`.
-- Current station state: `currentStation`.
-- Source selection: `loadRadioCurrentSource()`.
-- Station selection: `selectStation(index)`.
-- Playback: `playCurrent()`, `pauseRadio()`, `stopRadio()`.
-- Transport: `previousStation()`, `nextStation()`, `stepRadioStation(direction)`.
-- Player state events: `playing`, `pause`, `ended`, `waiting`, and `error`.
-- Premium access is checked before selecting a premium station.
-
-These are the correct JavaScript/native integration points for a Media3 bridge. The bridge must not duplicate station selection, bypass the Premium check, or independently fetch station catalogs. It must receive only the currently selected station's already-authorized playback URL and metadata, and it must synchronize play/pause/next/previous state with the existing page.
-
-### Existing foreground service
-
-File: `android/app/src/main/java/com/jonstream/app/BackgroundPlaybackService.java`
-
-- The current service posts a generic ongoing notification.
-- It does not own an ExoPlayer instance, MediaSession, queue, audio focus handling, or media action receivers.
-- Both Mobile and TV activities currently start this generic service during app launch, not specifically after a user starts radio playback.
-- This is not a complete background-audio implementation. Replacing it requires coordinated changes to service, manifest, Gradle dependencies, native bridge, and the existing HTML player. Do not merely add notification buttons that do not control the real player.
+- The Mobile flavor uses Media3 ExoPlayer, HLS, and MediaSessionService.
+- The native bridge is exposed only to the packaged app-assets origin through WebViewCompat Web Message Listener.
+- On native playback, the HTML audio element is paused and cleared; ExoPlayer is the intended single playback owner.
+- Existing HTML station selection and Premium checks remain in the page before the selected station URL is sent to the native service.
+- Native service validates HTTPS URLs, publishes playback state, sets audio attributes with audio-focus handling, and exposes previous/next media-session commands which route back to existing HTML station selection.
+- Radio recovery was updated so a native playback error enters the existing retry/recovery path and a successful reconnect resets retry state.
+- Audio focus, lock-screen playback, notification behavior, HLS variants, reconnect behavior, and service lifecycle still require physical-device testing. The Premium gate is currently enforced in the WebView flow; native-side entitlement verification has not been implemented, so this must be treated as a security/release review item before public release.
 
 ### Android TV
 
-Files:
-- `android/app/src/tv/AndroidManifest.xml`
-- `android/app/src/tv/java/com/jonstream/app/MainActivity.java`
+- TV package ID remains `com.jonstream.tv`; branch version is 8.1 / versionCode 9.
+- TV target SDK is 34; compile SDK is 36; minimum SDK is 26.
+- TV remains a separate Trusted Web Activity variant with its own launcher activity and update-check logic.
+- A TV launcher banner drawable has been added at `android/app/src/tv/res/drawable/tv_banner.xml` and wired through the TV manifest's `android:banner`.
+- The banner uses the existing generated JON logo drawable on a dark blue/cyan brand background.
+- D-pad navigation, focus behavior, overscan, TV-specific Inbox navigation, media behavior, and the banner on actual Android TV hardware remain unverified.
 
-- TV is a Trusted Web Activity (TWA) launched at the existing GitHub Pages URL.
-- The TV source has a separate activity and update-check logic; it must not be assumed identical to Mobile.
-- The current TV navigation policy also opens non-local URLs externally. Inbox-in-app support therefore needs a deliberate TV-compatible navigation decision, not just a Mobile-only patch.
-- The TV update checker points at the existing `mainv` update metadata. It must not be redirected to the rebuild branch or production metadata during development.
+## CI evidence
 
-## Implementation order and hard gates
+- Android CI builds Mobile debug APK/AAB and TV debug APK/AAB as separate artifacts.
+- Security audit, dependency review, and Premium playback authorization automated tests have passed on prior branch commits.
+- Debug artifacts are not signed release deliverables and are not suitable to claim as Play Store-ready.
+- Release signing secrets and the existing published signing certificate have not been supplied/verified on this branch. No release signing or production build is attempted from this draft PR.
 
-1. Map Inbox sign-in/session behavior and redirect hosts from the Inbox source before changing WebView navigation. Keep the Premium gate intact.
-2. Implement one Media3 playback owner and a narrow JS bridge around the existing radio functions. Preserve existing station ordering, Premium checks, HLS behavior, reconnect logic, and visible controls.
-3. Start the media foreground service only for user-initiated playback; stop/release it when playback is stopped. Use a real MediaSession and real transport callbacks.
-4. Keep Mobile and TV changes isolated where their packaging/navigation architecture differs.
-5. Only then update SDK/Gradle targets and release packaging after checking the wrapper, CI JDK, signing configuration, and flavor-specific target requirements.
+## Remaining release gates
 
-## Not yet implemented or verified
+1. Inspect final CI run after the TV banner manifest/resource change.
+2. Review MediaSession service security and ensure the native playback service cannot bypass server-side Premium authorization.
+3. Verify Inbox authentication redirects and required origins; keep trusted hosts explicit.
+4. Test Mobile on physical Android 8+ and current Android devices: radio background/lock screen, notification controls, HLS, network recovery, Inbox login/premium, uploads, camera/microphone, calls, performance, battery, and crash/ANR behavior.
+5. Test TV on physical Android TV/Google TV hardware: launcher/banner, D-pad/focus, Back behavior, landscape/overscan, Inbox, and radio behavior.
+6. Verify 16 KB page-size compatibility for any native libraries included in the final APK/AAB; if no native libraries are packaged, record that as not applicable with artifact inspection evidence.
+7. Complete a 24-hour stability test with documented device, OS, network, memory, and crash observations.
+8. Verify the existing release signing certificate/key and Play Console version codes before producing separately signed Mobile and TV APK/AAB.
+9. Review Play policy, privacy policy, Data Safety, account deletion, and user-generated-content moderation/reporting requirements before release.
 
-- No application source code has been changed in this audit.
-- No Media3 dependency or service has been added.
-- Inbox has not yet been embedded.
-- No APK/AAB has been built.
-- No emulator or physical-device test has been run.
-- No 24-hour stability test has been run.
-- No signing-key or published-package upgrade compatibility has been verified.
-
-All items above remain explicit release blockers until supported by build/test evidence.
+No physical-device tests, 24-hour test, release-signature verification, or Play Console submission have been completed. These remain blockers. Windows desktop work must wait until both Android variants pass their acceptance tests.
