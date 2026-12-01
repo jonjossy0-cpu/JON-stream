@@ -35,6 +35,12 @@ android {
             versionCode 9
             versionName "8.1"
             targetSdk 34
+            def premiumApiOrigin = (project.findProperty("jonPremiumApiOrigin") ?: "").toString().trim()
+            if (premiumApiOrigin && !(premiumApiOrigin ==~ /^https:\/\/[^\/]+\/?$/)) {
+                throw new GradleException("jonPremiumApiOrigin must be a clean HTTPS origin.")
+            }
+            def escapedPremiumApiOrigin = premiumApiOrigin.replace("\\", "\\\\").replace("\"", "\\\"")
+            buildConfigField "String", "JON_PREMIUM_API_ORIGIN", "\"\${escapedPremiumApiOrigin}\""
         }
     }
 
