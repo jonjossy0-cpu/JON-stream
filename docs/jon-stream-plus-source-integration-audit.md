@@ -128,3 +128,12 @@ A deeper cross-branch comparison found an important integration gap and clarifie
 - The packaged TV HTML remains a separate older source and has not been overwritten.
 - The TV asset retains the Ethiopian calendar conversion helper `gregorianToEthiopian`, parental PIN/lock logic, and TV-specific fit/playback-clock behavior. The current root HTML has newer Inbox/auth/Premium UI, Firebase radio ticket helper, native-radio bridge hooks, and fullscreen previous/next controls, but does not contain the Ethiopian calendar conversion helper.
 - A safe TV parity pass must port and reconcile these feature groups deliberately, retaining the TV calendar and focus/D-pad/fit behaviors. No TV source integration is claimed complete by this Mobile ticket work.
+
+
+## TV launch-path audit — 2026-12-01
+
+- The TV flavor is a Trusted Web Activity (TWA), not the Mobile asset-backed WebView. Its manifest default launch URL is `https://jonjossy0-cpu.github.io/JON-stream/`; `android/app/src/main/assets/index.html` is the packaged asset/fallback source, not proof that the TWA launch uses the branch HTML.
+- The current TV TWA launch URL points to the existing GitHub Pages site. It has not been changed because no approved Preview TWA URL was supplied and the Production/GitHub Pages site must not be touched.
+- The Mobile ticket helper now treats both `appassets.androidplatform.net` and `*.github.io` as hosts that require an explicit configured Premium API origin. It will not send a ticket request to a GitHub Pages `/api` path that cannot serve the Vercel API.
+- To verify TV Premium integration safely, the TV TWA must launch an approved Preview website (or an approved Preview WebView fallback) with the Preview API origin configured. Until then, TV code/source parity is not end-to-end testable and the branch TV debug APK must not be treated as a Preview-ready test build.
+- The TV MainActivity contains its own native clock injection, update checker, and WebView fallback behavior. These must be preserved during any TWA/TV parity changes. No TV manifest, TV activity, Production URL, or GitHub Pages content was modified.
