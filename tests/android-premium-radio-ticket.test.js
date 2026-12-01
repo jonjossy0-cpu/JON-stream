@@ -35,7 +35,8 @@ test("Premium ticket requests require a verified Firebase user and ID token", ()
 test("Packaged Mobile requires an explicitly configured HTTPS Preview API origin", () => {
   const helper = between(html, "window.jonGetPremiumPlaybackUrl=async channel=>", "const $=id=>document.getElementById(id)");
   assert.match(helper, /window\.location\.hostname==="appassets\.androidplatform\.net"/);
-  assert.match(helper, /packagedApp\?configuredOrigin:window\.location\.origin/);
+  assert.ok(helper.includes('const githubPages=/(^|\\\\.)github\\\\.io$/i.test(window.location.hostname);'));
+  assert.match(helper, /\(packagedApp\|\|githubPages\)\?configuredOrigin:window\.location\.origin/);
   assert.match(helper, /if\(!apiOrigin\)throw new Error/);
   assert.match(helper, /parsedOrigin\.protocol!=="https:"/);
   assert.match(gradle, /project\.findProperty\("jonPremiumApiOrigin"\)/);
