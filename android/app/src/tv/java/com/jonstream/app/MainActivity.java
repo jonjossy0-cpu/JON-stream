@@ -273,8 +273,11 @@ public class MainActivity extends Activity {
     private void loadHome() {
         String configuredOrigin = BuildConfig.JON_PREMIUM_API_ORIGIN;
         String launchUrl = HOME;
+        if (BuildConfig.DEBUG) {
+            launchUrl += "?jonPreview=1";
+        }
         if (configuredOrigin != null && !configuredOrigin.isEmpty()) {
-            launchUrl = HOME + "?apiOrigin=" + Uri.encode(configuredOrigin);
+            launchUrl += (launchUrl.contains("?") ? "&" : "?") + "apiOrigin=" + Uri.encode(configuredOrigin);
         }
         webView.loadUrl(launchUrl);
     }
