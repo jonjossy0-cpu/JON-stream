@@ -22,6 +22,12 @@ android {
             applicationId "com.jonstream.app"
             versionCode 11
             versionName "7.5"
+            def premiumApiOrigin = (project.findProperty("jonPremiumApiOrigin") ?: "").toString().trim()
+            if (premiumApiOrigin && !(premiumApiOrigin ==~ /^https:\/\/[^\/]+\/?$/)) {
+                throw new GradleException("jonPremiumApiOrigin must be a clean HTTPS origin.")
+            }
+            def escapedPremiumApiOrigin = premiumApiOrigin.replace("\\", "\\\\").replace("\"", "\\\"")
+            buildConfigField "String", "JON_PREMIUM_API_ORIGIN", "\"${escapedPremiumApiOrigin}\""
         }
         tv {
             dimension "device"
@@ -45,6 +51,10 @@ android {
                 keyPassword keyPasswordValue
             }
         }
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     buildTypes {
