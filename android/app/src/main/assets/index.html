@@ -9,17 +9,30 @@
 <script>
 (function(){
   const host=String(location.hostname||"").toLowerCase();
+  const params=new URLSearchParams(location.search);
+  const productionHosts=new Set([
+    "jon-stream.vercel.app",
+    "jon-stream-jonjossy0-5772.vercel.app",
+    "jon-stream-git-mainv-jonjossy0-5772.vercel.app"
+  ]);
+  const previewHost=host.endsWith(".vercel.app")&&!productionHosts.has(host);
+  const previewMode=params.get("jonPreview")==="1"||previewHost;
+  const previewConfig=window.JON_PREVIEW_FIREBASE_CONFIG;
+  const previewBackendEnabled=previewMode&&window.JON_PREVIEW_API_ENABLED===true&&previewConfig&&typeof previewConfig==="object";
+  const previewBackendDisabled=previewMode&&!previewBackendEnabled;
+  window.JON_PREVIEW_MODE=previewMode;
+  window.__JON_PREVIEW_BACKEND_DISABLED=!!previewBackendDisabled;
   let configured="";
   try{
-    const raw=new URLSearchParams(location.search).get("apiOrigin")||"";
+    const raw=params.get("apiOrigin")||"";
     if(raw){
       const parsed=new URL(raw);
       if(parsed.protocol==="https:"&&!parsed.username&&!parsed.password&&parsed.pathname==="/"&&!parsed.search&&!parsed.hash)configured=parsed.origin;
     }
   }catch(_){}
-  const apiBase=host==="appassets.androidplatform.net"
+  const apiBase=previewBackendDisabled?"":(host==="appassets.androidplatform.net"
     ?configured
-    :(host.endsWith(".vercel.app")?location.origin:"https://jon-stream.vercel.app");
+    :(host.endsWith(".vercel.app")?location.origin:"https://jon-stream.vercel.app"));
   window.JON_STREAM_API_BASE=apiBase;
   window.JON_PREMIUM_API_ORIGIN=apiBase;
 })();
@@ -101,37 +114,48 @@
     measurementId: "G-CEEKQDJXFS"
   };
 
-  // Firebase remains responsible for Auth, Storage and protected operations.
-  // App Check failure must not block public catalog loading or Firebase Storage setup.
-  try {
-    const app = initializeApp(firebaseConfig);
-    try {
-      const appCheck = initializeAppCheck(app, {
-        provider: new ReCaptchaV3Provider("6Le3cbYtAAAAAOdcVa3NOG1Md2ZADXvlnvf-ZlU1"),
-        isTokenAutoRefreshEnabled: true
-      });
-      window.__JON_APP_CHECK = appCheck;
-    } catch (appCheckError) {
-      console.error("JON Stream App Check initialization failed:", appCheckError);
-      window.dispatchEvent(new CustomEvent("jon-app-check-error", { detail: appCheckError }));
-    }
-    try { getAnalytics(app); } catch (_) {}
-
-    const storage = getStorage(app);
+  // Never connect a Preview/debug build to the live Firebase Auth or Storage project.
+  // A Preview Firebase project must be explicitly configured before these SDKs start.
+  if (window.__JON_PREVIEW_BACKEND_DISABLED) {
     window.__JON_RESOLVE_MEDIA_URL = async function(value) {
       const v = String(value ?? "").trim();
-      if (!v) return "";
-      if (v.startsWith("http://") || v.startsWith("https://") || v.startsWith("data:") || v.startsWith("blob:")) return v;
-      try {
-        return await getDownloadURL(storageRef(storage, v.startsWith("gs://") ? v : v.replace(/^[/]+/, "")));
-      } catch (e) {
-        console.warn("JON media URL could not be resolved:", v, e);
-        return "";
-      }
+      return v.startsWith("http://") || v.startsWith("https://") || v.startsWith("data:") || v.startsWith("blob:") ? v : "";
     };
-  } catch (error) {
-    console.error("JON Stream Firebase connection failed:", error);
-    window.dispatchEvent(new CustomEvent("jon-firebase-error", {detail: error}));
+    window.dispatchEvent(new CustomEvent("jon-preview-backend-disabled"));
+  } else {
+    const activeFirebaseConfig = window.JON_PREVIEW_MODE && window.JON_PREVIEW_FIREBASE_CONFIG
+      ? window.JON_PREVIEW_FIREBASE_CONFIG
+      : firebaseConfig;
+    try {
+      const app = initializeApp(activeFirebaseConfig);
+      try {
+        const appCheck = initializeAppCheck(app, {
+          provider: new ReCaptchaV3Provider("6Le3cbYtAAAAAOdcVa3NOG1Md2ZADXvlnvf-ZlU1"),
+          isTokenAutoRefreshEnabled: true
+        });
+        window.__JON_APP_CHECK = appCheck;
+      } catch (appCheckError) {
+        console.error("JON Stream App Check initialization failed:", appCheckError);
+        window.dispatchEvent(new CustomEvent("jon-app-check-error", { detail: appCheckError }));
+      }
+      try { getAnalytics(app); } catch (_) {}
+
+      const storage = getStorage(app);
+      window.__JON_RESOLVE_MEDIA_URL = async function(value) {
+        const v = String(value ?? "").trim();
+        if (!v) return "";
+        if (v.startsWith("http://") || v.startsWith("https://") || v.startsWith("data:") || v.startsWith("blob:")) return v;
+        try {
+          return await getDownloadURL(storageRef(storage, v.startsWith("gs://") ? v : v.replace(/^[/]+/, "")));
+        } catch (e) {
+          console.warn("JON media URL could not be resolved:", v, e);
+          return "";
+        }
+      };
+    } catch (error) {
+      console.error("JON Stream Firebase connection failed:", error);
+      window.dispatchEvent(new CustomEvent("jon-firebase-error", {detail: error}));
+    }
   }
 </script>
 
@@ -5752,7 +5776,7 @@ import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, Go
 const authPanel=document.getElementById("jonAccountPanel");
 window.jonPremiumAccess={ready:false,allowed:false,status:"checking"};
 
-if(authPanel){
+if(authPanel && !window.__JON_PREVIEW_BACKEND_DISABLED){
  const auth=getAuth(getApp());
  window.jonGetPremiumPlaybackUrl=async channel=>{
    const channelIds=[...new Set(["premiumChannelId","playbackChannelId","channelId","id"]
@@ -6087,6 +6111,10 @@ if(authPanel){
    setBusy(true);try{await sendEmailVerification(user);$("jonAccountMessage").textContent="Verification email sent to "+(user.email||"your email")+". Check Inbox and Spam/Junk.";message("");}catch(e){message(authErrorText(e,"Resend verification"),true);}finally{setBusy(false);}
  });
  $("jonAccountSignout").addEventListener("click",async()=>{setBusy(true);try{await signOut(auth);}catch(e){message("Sign out failed: "+(e.code||e.message),true);}finally{setBusy(false);}});
+} else if(authPanel) {
+ window.jonPremiumAccess={ready:true,allowed:false,status:"preview-disabled"};
+ const notice=document.getElementById("jonAccountMessage");
+ if(notice)notice.textContent="Preview safety mode: sign-in, cloud media and Premium are disabled until a separate test Firebase project is configured.";
 }
 </script>
 
