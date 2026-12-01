@@ -87,5 +87,5 @@ test("TV debug Preview build does not contact the production mainv updater", () 
   const check = tvActivity.slice(tvActivity.indexOf("private void checkForUpdate()"), tvActivity.indexOf("private void showUpdateDialog("));
   assert.match(check, /if \(BuildConfig\.DEBUG\) return;/);
   assert.match(check, /UPDATE_URL/);
-  assert.match(tvActivity, /UPDATE_URL = "https:\\/\\/raw\\.githubusercontent\\.com\\/jonjossy0-cpu\\/JON-stream\\/mainv\\/android\\/update\\.json"/);
+  assert.ok(tvActivity.includes('UPDATE_URL = "https://raw.githubusercontent.com/jonjossy0-cpu/JON-stream/mainv/android/update.json"'));
 });
