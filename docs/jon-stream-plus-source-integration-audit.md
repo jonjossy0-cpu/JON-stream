@@ -27,6 +27,7 @@ This audit and implementation are confined to the rebuild branch. The production
 - On native playback, the HTML audio element is paused and cleared; ExoPlayer is the intended single playback owner.
 - Existing HTML station selection and Premium checks remain in the page before the selected station URL is sent to the native service.
 - Native service validates HTTPS URLs, publishes playback state, sets audio attributes with audio-focus handling, and exposes previous/next media-session commands which route back to existing HTML station selection.
+- The exported MediaSession service now rejects untrusted MediaSession controllers. App-originated PLAY/PAUSE/STOP/VOLUME service intents are signed with an installation-scoped, non-exportable Android Keystore HMAC key and rejected if the signature is missing, invalid, or older than 30 seconds. This hardens the exported service against other apps injecting arbitrary radio commands; it does not replace Premium entitlement authorization.
 - Radio recovery was updated so a native playback error enters the existing retry/recovery path and a successful reconnect resets retry state.
 - Audio focus, lock-screen playback, notification behavior, HLS variants, reconnect behavior, and service lifecycle still require physical-device testing. The Premium gate is currently enforced in the WebView flow; native-side entitlement verification has not been implemented, so this must be treated as a security/release review item before public release.
 
@@ -37,6 +38,8 @@ This audit and implementation are confined to the rebuild branch. The production
 - TV remains a separate Trusted Web Activity variant with its own launcher activity and update-check logic.
 - A TV launcher banner drawable has been added at `android/app/src/tv/res/drawable/tv_banner.xml` and wired through the TV manifest's `android:banner`.
 - The banner uses the existing generated JON logo drawable on a dark blue/cyan brand background.
+- The TV Activity loads `appassets.androidplatform.net/assets/index.html` from the shared `src/main/assets/index.html`, not the root `index.html` used to generate the Mobile variant.
+- Static comparison found the packaged TV source asset is materially older/different (345,604 characters / 3,836 lines) than root `index.html` (582,124 characters / 7,394 lines) and does not contain the new native radio bridge or canonical Inbox host integration. Do not claim TV feature parity; the TV HTML source needs a separate, TV-aware integration pass rather than blindly overwriting it.
 - D-pad navigation, focus behavior, overscan, TV-specific Inbox navigation, media behavior, and the banner on actual Android TV hardware remain unverified.
 
 ## CI evidence
@@ -44,18 +47,20 @@ This audit and implementation are confined to the rebuild branch. The production
 - Android CI builds Mobile debug APK/AAB and TV debug APK/AAB as separate artifacts.
 - Security audit, dependency review, and Premium playback authorization automated tests have passed on prior branch commits.
 - Debug artifacts are not signed release deliverables and are not suitable to claim as Play Store-ready.
+- Run `46678771293` produced Mobile/TV debug APK and AAB artifacts. All four ZIP payloads were inspected: none contains a `lib/**/*.so` native library entry. Therefore the 16 KB native-library check is not applicable to these inspected debug artifacts; this must be repeated against final release artifacts.
 - Release signing secrets and the existing published signing certificate have not been supplied/verified on this branch. No release signing or production build is attempted from this draft PR.
 
 ## Remaining release gates
 
-1. Inspect final CI run after the TV banner manifest/resource change.
-2. Review MediaSession service security and ensure the native playback service cannot bypass server-side Premium authorization.
-3. Verify Inbox authentication redirects and required origins; keep trusted hosts explicit.
-4. Test Mobile on physical Android 8+ and current Android devices: radio background/lock screen, notification controls, HLS, network recovery, Inbox login/premium, uploads, camera/microphone, calls, performance, battery, and crash/ANR behavior.
-5. Test TV on physical Android TV/Google TV hardware: launcher/banner, D-pad/focus, Back behavior, landscape/overscan, Inbox, and radio behavior.
-6. Verify 16 KB page-size compatibility for any native libraries included in the final APK/AAB; if no native libraries are packaged, record that as not applicable with artifact inspection evidence.
-7. Complete a 24-hour stability test with documented device, OS, network, memory, and crash observations.
-8. Verify the existing release signing certificate/key and Play Console version codes before producing separately signed Mobile and TV APK/AAB.
-9. Review Play policy, privacy policy, Data Safety, account deletion, and user-generated-content moderation/reporting requirements before release.
+1. Confirm all CI jobs for the latest Android Keystore radio-command hardening commit have completed successfully.
+2. Integrate server-issued Premium playback tickets into Mobile Radio and validate the ticket at the HLS gateway; the current native bridge still accepts raw HTTPS stream URLs from the WebView and is not Premium-secure.
+3. Integrate the newer root HTML into the TV asset source with a TV-aware diff; preserve TV-specific behavior and then re-run TV CI/device checks.
+4. Verify Inbox authentication redirects and required origins; keep trusted hosts explicit.
+5. Test Mobile on physical Android 8+ and current Android devices: radio background/lock screen, notification controls, HLS, network recovery, Inbox login/premium, uploads, camera/microphone, calls, performance, battery, and crash/ANR behavior.
+6. Test TV on physical Android TV/Google TV hardware: launcher/banner, D-pad/focus, Back behavior, landscape/overscan, Inbox, and radio behavior.
+7. Verify 16 KB page-size compatibility for any native libraries included in the final release APK/AAB; the inspected debug artifacts contained no native libraries.
+8. Complete a 24-hour stability test with documented device, OS, network, memory, and crash observations.
+9. Verify the existing release signing certificate/key and Play Console version codes before producing separately signed Mobile and TV APK/AAB.
+10. Review Play policy, privacy policy, Data Safety, account deletion, and user-generated-content moderation/reporting requirements before release.
 
 No physical-device tests, 24-hour test, release-signature verification, or Play Console submission have been completed. These remain blockers. Windows desktop work must wait until both Android variants pass their acceptance tests.
