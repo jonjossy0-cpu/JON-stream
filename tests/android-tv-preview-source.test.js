@@ -55,3 +55,29 @@ test("TV Premium API origin is explicit and fail-closed for packaged WebView", (
   assert.match(tvActivity, /BuildConfig\.JON_PREMIUM_API_ORIGIN/);
   assert.match(tvActivity, /window\.JON_PREMIUM_API_ORIGIN=/);
 });
+
+test("TV Inbox opens in a separate in-app WebView while Home radio stays alive", () => {
+  assert.match(tvActivity, /private WebView inboxWebView/);
+  assert.match(tvActivity, /private void openInboxInApp\(Uri uri\)/);
+  assert.match(tvActivity, /jon-stream-inbox\.vercel\.app/);
+  assert.match(tvActivity, /Keep the Home WebView alive underneath Inbox/);
+  assert.match(tvActivity, /inboxLayer\.bringToFront\(\)/);
+  assert.match(tvActivity, /closeInboxInApp\(\)/);
+  assert.match(tvActivity, /inboxWebView\.onPause\(\)/);
+  assert.match(tvActivity, /inboxWebView\.onResume\(\)/);
+  assert.match(tvActivity, /inbox_webview_state/);
+});
+
+test("TV Inbox media permissions are limited to the official Inbox origin", () => {
+  assert.match(tvActivity, /if \(!isInboxUrl\(request\.getOrigin\(\)\)\)/);
+  assert.match(tvActivity, /PermissionRequest\.RESOURCE_AUDIO_CAPTURE/);
+  assert.match(tvActivity, /PermissionRequest\.RESOURCE_VIDEO_CAPTURE/);
+  assert.match(tvActivity, /Manifest\.permission\.RECORD_AUDIO/);
+  assert.match(tvActivity, /Manifest\.permission\.CAMERA/);
+  assert.match(tvActivity, /onShowFileChooser/);
+  assert.match(tvActivity, /onRequestPermissionsResult/);
+  assert.match(tvManifest, /android\.permission\.CAMERA/);
+  assert.match(tvManifest, /android\.permission\.RECORD_AUDIO/);
+  assert.match(tvManifest, /android\.hardware\.camera\.any.*required="false"/);
+  assert.match(tvManifest, /android\.hardware\.microphone.*required="false"/);
+});
