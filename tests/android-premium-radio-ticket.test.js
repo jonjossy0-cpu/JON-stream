@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const gradle = fs.readFileSync(path.join(root, "android/app/build.gradle"), "utf8");
 const activity = fs.readFileSync(path.join(root, "android/app/src/mobile/java/com/jonstream/app/MainActivity.java"), "utf8");
+const tvActivity = fs.readFileSync(path.join(root, "android/app/src/tv/java/com/jonstream/app/MainActivity.java"), "utf8");
 
 function between(source, start, end) {
   const from = source.indexOf(start);
@@ -70,4 +71,25 @@ test("Premium ticket refresh checks expiry and prevents stale selection races", 
   assert.match(html, /jonPremiumTicketExpiresAt/);
   assert.match(html, /stationBeingRefreshed/);
   assert.match(html, /expiresAt<=Math\.floor\(Date\.now\(\)\/1000\)\+45/);
+});
+
+test("Preview API traffic never falls back to the Production API from packaged WebViews", () => {
+  assert.match(html, /host==="appassets\.androidplatform\.net"/);
+  assert.match(html, /host\.endsWith\("\.vercel\.app"\)\?location\.origin/);
+  assert.match(html, /window\.JON_STREAM_API_BASE=apiBase/);
+  assert.match(html, /if\(!apiOrigin\)/);
+  assert.match(html, /location\.hostname === "appassets\.androidplatform\.net" \? ""/);
+  assert.match(html, /window\.JON_SESSION_API_BASE \|\| window\.JON_STREAM_API_BASE/);
+  assert.match(html, /window\.JON_STREAM_API_BASE\+"\/api\/hls\?url="/);
+  assert.doesNotMatch(html, /fetch\(["']https:\/\/jon-stream\.vercel\.app\/api\//);
+  assert.doesNotMatch(html, /https:\/\/jon-stream\.vercel\.app\/api\/subscription\//);
+});
+
+test("Mobile and TV WebViews receive their configured API origin before HTML scripts run", () => {
+  for (const source of [activity, tvActivity]) {
+    assert.match(source, /launchUrl = HOME/);
+    assert.match(source, /HOME \+ "\?apiOrigin=" \+ Uri\.encode\(configuredOrigin\)/);
+    assert.match(source, /window\.JON_STREAM_API_BASE=/);
+    assert.match(source, /window\.JON_PREMIUM_API_ORIGIN=/);
+  }
 });
