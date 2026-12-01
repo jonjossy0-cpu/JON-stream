@@ -2,6 +2,18 @@ package com.jonstream.app;
 
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
+
+import androidx.media3.session.CommandButton;
+import androidx.media3.session.SessionCommand;
+import androidx.media3.session.SessionCommands;
+import androidx.media3.session.SessionResult;
+import androidx.media3.common.util.UnstableApi;
+
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.ListenableFuture;
+
+import java.util.Arrays;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
@@ -15,7 +27,13 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
+@UnstableApi
 public final class MobileRadioPlaybackService extends MediaSessionService {
+    public static final String ACTION_NEXT = "com.jonstream.app.radio.NEXT";
+    public static final String ACTION_PREVIOUS = "com.jonstream.app.radio.PREVIOUS";
+    private static final String COMMAND_NEXT = "com.jonstream.app.radio.COMMAND_NEXT";
+    private static final String COMMAND_PREVIOUS = "com.jonstream.app.radio.COMMAND_PREVIOUS";
+
     public static final String ACTION_PLAY = "com.jonstream.app.radio.PLAY";
     public static final String ACTION_PAUSE = "com.jonstream.app.radio.PAUSE";
     public static final String ACTION_STOP = "com.jonstream.app.radio.STOP";
@@ -53,7 +71,57 @@ public final class MobileRadioPlaybackService extends MediaSessionService {
                 publishState("error", false, error.getMessage() == null ? "Radio stream failed" : error.getMessage());
             }
         });
-        mediaSession = new MediaSession.Builder(this, player).build();
+        SessionCommand previousCommand = new SessionCommand(COMMAND_PREVIOUS, Bundle.EMPTY);
+        SessionCommand nextCommand = new SessionCommand(COMMAND_NEXT, Bundle.EMPTY);
+        java.util.List<CommandButton> mediaButtons = Arrays.asList(
+            new CommandButton.Builder(CommandButton.ICON_PREVIOUS)
+                .setDisplayName("Previous station")
+                .setSessionCommand(previousCommand)
+                .setSlots(new int[]{CommandButton.SLOT_BACK})
+                .build(),
+            new CommandButton.Builder(CommandButton.ICON_NEXT)
+                .setDisplayName("Next station")
+                .setSessionCommand(nextCommand)
+                .setSlots(new int[]{CommandButton.SLOT_FORWARD})
+                .build()
+        );
+
+        MediaSession.Callback callback = new MediaSession.Callback() {
+            @Override
+            public ListenableFuture<MediaSession.ConnectionResult> onConnectAsync(
+                    MediaSession session, MediaSession.ControllerInfo controller) {
+                SessionCommands defaults = controller.isTrusted()
+                    ? MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                    : MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS;
+                SessionCommands commands = defaults.buildUpon()
+                    .add(previousCommand)
+                    .add(nextCommand)
+                    .build();
+                MediaSession.ConnectionResult result =
+                    new MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                        .setAvailableSessionCommands(commands)
+                        .setMediaButtonPreferences(mediaButtons)
+                        .build();
+                return Futures.immediateFuture(result);
+            }
+
+            @Override
+            public ListenableFuture<SessionResult> onCustomCommand(
+                    MediaSession session, MediaSession.ControllerInfo controller,
+                    SessionCommand command, Bundle args) {
+                if (COMMAND_PREVIOUS.equals(command.customAction)) {
+                    sendBroadcast(new Intent(ACTION_PREVIOUS).setPackage(getPackageName()));
+                } else if (COMMAND_NEXT.equals(command.customAction)) {
+                    sendBroadcast(new Intent(ACTION_NEXT).setPackage(getPackageName()));
+                }
+                return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
+            }
+        };
+
+        mediaSession = new MediaSession.Builder(this, player)
+            .setCallback(callback)
+            .setMediaButtonPreferences(mediaButtons)
+            .build();
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {

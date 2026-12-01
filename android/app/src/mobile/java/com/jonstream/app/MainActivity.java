@@ -209,6 +209,14 @@ public class MainActivity extends Activity {
         nativeRadioStateReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
                 if (webView == null || intent == null) return;
+                if (MobileRadioPlaybackService.ACTION_NEXT.equals(intent.getAction())) {
+                    dispatchNativeRadioCommand("next");
+                    return;
+                }
+                if (MobileRadioPlaybackService.ACTION_PREVIOUS.equals(intent.getAction())) {
+                    dispatchNativeRadioCommand("previous");
+                    return;
+                }
                 JSONObject state = new JSONObject();
                 try {
                     state.put("state", intent.getStringExtra("state"));
@@ -222,9 +230,18 @@ public class MainActivity extends Activity {
             }
         };
         IntentFilter filter = new IntentFilter(MobileRadioPlaybackService.ACTION_STATE);
+        filter.addAction(MobileRadioPlaybackService.ACTION_NEXT);
+        filter.addAction(MobileRadioPlaybackService.ACTION_PREVIOUS);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(nativeRadioStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(nativeRadioStateReceiver, filter);
         nativeRadioReceiverRegistered = true;
+    }
+
+    private void dispatchNativeRadioCommand(String action) {
+        if (webView == null) return;
+        String script = "window.dispatchEvent(new CustomEvent('jon-native-radio-command',{detail:{action:"
+            + JSONObject.quote(action) + "}}));";
+        webView.evaluateJavascript(script, null);
     }
 
     private void dispatchNativeRadioState(String state, boolean playing, String message) {

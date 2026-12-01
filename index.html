@@ -2676,6 +2676,11 @@ radioPlayer.addEventListener("pause",updateRadioTransportButton);
 radioPlayer.addEventListener("ended",updateRadioTransportButton);
 
 if(jonNativeRadioBridge){
+ window.addEventListener("jon-native-radio-command",event=>{
+  const action=event.detail&&event.detail.action;
+  if(action==="previous")previousStation();
+  else if(action==="next")nextStation();
+ });
  window.addEventListener("jon-native-radio-state",event=>{
   const state=event.detail||{};
   jonNativeRadioPlaying=!!state.playing;
