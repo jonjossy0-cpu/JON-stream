@@ -210,6 +210,218 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         def tierCss = '\n<style id="jonMobileAccessTier">.jon-access-tier{display:inline-block;margin-top:4px;padding:3px 7px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.25px;line-height:1.2}.jon-access-tier.free{color:#86efac;background:#14532d;border:1px solid #166534}.jon-access-tier.premium{color:#fde68a;background:#78350f;border:1px solid #92400e}</style>\n'
         if (!html.contains('id="jonMobileAccessTier"')) html = html.replace("</head>", tierCss + "</head>")
 
+
+        /*
+         * Mobile-only hero background performance controller.
+         * Keep the same image list, order, duration, crossfade and photo controls,
+         * but stop all slideshow work while the hero is inactive/off-screen or
+         * the WebView is backgrounded. Preload only the single next image.
+         * The source index.html and Android TV flavor remain unchanged.
+         */
+        def mediaStartMarker = '<script id="jonProfessionalMediaJS">'
+        def mediaEndMarker = '</script>'
+        if (html.count(mediaStartMarker) != 1) {
+            throw new GradleException("Mobile background optimization: expected exactly one slideshow controller.")
+        }
+        def mediaStart = html.indexOf(mediaStartMarker)
+        def mediaEnd = html.indexOf(mediaEndMarker, mediaStart)
+        if (mediaEnd < 0) {
+            throw new GradleException("Mobile background optimization: slideshow script closing tag is missing.")
+        }
+        def mobileMediaScript = '''<script id="jonProfessionalMediaJS">
+(function(){
+ "use strict";
+ const images={
+  radio:document.querySelector('[data-jon-hero-img="radio"]'),
+  tv:document.querySelector('[data-jon-hero-img="tv"]')
+ };
+ const states=new WeakMap();
+ const stateEntries=[];
+ let list=[],idx=0,timer=0,preload=null,preloadUrl="",activeTarget=null;
+ let listVersion=0,listRequest=0,listSignature="",viewportQueued=false;
+
+ function ok(url){
+  try{const parsed=new URL(url);return parsed.protocol==="http:"||parsed.protocol==="https:"}
+  catch(_){return false}
+ }
+ function activeImage(){
+  if(document.querySelector(".radio-section.active"))return images.radio;
+  if(document.querySelector(".tv-section.active"))return images.tv;
+  return null;
+ }
+ function canRun(target){
+  if(!target||document.hidden||!list.length)return false;
+  const section=target.closest(".radio-section,.tv-section");
+  const frame=target.closest(".jonMediaHeroFrame");
+  if(!section||!section.classList.contains("active")||!frame)return false;
+  const rect=frame.getBoundingClientRect();
+  return rect.width>0&&rect.height>0&&rect.bottom>0&&rect.top<window.innerHeight;
+ }
+ function stopTimer(){
+  if(timer){clearTimeout(timer);timer=0}
+ }
+ function clearPreload(){
+  if(preload){preload.onload=null;preload.onerror=null}
+  preload=null;preloadUrl="";
+ }
+ function makeState(base){
+  const frame=base.closest(".jonMediaHeroFrame");
+  if(!frame)return null;
+  const next=document.createElement("img");
+  next.className=base.className;
+  next.removeAttribute("data-jon-hero-img");
+  next.alt="";
+  next.setAttribute("aria-hidden","true");
+  [base,next].forEach(layer=>{
+   layer.style.position="absolute";
+   layer.style.inset="0";
+   layer.style.width="100%";
+   layer.style.height="100%";
+   layer.style.zIndex="1";
+   layer.style.opacity="0";
+  });
+  frame.insertBefore(next,base.nextSibling);
+  const state={base:base,front:base,back:next,url:""};
+  states.set(base,state);
+  stateEntries.push(state);
+  return state;
+ }
+ function stateFor(base){return states.get(base)||makeState(base)}
+ function resetStates(){
+  stateEntries.forEach(state=>{
+   state.url="";
+   [state.base,state.back,state.front].forEach(layer=>{
+    if(!layer)return;
+    layer.onload=null;layer.onerror=null;
+    layer.classList.remove("show");
+    layer.removeAttribute("src");
+   });
+   state.front=state.base;
+   state.back=state.base===state.back?null:stateEntries.length&&state.back;
+  });
+ }
+ function primeNext(){
+  if(!activeTarget||!canRun(activeTarget)||list.length<2)return;
+  const next=list[(idx+1)%list.length];
+  if(!next)return;
+  if(preload&&preloadUrl===next.url)return;
+  clearPreload();
+  preload=new Image();
+  preloadUrl=next.url;
+  preload.src=next.url;
+ }
+ function scheduleNext(){
+  if(timer||list.length<2||!activeTarget||!canRun(activeTarget))return;
+  const seconds=Math.max(1,Number(list[idx]&&list[idx].seconds)||5);
+  timer=setTimeout(advance,seconds*1000);
+ }
+ function showInitial(target,item){
+  const state=stateFor(target);
+  if(!state||!item)return;
+  if(state.url===item.url&&state.front.classList.contains("show")){
+   primeNext();scheduleNext();return;
+  }
+  const version=listVersion;
+  const layer=state.front;
+  layer.onload=function(){
+   layer.onload=null;
+   if(version!==listVersion||activeTarget!==target||!canRun(target)||!list[idx]||list[idx].url!==item.url)return;
+   layer.classList.add("show");
+   state.back.classList.remove("show");
+   state.url=item.url;
+   primeNext();scheduleNext();
+  };
+  layer.onerror=function(){layer.onload=null};
+  layer.src=item.url;
+  if(layer.complete&&layer.naturalWidth&&layer.onload)layer.onload();
+ }
+ function displayCurrent(){
+  const target=activeImage();
+  if(!target||!canRun(target)){
+   stopTimer();clearPreload();activeTarget=null;return;
+  }
+  if(activeTarget!==target){
+   stopTimer();clearPreload();activeTarget=target;
+  }
+  const state=stateFor(target);
+  if(!state.url||state.url!==list[idx].url||!state.front.classList.contains("show")){
+   showInitial(target,list[idx]);return;
+  }
+  primeNext();scheduleNext();
+ }
+ function advance(){
+  timer=0;
+  const target=activeTarget;
+  if(!target||!canRun(target)||list.length<2){displayCurrent();return}
+  const nextIndex=(idx+1)%list.length;
+  const nextItem=list[nextIndex];
+  const state=stateFor(target);
+  if(!state||!nextItem){displayCurrent();return}
+  const incoming=state.back;
+  const outgoing=state.front;
+  const version=listVersion;
+  let finished=false;
+  const reveal=function(){
+   if(finished)return;
+   finished=true;incoming.onload=null;incoming.onerror=null;
+   if(version!==listVersion||activeTarget!==target||!canRun(target)||!list[nextIndex]||list[nextIndex].url!==nextItem.url)return;
+   incoming.classList.add("show");
+   outgoing.classList.remove("show");
+   state.front=incoming;state.back=outgoing;state.url=nextItem.url;idx=nextIndex;
+   clearPreload();primeNext();scheduleNext();
+  };
+  incoming.onload=reveal;
+  incoming.onerror=function(){
+   incoming.onload=null;incoming.onerror=null;
+   clearPreload();scheduleNext();
+  };
+  incoming.classList.remove("show");
+  incoming.src=nextItem.url;
+  if(incoming.complete&&incoming.naturalWidth)reveal();
+ }
+ async function setList(remote){
+  const request=++listRequest;
+  const raw=Array.isArray(remote&&remote.backgrounds)?remote.backgrounds.filter(item=>item&&item.enabled!==false):[];
+  const nextList=[];
+  for(const item of raw){
+   const candidates=[item.url,item.image,item.imageUrl,item.imageURL,item.background,item.backgroundUrl,item.backgroundURL,item.photo,item.photoUrl,item.photoURL,item.src,item.downloadURL,item.downloadUrl,item.path,item.storagePath];
+   let url="";
+   for(const value of candidates){
+    if(typeof value!=="string"||!value.trim())continue;
+    const candidate=value.trim();
+    if(ok(candidate)||/^data:/i.test(candidate)){url=candidate;break}
+    if(typeof window.__JON_RESOLVE_MEDIA_URL==="function"){
+     try{url=await window.__JON_RESOLVE_MEDIA_URL(candidate)}catch(_){url=""}
+     if(url)break;
+    }
+   }
+   if(url)nextList.push({url:url,seconds:Math.max(1,Number(item.seconds||item.duration||item.durationSeconds)||5)});
+  }
+  if(request!==listRequest)return;
+  const signature=JSON.stringify(nextList);
+  if(signature===listSignature)return;
+  listSignature=signature;list=nextList;idx=0;listVersion++;
+  stopTimer();clearPreload();activeTarget=null;resetStates();
+  if(list.length)displayCurrent();
+ }
+ function onViewportChange(){
+  if(viewportQueued)return;
+  viewportQueued=true;
+  requestAnimationFrame(()=>{viewportQueued=false;displayCurrent()});
+ }
+ window.addEventListener("jon-firebase-data",event=>setList(event.detail));
+ document.addEventListener("visibilitychange",displayCurrent);
+ window.addEventListener("scroll",onViewportChange,{passive:true});
+ window.addEventListener("resize",onViewportChange,{passive:true});
+ const sectionObserver=new MutationObserver(displayCurrent);
+ document.querySelectorAll(".radio-section,.tv-section").forEach(section=>{
+  sectionObserver.observe(section,{attributes:true,attributeFilter:["class"]});
+ });
+ displayCurrent();
+})();
+</script>'''
+        html = html.substring(0, mediaStart) + mobileMediaScript + html.substring(mediaEnd + mediaEndMarker.length())
+
         def target = outputFile.get().asFile
         target.parentFile.mkdirs()
         target.setText(html, "UTF-8")
