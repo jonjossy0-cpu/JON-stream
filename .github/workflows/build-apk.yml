@@ -1,4 +1,4 @@
-name: Build JON Stream APK
+name: Build JON Stream Android packages
 
 on:
   workflow_dispatch:
@@ -31,7 +31,7 @@ jobs:
           fi
 
   build-debug:
-    name: Build debug APKs (pull requests only)
+    name: Build debug APKs and AABs (pull requests only)
     if: github.event_name == 'pull_request'
     needs: security-check
     runs-on: ubuntu-latest
@@ -55,7 +55,7 @@ jobs:
 
       - name: Build debug APKs
         working-directory: android
-        run: gradle :app:assembleMobileDebug :app:assembleTvDebug
+        run: gradle :app:assembleMobileDebug :app:assembleTvDebug :app:bundleMobileDebug :app:bundleTvDebug
 
       - name: Upload Mobile debug APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -71,8 +71,22 @@ jobs:
           path: android/app/build/outputs/apk/tv/debug/*.apk
           if-no-files-found: error
 
+      - name: Upload Mobile debug AAB
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: JON-Stream-Mobile-Debug-AAB
+          path: android/app/build/outputs/bundle/mobileDebug/*.aab
+          if-no-files-found: error
+
+      - name: Upload Android TV debug AAB
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: JON-Stream-Android-TV-Debug-AAB
+          path: android/app/build/outputs/bundle/tvDebug/*.aab
+          if-no-files-found: error
+
   build-release:
-    name: Build signed release APKs (trusted mainv runs only)
+    name: Build signed Android APKs and Play Store AABs (trusted mainv runs only)
     if: (github.event_name == 'push' && github.ref == 'refs/heads/mainv') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/mainv')
     needs: security-check
     runs-on: ubuntu-latest
@@ -111,7 +125,7 @@ jobs:
           printf '%s%s%s%s' "${JON_RELEASE_KEYSTORE_B64_PART1}" "${JON_RELEASE_KEYSTORE_B64_PART2}" "${JON_RELEASE_KEYSTORE_B64_PART3}" "${JON_RELEASE_KEYSTORE_B64_PART4}" | base64 --decode > "${RUNNER_TEMP}/jon-stream-release.jks"
           test -s "${RUNNER_TEMP}/jon-stream-release.jks"
 
-      - name: Build signed Release APKs
+      - name: Build signed Release APKs and Play Store AABs
         working-directory: android
         env:
           JON_RELEASE_STORE_FILE: ${{ runner.temp }}/jon-stream-release.jks
@@ -123,7 +137,7 @@ jobs:
           test -n "${JON_RELEASE_STORE_PASSWORD}" || { echo "Missing JON_RELEASE_STORE_PASSWORD"; exit 1; }
           test -n "${JON_RELEASE_KEY_ALIAS}" || { echo "Missing JON_RELEASE_KEY_ALIAS"; exit 1; }
           test -n "${JON_RELEASE_KEY_PASSWORD}" || { echo "Missing JON_RELEASE_KEY_PASSWORD"; exit 1; }
-          gradle :app:assembleMobileRelease :app:assembleTvRelease
+          gradle :app:assembleMobileRelease :app:assembleTvRelease :app:bundleMobileRelease :app:bundleTvRelease
 
       - name: Upload Mobile signed Release APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -137,4 +151,18 @@ jobs:
         with:
           name: JON-Stream-Android-TV-Release-APK
           path: android/app/build/outputs/apk/tv/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload Mobile signed Play Store AAB
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: JON-Stream-Mobile-Play-Store-AAB
+          path: android/app/build/outputs/bundle/mobileRelease/*.aab
+          if-no-files-found: error
+
+      - name: Upload Android TV signed Play Store AAB
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: JON-Stream-Android-TV-Play-Store-AAB
+          path: android/app/build/outputs/bundle/tvRelease/*.aab
           if-no-files-found: error
