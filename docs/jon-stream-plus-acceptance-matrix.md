@@ -18,13 +18,13 @@ PR #339 remains Draft and unmerged.
 | Radio recovery | Existing retry path receives native playback errors | Source integration review + device network-loss test | CODED — device test pending |
 | Inbox | Opens in-app without Chrome; auth and media remain functional | Navigation/auth/session/upload/call device tests | PARTIAL — in-app WebView code exists; auth redirects and device flows unverified |
 | Premium radio security | Native playback must require server-issued channel ticket; client tier flags/raw URLs are not trusted | Ticket API + HLS gateway integration and negative Free-user tests | PARTIAL — Mobile/root client now requests a verified-user ticket and accepts only same-origin /api/hls ticket URLs; no raw-URL fallback. Preview API configuration and end-to-end Free/Premium tests remain blocked |
-| Premium server config | Ticket secret and private catalog provisioned securely | Approved Preview configuration and private catalog readiness evidence | BLOCKED — Mobile build requires -PjonPremiumApiOrigin=https://<approved-preview-host>; ticket secret/catalog not verified. Endpoint not called because it can read/write Firestore and create trial state |
+| Premium server config | Ticket secret and private catalog provisioned securely | Preview environment secret/config inventory and controlled end-to-end tests | BLOCKED — Vercel project has no Preview env vars configured; ticket secret and Firebase Admin credentials are absent. No endpoint call or Firestore/quota access performed |
 | Background images | Crop / Zoom / Stretch / Fit and efficient preload | UI + performance tests | NOT VERIFIED |
 | Welcome | Time-aware greeting and ~2-second splash | Source review and device timing test | CODED — device timing pending |
-| TV web source parity | TV app must load an approved Preview JON Stream Plus source and preserve TV-only behavior | Feature-by-feature port, preserve TV PIN/calendar/clock/fit and TWA fallback, then run TV build/device tests | BLOCKER — TV is a TWA whose manifest still launches the existing GitHub Pages URL; packaged asset is fallback, not the TWA's active page. No approved Preview TWA URL supplied; no Production URL changed |
-| TV UX | D-pad, focus, Back, overscan, banner, playback | Android TV emulator/physical-device tests | PARTIAL — existing D-pad code and banner are present; hardware behavior unverified |
-| Debug APKs | Separate Mobile and TV debug APKs build | CI artifacts from run 46697727046 | PASS — Mobile and TV debug APK artifacts generated; TV TWA still launches the existing GitHub Pages URL, so do not use it as a Preview test |
-| Debug AABs | Separate Mobile and TV debug AABs build | CI artifacts from run 46697727046 | PASS — Mobile and TV debug AAB artifacts generated |
+| TV web source parity | TV app must load current Plus HTML locally and preserve TV-only behavior | TV asset parity test, native WebView launch, remote/clock/fit tests | PARTIAL — TV asset now matches root HTML; TWA launch replaced by local WebView on rebuild branch. Corrected manifest/build verification pending; TV hardware tests and TV Inbox integration remain |
+| TV UX | D-pad, focus, Back, overscan, banner, playback | Android TV emulator/physical-device tests | PARTIAL — native remote keys, D-pad, Back, fullscreen, and banner are present in source; hardware behavior unverified |
+| Debug APKs | Separate Mobile and TV debug APKs build | Corrected CI build run 46700891687 | PENDING — previous TWA-based artifacts are stale for the new local-WebView TV manifest; waiting for corrected build artifacts |
+| Debug AABs | Separate Mobile and TV debug AABs build | Corrected CI build run 46700891687 | PENDING — previous artifacts predate TV local-WebView manifest change; waiting for corrected build artifacts |
 | 16 KB native libraries | Every packaged native library meets 16 KB page-size rules | Inspect APK/AAB ZIP entries for `lib/**.so` | N/A FOR INSPECTED DEBUG ARTIFACTS — no native `.so` entries in either APK or either AAB; repeat on final release artifacts |
 | Release packages | Signed Mobile/TV APK and AAB | Release build and Play Console signature verification | BLOCKED — signing key/certificate not verified; release workflow intentionally skipped on PR |
 | Privacy and Data Safety | Policy, SDK disclosure, deletion flows | Policy checklist and app/device tests | NOT VERIFIED |
@@ -65,3 +65,13 @@ A PASS requires a concrete artifact, command output, test log, or device observa
 
 
 - The Vercel Git deployment context was inspected for the linked `jon-stream` project. No Preview deployment exists for branch `rebuild/jon-stream-plus-2026-12-01` (zero matching Preview deployments). No deployment was created because Preview deployment was not explicitly requested.
+
+
+## TV local-WebView continuation
+
+- TV HTML asset now equals the root Plus HTML exactly. Four new regression tests cover parity, TV local WebView launch (not the old GitHub Pages TWA), native remote/clock/fullscreen behavior, and explicit Premium API-origin configuration.
+- Premium workflow `46700891834` PASS — 33/33 Node tests, 27 inline scripts syntax-checked.
+- Corrected TV manifest explicitly overrides the shared activity's fullSensor orientation with landscape. Android Build `46700891687` and Security Audit `46700891615` were still running when this matrix update was prepared.
+- Vercel Preview deployment `dpl_BDMSpyKLZKkTCsmDJGbPrpc6ArL7` is READY for commit `85f099ac8e9474d779f171bce98e43fcf8621c10`: `https://jon-stream-2f57e4wt0-jonjossy0-5772.vercel.app`. Preview SSO is enabled.
+- No Preview environment variables are configured, so Premium ticket runtime remains blocked. No Firebase API calls or quota-consuming checks were performed.
+- TV's separate in-app Inbox WebView, media permission flow and file chooser are not implemented yet; physical-device and 24-hour stability tests remain NOT VERIFIED.
