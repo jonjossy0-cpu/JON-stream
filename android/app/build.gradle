@@ -20,14 +20,14 @@ android {
         mobile {
             dimension "device"
             applicationId "com.jonstream.app"
-            versionCode 10
-            versionName "7.4"
+            versionCode 11
+            versionName "7.5"
         }
         tv {
             dimension "device"
             applicationId "com.jonstream.tv"
-            versionCode 8
-            versionName "8.0"
+            versionCode 9
+            versionName "8.1"
             targetSdk 34
         }
     }

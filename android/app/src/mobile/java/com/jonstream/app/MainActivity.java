@@ -9,6 +9,7 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -34,10 +35,12 @@ import org.json.JSONObject;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Calendar;
 
 public class MainActivity extends Activity {
     private WebView webView;
@@ -49,6 +52,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> pendingFileChooser;
     private BroadcastReceiver nativeRadioStateReceiver;
     private boolean nativeRadioReceiverRegistered = false;
+    private Runnable dismissWelcomeSplash;
     private static final int INBOX_PERMISSION_REQUEST = 7101;
     private static final int INBOX_FILE_CHOOSER_REQUEST = 7102;
     private View customView;
@@ -149,12 +153,75 @@ public class MainActivity extends Activity {
         });
 
         setContentView(root);
+        showWelcomeSplash();
         registerNativeRadioStateReceiver();
         if (savedInstanceState != null && savedInstanceState.getBundle("webview_state") != null) {
             webView.restoreState(savedInstanceState.getBundle("webview_state"));
         } else {
             loadHome();
         }
+    }
+
+    private void showWelcomeSplash() {
+        if (root == null) return;
+        FrameLayout splash = new FrameLayout(this);
+        GradientDrawable background = new GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            new int[]{Color.rgb(5, 18, 42), Color.rgb(3, 9, 22), Color.rgb(0, 29, 52)}
+        );
+        splash.setBackground(background);
+        splash.setClickable(true);
+        splash.setFocusable(true);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(android.view.Gravity.CENTER);
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.jon_logo);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        content.addView(logo, new LinearLayout.LayoutParams(dp(164), dp(164)));
+
+        TextView title = new TextView(this);
+        title.setText("JON STREAM PLUS");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setLetterSpacing(0.14f);
+        title.setGravity(android.view.Gravity.CENTER);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-2, -2);
+        titleParams.topMargin = dp(14);
+        content.addView(title, titleParams);
+
+        TextView welcome = new TextView(this);
+        welcome.setText("Welcome");
+        welcome.setTextColor(Color.WHITE);
+        welcome.setTextSize(TypedValue.COMPLEX_UNIT_SP, 25);
+        welcome.setGravity(android.view.Gravity.CENTER);
+        LinearLayout.LayoutParams welcomeParams = new LinearLayout.LayoutParams(-2, -2);
+        welcomeParams.topMargin = dp(20);
+        content.addView(welcome, welcomeParams);
+
+        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        String greeting = hour < 12 ? "Good morning" : (hour < 17 ? "Good afternoon" : "Good evening");
+        TextView timeGreeting = new TextView(this);
+        timeGreeting.setText(greeting);
+        timeGreeting.setTextColor(Color.rgb(75, 205, 255));
+        timeGreeting.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        timeGreeting.setGravity(android.view.Gravity.CENTER);
+        LinearLayout.LayoutParams greetingParams = new LinearLayout.LayoutParams(-2, -2);
+        greetingParams.topMargin = dp(6);
+        content.addView(timeGreeting, greetingParams);
+
+        splash.addView(content, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
+        splash.bringToFront();
+
+        dismissWelcomeSplash = () -> {
+            if (root != null) root.removeView(splash);
+            dismissWelcomeSplash = null;
+        };
+        handler.postDelayed(dismissWelcomeSplash, 2000L);
     }
 
     private boolean isTrustedAppOrigin(Uri uri) {
