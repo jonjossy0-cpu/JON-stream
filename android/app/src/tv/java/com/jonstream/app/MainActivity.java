@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
     private WebChromeClient chromeClient;
     private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";
     private WebViewAssetLoader assetLoader;
-    private static final int CURRENT_VERSION_CODE = 7;
+    private static final int CURRENT_VERSION_CODE = 9;
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/jonjossy0-cpu/JON-stream/mainv/android/update.json";
     private final StringBuilder numberBuffer = new StringBuilder();
     private final Handler handler = new Handler();
@@ -135,6 +135,10 @@ public class MainActivity extends Activity {
 
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (url != null && url.startsWith(HOME)) {
+                    String configuredOrigin = BuildConfig.JON_PREMIUM_API_ORIGIN;
+                    view.evaluateJavascript("window.JON_PREMIUM_API_ORIGIN=" + JSONObject.quote(configuredOrigin) + ";", null);
+                }
                 view.evaluateJavascript(
                     "(function(){try{var embedded=(typeof EMBEDDED_LOGO!=='undefined')?EMBEDDED_LOGO:'';" +
                     "if(embedded){document.querySelectorAll('img[data-logo]').forEach(function(i){i.src=embedded;});}" +
