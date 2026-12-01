@@ -132,7 +132,10 @@ public final class MobileRadioPlaybackService extends MediaSessionService {
         if (intent != null && isAppCommand(intent.getAction())
                 && !RadioCommandAuthenticator.verify(this, intent)) {
             publishState("error", false, "Rejected an unauthenticated radio control request");
-            stopSelf(startId);
+            // If this was a fresh, unauthenticated start, stop it before the
+            // foreground-service start deadline. Never kill an existing stream
+            // merely because another app attempted to inject a command.
+            if (player == null || player.getMediaItemCount() == 0) stopSelf(startId);
             return START_NOT_STICKY;
         }
         int result = super.onStartCommand(intent, flags, startId);
