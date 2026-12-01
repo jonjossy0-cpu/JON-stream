@@ -478,6 +478,10 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         keepScreenAwake();
+        if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE && inboxWebView != null) {
+            inboxWebView.onResume();
+            inboxWebView.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'));", null);
+        }
     }
 
     @Override
@@ -535,15 +539,6 @@ public class MainActivity extends Activity {
     protected void onPause() {
         if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE) pauseInboxWebView();
         super.onPause();
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE && inboxWebView != null) {
-            inboxWebView.onResume();
-            inboxWebView.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'));", null);
-        }
     }
 
     @Override
