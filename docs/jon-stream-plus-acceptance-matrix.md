@@ -18,7 +18,7 @@ PR #339 remains Draft and unmerged.
 | Radio recovery | Existing retry path receives native playback errors | Source integration review + device network-loss test | CODED — device test pending |
 | Inbox | Opens in-app without Chrome; auth and media remain functional | Navigation/auth/session/upload/call device tests | PARTIAL — in-app WebView code exists; auth redirects and device flows unverified |
 | Premium radio security | Native playback must require server-issued channel ticket; client tier flags/raw URLs are not trusted | Ticket API + HLS gateway integration and negative Free-user tests | PARTIAL — Mobile/root client now requests a verified-user ticket and accepts only same-origin /api/hls ticket URLs; no raw-URL fallback. Preview API configuration and end-to-end Free/Premium tests remain blocked |
-| Premium server config | Ticket secret and private catalog provisioned securely | Preview environment secret/config inventory and controlled end-to-end tests | BLOCKED — Vercel project has no Preview env vars configured; ticket secret and Firebase Admin credentials are absent. No endpoint call or Firestore/quota access performed |
+| Premium server config | Ticket secret and private catalog provisioned securely | Separate Preview Firebase project, matching service-account project ID, ticket secret and controlled end-to-end tests | BLOCKED — Preview secret entries exist but values were not decrypted; no `JON_PREVIEW_FIREBASE_PROJECT_ID` is configured. New Preview guard refuses all Firebase Admin access until an isolated project is explicitly configured |
 | Background images | Crop / Zoom / Stretch / Fit and efficient preload | UI + performance tests | NOT VERIFIED |
 | Welcome | Time-aware greeting and ~2-second splash | Source review and device timing test | CODED — device timing pending |
 | TV web source parity | TV app must load current Plus HTML locally and preserve TV-only behavior | TV asset parity test, native WebView launch, remote/clock/fit tests | PARTIAL — TV asset matches root HTML; local WebView manifest and TV debug APK/AAB build PASS. Physical TV remote/overscan/playback tests remain |
@@ -68,3 +68,11 @@ A PASS requires a concrete artifact, command output, test log, or device observa
 - Preview deployment `dpl_C1AbbbSCt3qk2PUwHN7H5rgttdLh` READY for commit `b6c31bec46bc4442cba42fee7153f3ef1c468eb7`. Stable branch alias: `https://jon-stream-git-rebuild-jon-stream-plus-20-5bee50-jonjossy0-5772.vercel.app`. SSO protection is enabled.
 - Preview API isolation is implemented: Preview web pages use their own origin; packaged WebViews with no explicit API origin do not fall back to Production. Vercel Preview environment has no Firebase Admin credentials or Premium ticket secret, so backend/Premium runtime is intentionally unavailable. No Firebase API calls or quota-consuming checks were made.
 - TV Inbox auth/media/call flows, physical Mobile/TV tests, 24-hour stability, release signing, Play Console compliance, and Windows remain outstanding.
+
+| Preview Firebase isolation | Preview/debug must never connect to Production Firebase Auth, Storage or Firestore | HTML preview-mode guard, Android debug query flag, server Admin project-ID guard, static CI tests | CODED + CI PASS — Preview/debug client Firebase is disabled unless an isolated Preview web config is explicitly enabled; Admin rejects missing/mismatched/Production project IDs. Separate Preview Firebase project still required |
+
+## Latest Preview isolation validation
+
+- Code commit `c5d45cc310bb48ea0c20eb57ef221f5a539e5858`: Premium/Preview tests `46708230542` PASS (41/41 Node tests; 28 inline scripts syntax-checked); Security Audit `46708230516` PASS; Dependency Review `46708230533` PASS; Android Build `46708230608` PASS (four debug artifacts).
+- Both Mobile and TV debug APKs identify as Preview before page scripts execute. The TV packaged HTML matches root HTML exactly after the latest Preview safety changes.
+- No Firebase credentials were decrypted; no endpoint, Firestore, trial, or Production service was called. Preview runtime remains disabled until a separate Firebase project is configured.
