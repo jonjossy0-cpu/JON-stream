@@ -1,28 +1,44 @@
 # JON Stream Plus — Acceptance Matrix
 
-| Area | Acceptance requirement | Evidence required | Status |
-|---|---|---|---|
-| Source baseline | Existing JON Stream code and assets copied from `mainv` into isolated replacement branch | Branch ancestry and diff | BASELINED |
-| Mobile identity | Preserve `com.jonstream.app` for in-place upgrade | Manifest/build inspection | NOT VERIFIED |
-| TV identity | Preserve `com.jonstream.tv` for in-place upgrade | Manifest/build inspection | NOT VERIFIED |
-| Signing | Release certificate matches installed legacy app | Compare signing certificate fingerprints | NOT VERIFIED |
-| Minimum OS | Android 8 / API 26 | Gradle + manifest inspection | FAIL (baseline minSdk 23) |
-| Target API | Current Play target requirements met | Gradle + Play policy check | FAIL / MIGRATION REQUIRED (baseline mobile target 35; TV target 35) |
-| Media engine | Media3 ExoPlayer integrated | Dependency + implementation + tests | NOT IMPLEMENTED |
-| Background radio | MediaSessionService, audio focus, notification controls, lock-screen/app-switch continuity | Automated and physical-device tests | NOT IMPLEMENTED |
-| Inbox | In-app only; no Chrome launch for Inbox | Navigation tests on mobile and TV | FAIL (baseline mobile launches external VIEW for non-home URLs) |
-| Premium | Existing verified Premium entitlement retained | Auth/entitlement integration tests without production mutation | NOT VERIFIED |
-| Stream security | No private stream URL/secret leakage; short-lived server authorization | Static/API security review and negative tests | FAIL / DESIGN REQUIRED (baseline public catalog/ticket fallback needs remediation) |
-| Background images | Crop / Zoom / Stretch / Fit, no unintended crop, efficient preload | UI tests + memory/performance profile | NOT VERIFIED |
-| Welcome | Time-aware greeting and ~2-second splash | UI tests | NOT IMPLEMENTED |
-| TV UX | D-pad, Back, overscan, launcher banner/icon, landscape | TV emulator + physical device | NOT VERIFIED |
-| Windows | Windows 10+ packaged app and smoke tests | Installer/package and Windows test log | NOT IMPLEMENTED |
-| Privacy | Privacy policy, Data Safety, deletion disclosures and flows | Policy checklist + app tests | NOT VERIFIED |
-| Inbox UGC safety | Terms, report/block/moderation and abuse handling | Feature audit + tests | NOT VERIFIED |
-| AAB | Mobile and TV AAB generated and inspected | Bundletool/Play validation | NOT IMPLEMENTED |
-| 16 KB | All packaged native libraries compatible | APK/AAB native library inspection and runtime test | NOT VERIFIED |
-| Upgrade | Legacy install upgrades without uninstall/data loss | Device install/upgrade test | NOT VERIFIED |
-| 24-hour soak | Continuous test with no crash, playback stall, memory leak, or stuck service | Timestamped logs and monitoring summary | NOT RUN |
-| Production isolation | No production/Firebase/API/old APK mutation | Git diff and change log | PASS FOR CURRENT PLANNING COMMIT |
+Last updated: 2026-12-01  
+Working branch: `rebuild/jon-stream-plus-2026-12-01`  
+PR #339 remains Draft and unmerged.
 
-A PASS must have a concrete artifact, command output, test log, or device observation. A code comment or successful legacy CI run is not sufficient.
+| Area | Acceptance requirement | Evidence required | Current status |
+|---|---|---|---|
+| Source baseline | Rebuild is isolated from `mainv` | Branch ancestry and PR diff | PASS — isolated branch |
+| Mobile identity | Preserve `com.jonstream.app` | `android/app/build.gradle` flavor config | PASS — static source check |
+| TV identity | Preserve `com.jonstream.tv` | `android/app/build.gradle` flavor config | PASS — static source check |
+| Signing | Release certificate matches the currently published apps | Compare verified SHA-256 signing fingerprints | BLOCKED — existing signing key/certificate not supplied or verified |
+| Minimum OS | Android 8 / API 26 | Gradle configuration | PASS — minSdk 26 |
+| Target API | Mobile API 36; TV API 34 | Gradle configuration and current Play target rules | PASS — configured in source; Play Console review still required |
+| Mobile media engine | Media3 ExoPlayer + HLS + MediaSessionService | Dependencies, source, successful debug build | PASS — code/build only |
+| Native service command hardening | App-originated commands signed by Android Keystore; untrusted MediaSession controllers rejected | Source review + successful CI compile + negative runtime tests | IMPLEMENTED — CI/device verification pending |
+| Background radio | Audio focus, lock-screen controls, app-switch continuity, HLS, lifecycle | Physical-device test logs | NOT VERIFIED — no physical device test |
+| Radio recovery | Existing retry path receives native playback errors | Source integration review + device network-loss test | CODED — device test pending |
+| Inbox | Opens in-app without Chrome; auth and media remain functional | Navigation/auth/session/upload/call device tests | PARTIAL — in-app WebView code exists; auth redirects and device flows unverified |
+| Premium radio security | Native playback must require server-issued channel ticket; client tier flags/raw URLs are not trusted | Ticket API + HLS gateway integration and negative Free-user tests | BLOCKER — mobile native bridge still receives raw stream URLs; no ticket integration |
+| Premium server config | Ticket secret and private catalog provisioned securely | Environment-name check and private catalog readiness evidence | BLOCKED — no secret or private catalog provisioning approved/verified; no Firebase calls made |
+| Background images | Crop / Zoom / Stretch / Fit and efficient preload | UI + performance tests | NOT VERIFIED |
+| Welcome | Time-aware greeting and ~2-second splash | Source review and device timing test | CODED — device timing pending |
+| TV web source parity | TV app must package the intended current JON Stream Plus HTML, not stale legacy assets | Compare TV packaged asset to approved source and run TV build tests | BLOCKER — `src/main/assets/index.html` is older/different from root `index.html`; it lacks the new Mobile native bridge and Inbox host integration. TV-specific merge needs a separate careful pass |
+| TV UX | D-pad, focus, Back, overscan, banner, playback | Android TV emulator/physical-device tests | PARTIAL — existing D-pad code and banner are present; hardware behavior unverified |
+| Debug APKs | Separate Mobile and TV debug APKs build | CI artifacts from run 46678771293 | PASS — artifacts generated |
+| Debug AABs | Separate Mobile and TV debug AABs build | CI artifacts from run 46678771293 | PASS — artifacts generated |
+| 16 KB native libraries | Every packaged native library meets 16 KB page-size rules | Inspect APK/AAB ZIP entries for `lib/**.so` | N/A FOR INSPECTED DEBUG ARTIFACTS — no native `.so` entries in either APK or either AAB; repeat on final release artifacts |
+| Release packages | Signed Mobile/TV APK and AAB | Release build and Play Console signature verification | BLOCKED — signing key/certificate not verified; release workflow intentionally skipped on PR |
+| Privacy and Data Safety | Policy, SDK disclosure, deletion flows | Policy checklist and app/device tests | NOT VERIFIED |
+| Inbox UGC safety | Terms, report/block/moderation and abuse handling | Feature audit and end-to-end tests | NOT VERIFIED |
+| Billing | Play Billing compliance and Ethiopia availability/eligibility | Play Console account/country check and payment test | NOT VERIFIED |
+| Upgrade | Existing install upgrades without uninstall/data loss | Physical-device install/upgrade test and signature comparison | NOT VERIFIED |
+| 24-hour soak | Continuous run without crash, stall, leak, or stuck service | Timestamped device logs and resource observations | NOT RUN |
+| Windows | Windows 10+ package after both Android variants pass | Installer and Windows smoke tests | NOT STARTED — intentionally deferred |
+| Production isolation | No production/Firebase/API/old APK mutation | PR diff and workflow scope | PASS — this work stayed on the rebuild branch |
+
+## Current CI evidence
+
+- Latest code commit in this work sequence: `6c378ca1d423d981e841a0eed4747e99dc394324`.
+- The previous completed CI run `46678771293` built four debug artifacts successfully and passed Security Audit, Dependency Review, and Premium playback authorization tests.
+- A new CI cycle for the latest radio-service hardening commit was triggered: build run `46680551030`, security audit `46680550555`, dependency review `46680550595`, Premium tests `46680550837`. These were still running at the time this matrix was updated; do not mark them PASS until their final conclusions are checked.
+
+A PASS requires a concrete artifact, command output, test log, or device observation. Source presence alone is not a runtime test. Debug artifacts are not release deliverables.
