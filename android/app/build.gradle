@@ -297,7 +297,6 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
     layer.removeAttribute("src");
    });
    state.front=state.base;
-   state.back=state.base===state.back?null:stateEntries.length&&state.back;
   });
  }
  function primeNext(){
