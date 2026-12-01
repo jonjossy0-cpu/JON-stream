@@ -1,7 +1,9 @@
 package com.jonstream.app;
 
 import android.app.Activity;
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.util.TypedValue;
@@ -15,6 +17,8 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebChromeClient;
@@ -25,12 +29,18 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.ArrayList;
 
 public class MainActivity extends Activity {
     private WebView webView;
     private WebView inboxWebView;
     private FrameLayout root;
     private LinearLayout inboxLayer;
+    private PermissionRequest pendingInboxPermissionRequest;
+    private String[] pendingInboxPermissionResources;
+    private ValueCallback<Uri[]> pendingFileChooser;
+    private static final int INBOX_PERMISSION_REQUEST = 7101;
+    private static final int INBOX_FILE_CHOOSER_REQUEST = 7102;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private WebChromeClient chromeClient;
@@ -235,6 +245,59 @@ public class MainActivity extends Activity {
             inboxSettings.setJavaScriptCanOpenWindowsAutomatically(false);
             inboxSettings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             inboxWebView.setBackgroundColor(Color.rgb(5, 13, 26));
+            inboxWebView.setWebChromeClient(new WebChromeClient() {
+                @Override public void onPermissionRequest(PermissionRequest request) {
+                    Uri origin = request.getOrigin();
+                    if (!isInboxUrl(origin)) {
+                        request.deny();
+                        return;
+                    }
+                    ArrayList<String> needed = new ArrayList<>();
+                    ArrayList<String> allowedResources = new ArrayList<>();
+                    for (String resource : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) {
+                            allowedResources.add(resource);
+                            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                                needed.add(Manifest.permission.RECORD_AUDIO);
+                            }
+                        } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
+                            allowedResources.add(resource);
+                            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                                needed.add(Manifest.permission.CAMERA);
+                            }
+                        } else {
+                            request.deny();
+                            return;
+                        }
+                    }
+                    if (allowedResources.isEmpty()) {
+                        request.deny();
+                    } else if (needed.isEmpty()) {
+                        request.grant(allowedResources.toArray(new String[0]));
+                    } else {
+                        if (pendingInboxPermissionRequest != null) pendingInboxPermissionRequest.deny();
+                        pendingInboxPermissionRequest = request;
+                        pendingInboxPermissionResources = allowedResources.toArray(new String[0]);
+                        requestPermissions(needed.toArray(new String[0]), INBOX_PERMISSION_REQUEST);
+                    }
+                }
+
+                @Override public boolean onShowFileChooser(
+                        WebView view,
+                        ValueCallback<Uri[]> filePathCallback,
+                        FileChooserParams fileChooserParams) {
+                    if (pendingFileChooser != null) pendingFileChooser.onReceiveValue(null);
+                    pendingFileChooser = filePathCallback;
+                    try {
+                        startActivityForResult(fileChooserParams.createIntent(), INBOX_FILE_CHOOSER_REQUEST);
+                        return true;
+                    } catch (Exception error) {
+                        pendingFileChooser = null;
+                        filePathCallback.onReceiveValue(null);
+                        return false;
+                    }
+                }
+            });
             inboxWebView.setWebViewClient(new WebViewClient() {
                 @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                     Uri target = request.getUrl();
@@ -431,6 +494,31 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != INBOX_PERMISSION_REQUEST || pendingInboxPermissionRequest == null) return;
+        boolean granted = grantResults.length > 0;
+        for (int result : grantResults) granted = granted && result == PackageManager.PERMISSION_GRANTED;
+        PermissionRequest request = pendingInboxPermissionRequest;
+        String[] resources = pendingInboxPermissionResources;
+        pendingInboxPermissionRequest = null;
+        pendingInboxPermissionResources = null;
+        if (granted && isInboxUrl(request.getOrigin())) request.grant(resources);
+        else request.deny();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != INBOX_FILE_CHOOSER_REQUEST || pendingFileChooser == null) return;
+        Uri[] results = resultCode == RESULT_OK
+            ? WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+            : null;
+        pendingFileChooser.onReceiveValue(results);
+        pendingFileChooser = null;
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         Bundle webState = new Bundle();
         if (webView != null) webView.saveState(webState);
@@ -446,6 +534,15 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (pendingInboxPermissionRequest != null) {
+            pendingInboxPermissionRequest.deny();
+            pendingInboxPermissionRequest = null;
+        }
+        pendingInboxPermissionResources = null;
+        if (pendingFileChooser != null) {
+            pendingFileChooser.onReceiveValue(null);
+            pendingFileChooser = null;
+        }
         if (inboxWebView != null) {
             inboxWebView.stopLoading();
             inboxWebView.destroy();
