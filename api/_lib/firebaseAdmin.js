@@ -1,7 +1,9 @@
 const admin = require("firebase-admin");
 
 function getAdminApp() {
-  if (admin.apps.length) return admin.app();
+  const isPreview = process.env.VERCEL_ENV === "preview";
+  if (!isPreview && admin.apps.length) return admin.app();
+
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is not configured");
   let serviceAccount;
@@ -10,6 +12,18 @@ function getAdminApp() {
   } catch (_) {
     throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON must be valid JSON");
   }
+
+  // A Preview deployment must never silently reuse the Production Firebase
+  // service account. Require an explicitly named, separate Firebase project.
+  if (isPreview) {
+    const expectedProjectId = String(process.env.JON_PREVIEW_FIREBASE_PROJECT_ID || "").trim();
+    const actualProjectId = String(serviceAccount.project_id || "").trim();
+    if (!expectedProjectId || expectedProjectId === "jon-stream" || actualProjectId !== expectedProjectId) {
+      throw new Error("Preview Firebase isolation is not configured; refusing to connect to Production Firebase");
+    }
+  }
+
+  if (admin.apps.length) return admin.app();
   admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
   return admin.app();
 }

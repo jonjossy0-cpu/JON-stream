@@ -1,15 +1,15 @@
 plugins {
-    id 'com.android.application' version '8.7.3'
+    id 'com.android.application' version '8.10.1'
 }
 
 android {
     namespace 'com.jonstream.app'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.jonstream.app'
-        minSdk 23
-        targetSdk 35
+        minSdk 26
+        targetSdk 36
         versionCode 7
         versionName '7.1'
     }
@@ -20,14 +20,27 @@ android {
         mobile {
             dimension "device"
             applicationId "com.jonstream.app"
-            versionCode 10
-            versionName "7.4"
+            versionCode 11
+            versionName "7.5"
+            def premiumApiOrigin = (project.findProperty("jonPremiumApiOrigin") ?: "").toString().trim()
+            if (premiumApiOrigin && !(premiumApiOrigin ==~ /^https:\/\/[^\/]+\/?$/)) {
+                throw new GradleException("jonPremiumApiOrigin must be a clean HTTPS origin.")
+            }
+            def escapedPremiumApiOrigin = premiumApiOrigin.replace("\\", "\\\\").replace("\"", "\\\"")
+            buildConfigField "String", "JON_PREMIUM_API_ORIGIN", "\"${escapedPremiumApiOrigin}\""
         }
         tv {
             dimension "device"
             applicationId "com.jonstream.tv"
-            versionCode 8
-            versionName "8.0"
+            versionCode 9
+            versionName "8.1"
+            targetSdk 34
+            def premiumApiOrigin = (project.findProperty("jonPremiumApiOrigin") ?: "").toString().trim()
+            if (premiumApiOrigin && !(premiumApiOrigin ==~ /^https:\/\/[^\/]+\/?$/)) {
+                throw new GradleException("jonPremiumApiOrigin must be a clean HTTPS origin.")
+            }
+            def escapedPremiumApiOrigin = premiumApiOrigin.replace("\\", "\\\\").replace("\"", "\\\"")
+            buildConfigField "String", "JON_PREMIUM_API_ORIGIN", "\"${escapedPremiumApiOrigin}\""
         }
     }
 
@@ -44,6 +57,10 @@ android {
                 keyPassword keyPasswordValue
             }
         }
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     buildTypes {
@@ -67,8 +84,9 @@ tasks.named("preBuild").configure {
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
-    tvImplementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
-    tvImplementation 'androidx.browser:browser:1.8.0'
+    mobileImplementation 'androidx.media3:media3-exoplayer:1.11.1'
+    mobileImplementation 'androidx.media3:media3-exoplayer-hls:1.11.1'
+    mobileImplementation 'androidx.media3:media3-session:1.11.1'
 }
 
 /*
