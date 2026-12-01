@@ -80,7 +80,7 @@ test("Preview API traffic never falls back to the Production API from packaged W
   assert.match(html, /if\(!apiOrigin\)/);
   assert.match(html, /location\.hostname === "appassets\.androidplatform\.net" \? ""/);
   assert.match(html, /window\.JON_SESSION_API_BASE \|\| window\.JON_STREAM_API_BASE/);
-  assert.match(html, /window\.JON_STREAM_API_BASE\+"\/api\/hls\?url="/);
+  assert.match(html, /if\(apiBase\)return apiBase\+"\/api\/hls\?url="/);
   assert.doesNotMatch(html, /fetch\(["']https:\/\/jon-stream\.vercel\.app\/api\//);
   assert.doesNotMatch(html, /https:\/\/jon-stream\.vercel\.app\/api\/subscription\//);
 });
