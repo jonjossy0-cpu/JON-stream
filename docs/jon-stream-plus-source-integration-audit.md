@@ -110,3 +110,21 @@ A deeper cross-branch comparison found an important integration gap and clarifie
 - Do not call the ticket endpoint, query Firestore, read/change Vercel secrets, or deploy the backend as part of this source-only rebuild pass.
 - Do not merge PR #339, deploy Production, change mainv, or replace existing APKs.
 - Physical-device tests, authentication redirect verification, the 24-hour soak, and release signing still require the appropriate device/key/account access.
+
+
+## Mobile Premium ticket client integration — 2026-12-01 (branch-only)
+
+- The Mobile/root HTML now preserves the Firebase radio channel identifiers `id`, `premiumChannelId`, `playbackChannelId`, and `channelId` when mapping remote radio rows.
+- Premium station selection now obtains a server-issued ticket before starting playback. The returned URL must be same-origin HTTPS `/api/hls` and include the expected channel ID and a non-empty ticket. The client does not fall back to the raw upstream URL if the ticket API is unavailable or misconfigured.
+- The Firebase Auth client requires a signed-in, email-verified user and sends the Firebase ID token to `/api/subscription/playback-ticket`.
+- For a normal Preview website, the API origin is the Preview page's own origin. For the packaged Mobile WebView (`appassets.androidplatform.net`), the API origin must be explicitly supplied through Gradle property `-PjonPremiumApiOrigin=https://<approved-preview-host>`; the default is blank and fails closed. MainActivity injects this build value into the packaged WebView.
+- Ticket expiry is retained and a new ticket is requested when a paused Premium stream is resumed near/after expiry. Selection-generation checks prevent a delayed ticket response from starting a station after the user has selected another station or stopped playback.
+- Added six static regression tests for channel-ID mapping, verified Firebase identity/token use, explicit packaged API-origin configuration, strict gateway URL validation, ticket-before-play selection, expiry refresh, and stale-request protection.
+- CI for PR head `4c652087ec605a76c831e749456e93be091f5f8c`: Premium authorization tests passed (29/29 Node tests; 27 inline scripts syntax-checked), Security Audit passed, Dependency Review passed. Android build run `46696446849` was still running at the time of this update; do not claim its APK/AAB artifacts until it completes.
+- No playback-ticket endpoint was called, no Firestore query/write was made, no trial was created, and no Firebase quota was consumed. Therefore this is source integration plus static CI validation, not end-to-end Premium playback verification.
+
+## TV source feature comparison — 2026-12-01
+
+- The packaged TV HTML remains a separate older source and has not been overwritten.
+- The TV asset retains the Ethiopian calendar conversion helper `gregorianToEthiopian`, parental PIN/lock logic, and TV-specific fit/playback-clock behavior. The current root HTML has newer Inbox/auth/Premium UI, Firebase radio ticket helper, native-radio bridge hooks, and fullscreen previous/next controls, but does not contain the Ethiopian calendar conversion helper.
+- A safe TV parity pass must port and reconcile these feature groups deliberately, retaining the TV calendar and focus/D-pad/fit behaviors. No TV source integration is claimed complete by this Mobile ticket work.
