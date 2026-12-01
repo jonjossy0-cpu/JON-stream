@@ -88,7 +88,7 @@ test("Preview API traffic never falls back to the Production API from packaged W
 test("Mobile and TV WebViews receive their configured API origin before HTML scripts run", () => {
   for (const source of [activity, tvActivity]) {
     assert.match(source, /launchUrl = HOME/);
-    assert.match(source, /HOME \+ "\?apiOrigin=" \+ Uri\.encode\(configuredOrigin\)/);
+    assert.match(source, /launchUrl \+= \(launchUrl\.contains\("\?"\) \? "&" : "\?"\) \+ "apiOrigin=" \+ Uri\.encode\(configuredOrigin\)/);
     assert.match(source, /window\.JON_STREAM_API_BASE=/);
     assert.match(source, /window\.JON_PREMIUM_API_ORIGIN=/);
   }
