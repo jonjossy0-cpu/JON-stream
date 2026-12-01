@@ -64,3 +64,14 @@ This audit and implementation are confined to the rebuild branch. The production
 10. Review Play policy, privacy policy, Data Safety, account deletion, and user-generated-content moderation/reporting requirements before release.
 
 No physical-device tests, 24-hour test, release-signature verification, or Play Console submission have been completed. These remain blockers. Windows desktop work must wait until both Android variants pass their acceptance tests.
+
+
+## Follow-up hardening and artifact inspection (2026-12-01)
+
+- Added `RadioCommandAuthenticator.java`: app-issued native radio control intents are HMAC-signed with a non-exportable Android Keystore key, timestamp-bound to a 30-second acceptance window, and verified by the exported MediaSession service before PLAY/PAUSE/STOP/VOLUME actions are processed.
+- Untrusted MediaSession controllers are rejected; custom previous/next commands are accepted only from trusted controllers.
+- Rejected external control requests do not stop an already active stream. A fresh unauthenticated service start is stopped to avoid leaving an unneeded service running.
+- This protects the Android service command boundary. It does **not** authenticate Premium entitlement: the WebView bridge still passes a raw HTTPS stream URL, so Premium radio remains a release blocker until the server ticket and gateway are integrated.
+- Inspected the Mobile and TV debug APK and AAB artifacts from CI run `46678771293`. None of the four archives contained a `lib/**/*.so` entry. The 16 KB native-library check is therefore not applicable to those debug artifacts; repeat inspection on the final signed release artifacts.
+- Latest code commit: `6f9f5ac0dc9e6762df65e45b11cc6309c6c0fafa`.
+- Latest validation runs: Android build `46680795655` (in progress at last check), Security Audit `46680795673` (CodeQL in progress), Dependency Review `46680795638` (passed), Premium ticket unit tests `46680796077` (passed).
