@@ -37,8 +37,8 @@ PR #339 remains Draft and unmerged.
 
 ## Current CI evidence
 
-- Latest code commit in this work sequence: `6c378ca1d423d981e841a0eed4747e99dc394324`.
+- Latest code commit in this work sequence: `6f9f5ac0dc9e6762df65e45b11cc6309c6c0fafa`.
 - The previous completed CI run `46678771293` built four debug artifacts successfully and passed Security Audit, Dependency Review, and Premium playback authorization tests.
-- A new CI cycle for the latest radio-service hardening commit was triggered: build run `46680551030`, security audit `46680550555`, dependency review `46680550595`, Premium tests `46680550837`. These were still running at the time this matrix was updated; do not mark them PASS until their final conclusions are checked.
+- A new CI cycle for the latest radio-service hardening commit was triggered: build run `46680795655` (build in progress), security audit `46680795673` (CodeQL in progress), dependency review `46680795638` (PASS), Premium tests `46680796077` (PASS). The build and CodeQL results must be polled before calling the latest code validated.
 
 A PASS requires a concrete artifact, command output, test log, or device observation. Source presence alone is not a runtime test. Debug artifacts are not release deliverables.
