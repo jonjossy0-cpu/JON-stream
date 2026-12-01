@@ -17,11 +17,11 @@ PR #339 remains Draft and unmerged.
 | Background radio | Audio focus, lock-screen controls, app-switch continuity, HLS, lifecycle | Physical-device test logs | NOT VERIFIED — no physical device test |
 | Radio recovery | Existing retry path receives native playback errors | Source integration review + device network-loss test | CODED — device test pending |
 | Inbox | Opens in-app without Chrome; auth and media remain functional | Navigation/auth/session/upload/call device tests | PARTIAL — in-app WebView code exists; auth redirects and device flows unverified |
-| Premium radio security | Native playback must require server-issued channel ticket; client tier flags/raw URLs are not trusted | Ticket API + HLS gateway integration and negative Free-user tests | BLOCKER — mobile native bridge still receives raw stream URLs; no ticket integration |
-| Premium server config | Ticket secret and private catalog provisioned securely | Environment-name check and private catalog readiness evidence | BLOCKED — no secret or private catalog provisioning approved/verified; no Firebase calls made |
+| Premium radio security | Native playback must require server-issued channel ticket; client tier flags/raw URLs are not trusted | Ticket API + HLS gateway integration and negative Free-user tests | BLOCKER — backend ticket/HLS/Worker files exist on branch, but rebuild root HTML has no ticket-request helper and Mobile bridge still receives raw station URLs |
+| Premium server config | Ticket secret and private catalog provisioned securely | Approved Preview configuration and private catalog readiness evidence | BLOCKED — configuration not verified; ticket endpoint not called because it can read/write Firestore and consume quota |
 | Background images | Crop / Zoom / Stretch / Fit and efficient preload | UI + performance tests | NOT VERIFIED |
 | Welcome | Time-aware greeting and ~2-second splash | Source review and device timing test | CODED — device timing pending |
-| TV web source parity | TV app must package the intended current JON Stream Plus HTML, not stale legacy assets | Compare TV packaged asset to approved source and run TV build tests | BLOCKER — `src/main/assets/index.html` is older/different from root `index.html`; it lacks the new Mobile native bridge and Inbox host integration. TV-specific merge needs a separate careful pass |
+| TV web source parity | TV app must package the intended current JON Stream Plus HTML, not stale legacy assets | Feature-by-feature port, preserve TV PIN/clock/fit, then run TV build and device tests | BLOCKER — packaged TV asset lacks newer Inbox navigation, Premium access state, and native radio event integration. TV-only parental PIN and playback clock/fit behavior must be retained; no blind file replacement |
 | TV UX | D-pad, focus, Back, overscan, banner, playback | Android TV emulator/physical-device tests | PARTIAL — existing D-pad code and banner are present; hardware behavior unverified |
 | Debug APKs | Separate Mobile and TV debug APKs build | CI artifacts from run 46678771293 | PASS — artifacts generated |
 | Debug AABs | Separate Mobile and TV debug AABs build | CI artifacts from run 46678771293 | PASS — artifacts generated |
@@ -36,6 +36,10 @@ PR #339 remains Draft and unmerged.
 | Production isolation | No production/Firebase/API/old APK mutation | PR diff and workflow scope | PASS — this work stayed on the rebuild branch |
 
 ## Current CI evidence
+
+- Evening continuation audit commit `55c84a3034309e8d74661e5d79ed253dd133b429` updated the source-integration audit with the confirmed Premium ticket and TV source gaps. No runtime code, backend route, Firebase data, Vercel configuration, or production artifact was changed by that documentation commit.
+- Cross-branch inspection confirmed that the ticket API and HLS/Worker validation code are present on this rebuild branch, but the rebuild root HTML does not request tickets. The older feature branch's helper assumes `window.location.origin`, which is not a valid API base for the packaged `appassets.androidplatform.net` Mobile WebView. It was not copied blindly.
+- The ticket API was not called: it performs Firestore reads and may create a trial record. No Firebase quota was consumed by this audit.
 
 - Latest code commit in this work sequence: `6f9f5ac0dc9e6762df65e45b11cc6309c6c0fafa`.
 - The previous completed CI run `46678771293` built four debug artifacts successfully and passed Security Audit, Dependency Review, and Premium playback authorization tests.
