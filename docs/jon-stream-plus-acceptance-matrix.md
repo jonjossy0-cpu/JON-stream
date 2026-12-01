@@ -23,8 +23,8 @@ PR #339 remains Draft and unmerged.
 | Welcome | Time-aware greeting and ~2-second splash | Source review and device timing test | CODED — device timing pending |
 | TV web source parity | TV app must load an approved Preview JON Stream Plus source and preserve TV-only behavior | Feature-by-feature port, preserve TV PIN/calendar/clock/fit and TWA fallback, then run TV build/device tests | BLOCKER — TV is a TWA whose manifest still launches the existing GitHub Pages URL; packaged asset is fallback, not the TWA's active page. No approved Preview TWA URL supplied; no Production URL changed |
 | TV UX | D-pad, focus, Back, overscan, banner, playback | Android TV emulator/physical-device tests | PARTIAL — existing D-pad code and banner are present; hardware behavior unverified |
-| Debug APKs | Separate Mobile and TV debug APKs build | CI artifacts from run 46678771293 | PASS — artifacts generated |
-| Debug AABs | Separate Mobile and TV debug AABs build | CI artifacts from run 46678771293 | PASS — artifacts generated |
+| Debug APKs | Separate Mobile and TV debug APKs build | CI artifacts from run 46697727046 | PASS — Mobile and TV debug APK artifacts generated; TV TWA still launches the existing GitHub Pages URL, so do not use it as a Preview test |
+| Debug AABs | Separate Mobile and TV debug AABs build | CI artifacts from run 46697727046 | PASS — Mobile and TV debug AAB artifacts generated |
 | 16 KB native libraries | Every packaged native library meets 16 KB page-size rules | Inspect APK/AAB ZIP entries for `lib/**.so` | N/A FOR INSPECTED DEBUG ARTIFACTS — no native `.so` entries in either APK or either AAB; repeat on final release artifacts |
 | Release packages | Signed Mobile/TV APK and AAB | Release build and Play Console signature verification | BLOCKED — signing key/certificate not verified; release workflow intentionally skipped on PR |
 | Privacy and Data Safety | Policy, SDK disclosure, deletion flows | Policy checklist and app/device tests | NOT VERIFIED |
@@ -62,3 +62,6 @@ A PASS requires a concrete artifact, command output, test log, or device observa
 - Manifest review confirms the TV TWA default URL remains `https://jonjossy0-cpu.github.io/JON-stream/`. The branch does not modify the live GitHub Pages target.
 - The TV debug artifact is not a Preview-ready build until its TWA launch URL is redirected to an approved Preview host. Do not install it as a test of branch HTML while it still launches the existing site.
 - The TV packaged asset is retained as fallback; the TV Activity's native clock injection, update checker, D-pad behavior, and TV-only HTML behavior still require a feature-by-feature integration plan.
+
+
+- The Vercel Git deployment context was inspected for the linked `jon-stream` project. No Preview deployment exists for branch `rebuild/jon-stream-plus-2026-12-01` (zero matching Preview deployments). No deployment was created because Preview deployment was not explicitly requested.
