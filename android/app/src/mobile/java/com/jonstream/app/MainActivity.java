@@ -121,7 +121,12 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri=request.getUrl();
                 String url=uri.toString();
-                if(url.startsWith(HOME)) return false;
+                String host=uri.getHost();
+                boolean isInboxPage="https".equalsIgnoreCase(uri.getScheme())
+                    && "jon-stream-inbox.vercel.app".equalsIgnoreCase(host);
+                // Keep JON Inbox inside the Mobile APK WebView; other external links
+                // continue to open with the device's external browser as before.
+                if(url.startsWith(HOME)||isInboxPage) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW,uri)); return true; }
                 catch(Exception ignored) { return false; }
             }
