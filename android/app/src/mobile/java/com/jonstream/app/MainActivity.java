@@ -2,6 +2,9 @@ package com.jonstream.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.util.TypedValue;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -20,10 +23,14 @@ import androidx.webkit.WebViewAssetLoader;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private WebView inboxWebView;
     private FrameLayout root;
+    private LinearLayout inboxLayer;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private WebChromeClient chromeClient;
@@ -120,10 +127,14 @@ public class MainActivity extends Activity {
 
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri=request.getUrl();
-                String url=uri.toString();
-                if(url.startsWith(HOME)) return false;
-                try { startActivity(new Intent(Intent.ACTION_VIEW,uri)); return true; }
-                catch(Exception ignored) { return false; }
+                if (isHomeUrl(uri)) return false;
+                if (request.isForMainFrame() && isInboxUrl(uri)) {
+                    openInboxInApp(uri);
+                    return true;
+                }
+                if (!request.isForMainFrame()) return false;
+                openExternalUrl(uri);
+                return true;
             }
         });
 
@@ -132,6 +143,132 @@ public class MainActivity extends Activity {
             webView.restoreState(savedInstanceState.getBundle("webview_state"));
         } else {
             loadHome();
+        }
+    }
+
+    private boolean isHomeUrl(Uri uri) {
+        return uri != null
+            && "https".equalsIgnoreCase(uri.getScheme())
+            && "appassets.androidplatform.net".equalsIgnoreCase(uri.getHost())
+            && uri.getPath() != null
+            && uri.getPath().startsWith("/assets/");
+    }
+
+    private boolean isInboxUrl(Uri uri) {
+        return uri != null
+            && "https".equalsIgnoreCase(uri.getScheme())
+            && "jon-stream-inbox.vercel.app".equalsIgnoreCase(uri.getHost())
+            && (uri.getPort() == -1 || uri.getPort() == 443);
+    }
+
+    private int dp(float value) {
+        return (int) TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()
+        );
+    }
+
+    private TextView makeInboxToolbarButton(String label, String description) {
+        TextView button = new TextView(this);
+        button.setText(label);
+        button.setTextColor(Color.WHITE);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 25);
+        button.setGravity(android.view.Gravity.CENTER);
+        button.setContentDescription(description);
+        button.setFocusable(true);
+        button.setClickable(true);
+        button.setMinWidth(dp(52));
+        button.setBackgroundColor(Color.TRANSPARENT);
+        return button;
+    }
+
+    /*
+     * Keep the original Home WebView alive underneath Inbox. This is deliberate:
+     * destroying or navigating the Home WebView would stop its HTML radio player.
+     */
+    private void openInboxInApp(Uri uri) {
+        if (root == null || !isInboxUrl(uri)) return;
+        if (inboxLayer == null) {
+            inboxLayer = new LinearLayout(this);
+            inboxLayer.setOrientation(LinearLayout.VERTICAL);
+            inboxLayer.setBackgroundColor(Color.rgb(5, 13, 26));
+
+            LinearLayout toolbar = new LinearLayout(this);
+            toolbar.setOrientation(LinearLayout.HORIZONTAL);
+            toolbar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            toolbar.setPadding(dp(4), 0, dp(8), 0);
+            toolbar.setBackgroundColor(Color.rgb(8, 24, 43));
+            toolbar.setElevation(dp(4));
+
+            TextView back = makeInboxToolbarButton("‹", "Back in JON Inbox");
+            back.setOnClickListener(v -> {
+                if (inboxWebView != null && inboxWebView.canGoBack()) inboxWebView.goBack();
+                else closeInboxInApp();
+            });
+
+            TextView title = new TextView(this);
+            title.setText("JON STREAM INBOX");
+            title.setTextColor(Color.WHITE);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            title.setLetterSpacing(0.06f);
+            title.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -1, 1f);
+
+            TextView close = makeInboxToolbarButton("×", "Close JON Inbox");
+            close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23);
+            close.setOnClickListener(v -> closeInboxInApp());
+
+            toolbar.addView(back, new LinearLayout.LayoutParams(dp(48), -1));
+            toolbar.addView(title, titleParams);
+            toolbar.addView(close, new LinearLayout.LayoutParams(dp(48), -1));
+            inboxLayer.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(54)));
+
+            inboxWebView = new WebView(this);
+            WebSettings inboxSettings = inboxWebView.getSettings();
+            inboxSettings.setJavaScriptEnabled(true);
+            inboxSettings.setDomStorageEnabled(true);
+            inboxSettings.setDatabaseEnabled(true);
+            inboxSettings.setMediaPlaybackRequiresUserGesture(false);
+            inboxSettings.setAllowFileAccess(false);
+            inboxSettings.setAllowContentAccess(false);
+            inboxSettings.setSupportZoom(false);
+            inboxSettings.setJavaScriptCanOpenWindowsAutomatically(false);
+            inboxSettings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            inboxWebView.setBackgroundColor(Color.rgb(5, 13, 26));
+            inboxWebView.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                    Uri target = request.getUrl();
+                    if (!request.isForMainFrame()) return false;
+                    if (isInboxUrl(target)) return false;
+                    openExternalUrl(target);
+                    return true;
+                }
+            });
+            inboxLayer.addView(inboxWebView, new LinearLayout.LayoutParams(-1, 0, 1f));
+            root.addView(inboxLayer, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        inboxLayer.setVisibility(View.VISIBLE);
+        inboxLayer.bringToFront();
+        if (inboxWebView.getUrl() == null || !uri.toString().equals(inboxWebView.getUrl())) {
+            inboxWebView.loadUrl(uri.toString());
+        }
+        inboxWebView.requestFocus(View.FOCUS_DOWN);
+    }
+
+    private void closeInboxInApp() {
+        if (inboxLayer != null) inboxLayer.setVisibility(View.GONE);
+        if (webView != null) webView.requestFocus(View.FOCUS_DOWN);
+    }
+
+    private void openExternalUrl(Uri uri) {
+        if (uri == null) return;
+        String scheme = uri.getScheme();
+        if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)
+                && !"mailto".equalsIgnoreCase(scheme) && !"tel".equalsIgnoreCase(scheme)) return;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (Exception ignored) {
         }
     }
 
@@ -285,6 +422,11 @@ public class MainActivity extends Activity {
             if(chromeClient != null) chromeClient.onHideCustomView();
             return;
         }
+        if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE) {
+            if (inboxWebView != null && inboxWebView.canGoBack()) inboxWebView.goBack();
+            else closeInboxInApp();
+            return;
+        }
         if(webView!=null&&webView.canGoBack())webView.goBack(); else super.onBackPressed();
     }
 
@@ -293,11 +435,22 @@ public class MainActivity extends Activity {
         Bundle webState = new Bundle();
         if (webView != null) webView.saveState(webState);
         outState.putBundle("webview_state", webState);
+        if (inboxWebView != null) {
+            Bundle inboxState = new Bundle();
+            inboxWebView.saveState(inboxState);
+            outState.putBundle("inbox_webview_state", inboxState);
+            outState.putBoolean("inbox_visible", inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE);
+        }
         super.onSaveInstanceState(outState);
     }
 
     @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (inboxWebView != null) {
+            inboxWebView.stopLoading();
+            inboxWebView.destroy();
+            inboxWebView = null;
+        }
         if(webView!=null){webView.stopLoading();webView.destroy();}
         super.onDestroy();
     }
