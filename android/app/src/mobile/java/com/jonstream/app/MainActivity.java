@@ -313,14 +313,27 @@ public class MainActivity extends Activity {
 
         inboxLayer.setVisibility(View.VISIBLE);
         inboxLayer.bringToFront();
+        inboxWebView.onResume();
         if (inboxWebView.getUrl() == null || !uri.toString().equals(inboxWebView.getUrl())) {
             inboxWebView.loadUrl(uri.toString());
+        } else {
+            inboxWebView.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'));", null);
         }
         inboxWebView.requestFocus(View.FOCUS_DOWN);
     }
 
+    private void pauseInboxWebView() {
+        if (inboxWebView == null) return;
+        // Let Inbox send its existing offline-presence signal before pausing its timers.
+        inboxWebView.evaluateJavascript("window.dispatchEvent(new Event('pagehide'));", null);
+        inboxWebView.onPause();
+    }
+
     private void closeInboxInApp() {
-        if (inboxLayer != null) inboxLayer.setVisibility(View.GONE);
+        if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE) {
+            pauseInboxWebView();
+            inboxLayer.setVisibility(View.GONE);
+        }
         if (webView != null) webView.requestFocus(View.FOCUS_DOWN);
     }
 
@@ -516,6 +529,21 @@ public class MainActivity extends Activity {
             : null;
         pendingFileChooser.onReceiveValue(results);
         pendingFileChooser = null;
+    }
+
+    @Override
+    protected void onPause() {
+        if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE) pauseInboxWebView();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE && inboxWebView != null) {
+            inboxWebView.onResume();
+            inboxWebView.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'));", null);
+        }
     }
 
     @Override
