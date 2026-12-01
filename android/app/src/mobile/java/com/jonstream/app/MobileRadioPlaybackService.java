@@ -90,10 +90,11 @@ public final class MobileRadioPlaybackService extends MediaSessionService {
             @Override
             public ListenableFuture<MediaSession.ConnectionResult> onConnectAsync(
                     MediaSession session, MediaSession.ControllerInfo controller) {
-                SessionCommands defaults = controller.isTrusted()
-                    ? MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
-                    : MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS;
-                SessionCommands commands = defaults.buildUpon()
+                if (!controller.isTrusted()) {
+                    return Futures.immediateFuture(MediaSession.ConnectionResult.reject());
+                }
+                SessionCommands commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                    .buildUpon()
                     .add(previousCommand)
                     .add(nextCommand)
                     .build();
@@ -109,6 +110,9 @@ public final class MobileRadioPlaybackService extends MediaSessionService {
             public ListenableFuture<SessionResult> onCustomCommand(
                     MediaSession session, MediaSession.ControllerInfo controller,
                     SessionCommand command, Bundle args) {
+                if (!controller.isTrusted()) {
+                    return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED));
+                }
                 if (COMMAND_PREVIOUS.equals(command.customAction)) {
                     sendBroadcast(new Intent(ACTION_PREVIOUS).setPackage(getPackageName()));
                 } else if (COMMAND_NEXT.equals(command.customAction)) {
@@ -125,6 +129,12 @@ public final class MobileRadioPlaybackService extends MediaSessionService {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && isAppCommand(intent.getAction())
+                && !RadioCommandAuthenticator.verify(this, intent)) {
+            publishState("error", false, "Rejected an unauthenticated radio control request");
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         int result = super.onStartCommand(intent, flags, startId);
         if (intent == null || intent.getAction() == null) return result;
         String action = intent.getAction();
@@ -140,6 +150,11 @@ public final class MobileRadioPlaybackService extends MediaSessionService {
             else stopSelf();
         }
         return result;
+    }
+
+    private boolean isAppCommand(String action) {
+        return ACTION_PLAY.equals(action) || ACTION_PAUSE.equals(action)
+            || ACTION_STOP.equals(action) || ACTION_VOLUME.equals(action);
     }
 
     private float clamp(float value) { return Math.max(0f, Math.min(1f, value)); }
