@@ -2557,7 +2557,14 @@ function renderRadioStationIdentity(station){
  if(station&&station.logo){logo.src=station.logo}else{logo.removeAttribute("src");logo.hidden=true;fallback.hidden=false}
  if(player)player.classList.remove("jon-radio-playing");
 }
-async function selectStation(index){
+async function waitForPremiumPlaybackHelper(){
+ for(let attempt=0;attempt<80;attempt++){
+  if(typeof window.jonGetPremiumPlaybackUrl==="function")return window.jonGetPremiumPlaybackUrl;
+  await new Promise(resolve=>setTimeout(resolve,100));
+ }
+ throw new Error("Premium playback authorization module did not initialize. Reload the app and retry.");
+}
+async function selectStation(index,ticketPlayback=false,playbackUrl="",playbackIsHls=false,playbackExpiresAt=0){
  const requestedStation=stations[index];
  const isPremium=!!requestedStation&&String(requestedStation.accessTier||"free").toLowerCase()==="premium";
  if(isPremium&&!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed)){
@@ -2565,10 +2572,30 @@ async function selectStation(index){
   radioStatus.innerHTML="🔒 Premium access required";
   return;
  }
+ if(isPremium&&!ticketPlayback){
+  const channelId=requestedStation.premiumChannelId||requestedStation.playbackChannelId||requestedStation.channelId||requestedStation.id||"";
+  if(!channelId){
+   radioStatus.innerHTML="🔒 Secure Premium playback is not configured for this station";
+   return;
+  }
+  radioStatus.innerHTML="🔐 Authorizing Premium radio...";
+  try{
+   const getPremiumPlaybackUrl=await waitForPremiumPlaybackHelper();
+   const securePlayback=await getPremiumPlaybackUrl(requestedStation);
+   if(stations[index]!==requestedStation)return;
+   await selectStation(index,true,securePlayback.url,securePlayback.isHls,securePlayback.expiresAt);
+  }catch(error){
+   console.warn("JON Premium radio authorization failed:",error);
+   radioStatus.innerHTML="🔒 Premium authorization failed — please sign in again or contact support";
+  }
+  return;
+ }
  clearTimeout(radioAdvancedRetryTimer);
  radioAdvancedRetryTimer=null;
  radioAdvancedRetryAttempts=0;
- currentStation=requestedStation;
+ currentStation=ticketPlayback
+  ?{...requestedStation,url:playbackUrl,premiumHls:playbackIsHls,jonPremiumOriginalUrl:requestedStation.url,jonPremiumTicketExpiresAt:Number(playbackExpiresAt)||0}
+  :requestedStation;
  renderRadioStationIdentity(currentStation);
  const perfKey=String(currentStation.name||"Radio")+"|"+String(currentStation.url||"");
  resetRadioPerformance(perfKey);
@@ -2587,10 +2614,26 @@ async function selectStation(index){
  });
 }
 
-function playCurrent(){
+async function playCurrent(){
  if(!currentStation){
   selectStation(0);
   return;
+ }
+ if(String(currentStation.accessTier||"free").toLowerCase()==="premium"&&currentStation.jonPremiumOriginalUrl){
+  const expiresAt=Number(currentStation.jonPremiumTicketExpiresAt)||0;
+  if(expiresAt<=Math.floor(Date.now()/1000)+45){
+   try{
+    const getPremiumPlaybackUrl=await waitForPremiumPlaybackHelper();
+    const securePlayback=await getPremiumPlaybackUrl({...currentStation,url:currentStation.jonPremiumOriginalUrl});
+    if(!currentStation)return;
+    currentStation={...currentStation,url:securePlayback.url,premiumHls:securePlayback.isHls,jonPremiumTicketExpiresAt:securePlayback.expiresAt};
+    if(!jonNativeRadioBridge){radioPlayer.pause();radioPlayer.src=currentStation.url;radioPlayer.load();}
+   }catch(error){
+    console.warn("JON Premium radio ticket refresh failed:",error);
+    radioStatus.innerHTML="🔒 Premium playback authorization expired — please reconnect";
+    return;
+   }
+  }
  }
  if(jonNativeRadioBridge){
   const premium=String(currentStation.accessTier||"free").toLowerCase()==="premium";
@@ -5097,7 +5140,11 @@ body.jon-ad-visible{padding-bottom:85px}
         name:x.name.trim(),
         url:x.url.trim(),
         logo:typeof x.logo==='string'?x.logo:'',
-        accessTier:String(x.accessTier||'free').toLowerCase()==='premium'?'premium':'free'
+        accessTier:String(x.accessTier||'free').toLowerCase()==='premium'?'premium':'free',
+        id:x.id==null?'':String(x.id),
+        premiumChannelId:x.premiumChannelId==null?'':String(x.premiumChannelId),
+        playbackChannelId:x.playbackChannelId==null?'':String(x.playbackChannelId),
+        channelId:x.channelId==null?'':String(x.channelId)
       }));
       const merged=[...stations,...incoming];
       const seen=new Set();
@@ -5680,6 +5727,46 @@ window.jonPremiumAccess={ready:false,allowed:false,status:"checking"};
 
 if(authPanel){
  const auth=getAuth(getApp());
+ window.jonGetPremiumPlaybackUrl=async channel=>{
+   const channelIds=[...new Set(["premiumChannelId","playbackChannelId","channelId","id"]
+     .map(key=>String(channel&&channel[key]||"").trim())
+     .filter(id=>/^[a-zA-Z0-9_-]{1,100}$/.test(id)))];
+   if(!channelIds.length)throw new Error("Premium channel ID is missing");
+   const user=auth.currentUser;
+   if(!user||!user.emailVerified)throw new Error("Sign in with a verified email first");
+   const token=await user.getIdToken();
+   const packagedApp=window.location.hostname==="appassets.androidplatform.net";
+   const configuredOrigin=String(window.JON_PREMIUM_API_ORIGIN||"").trim();
+   const apiOrigin=packagedApp?configuredOrigin:window.location.origin;
+   if(!apiOrigin)throw new Error("Premium playback API is not configured for this app build");
+   let parsedOrigin;
+   try{parsedOrigin=new URL(apiOrigin)}catch(_){throw new Error("Premium playback API origin is invalid")}
+   if(parsedOrigin.protocol!=="https:"||parsedOrigin.username||parsedOrigin.password||parsedOrigin.pathname!=="/"||parsedOrigin.search||parsedOrigin.hash){
+     throw new Error("Premium playback API must be a clean HTTPS origin");
+   }
+   const endpoint=new URL("/api/subscription/playback-ticket",parsedOrigin.origin).href;
+   let lastError=null;
+   for(const channelId of channelIds){
+     const response=await fetch(endpoint,{
+       method:"POST",
+       headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
+       body:JSON.stringify({channelId})
+     });
+     let data={};
+     try{data=await response.json()}catch(_){}
+     if(response.ok){
+       if(!data.playbackUrl||!data.ticket||!Number.isFinite(Number(data.expiresAt)))throw new Error("Server returned an invalid playback ticket");
+       const playback=new URL(data.playbackUrl,parsedOrigin.origin);
+       if(playback.origin!==parsedOrigin.origin||playback.pathname!=="/api/hls"||playback.searchParams.get("channelId")!==String(data.channelId||channelId)||!playback.searchParams.get("ticket")){
+         throw new Error("Server returned an unexpected Premium playback URL");
+       }
+       return {url:playback.href,isHls:data.isHls===true,expiresAt:Number(data.expiresAt)};
+     }
+     lastError=new Error(data.error||("Playback authorization failed ("+response.status+")"));
+     if(response.status!==404||String(data.error||"")!=="Premium channel not found")break;
+   }
+   throw lastError||new Error("Premium playback authorization failed");
+ };
  const $=id=>document.getElementById(id);
  let jonInboxPendingSignIn=false;
  let jonAuthStateReady=false;
