@@ -181,6 +181,25 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
             // Do not rewrite unrelated channel-loading code automatically.
         }
 
+        /* Mobile WebView optimization: keep stall detection on the playback clock,
+           but avoid a callback on every presented video frame. TV APK is untouched. */
+        def frameMonitor = """function startTVFrameMonitor(){
+ stopTVFrameMonitor();
+ if(typeof tvPlayer.requestVideoFrameCallback!=="function")return;
+ const onFrame=()=>{
+  if(!currentTV)return;
+  tvLastFrameAt=Date.now();
+  try{tvFrameMonitorId=tvPlayer.requestVideoFrameCallback(onFrame)}catch(_){tvFrameMonitorId=null}
+ };
+ try{tvFrameMonitorId=tvPlayer.requestVideoFrameCallback(onFrame)}catch(_){tvFrameMonitorId=null}
+}"""
+        if (html.count(frameMonitor) != 1) {
+            throw new GradleException("Mobile performance fix: expected exactly one TV frame monitor.")
+        }
+        html = html.replace(frameMonitor, """function startTVFrameMonitor(){
+ stopTVFrameMonitor();
+}""")
+
         /* Actual source line uses four leading spaces; assert exactly one match. */
         def originalCard = '    <div class="tv-country">${escapeHTML(channel.country||channel.group||"TV Channel")}</div>'
         def tierCard = originalCard + '\n    <span class="jon-access-tier ${String(channel.accessTier||"free").toLowerCase()==="premium"?"premium":"free"}">${String(channel.accessTier||"free").toLowerCase()==="premium"?"PREMIUM / PAID":"FREE"}</span>'
