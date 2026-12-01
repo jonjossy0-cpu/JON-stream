@@ -210,6 +210,8 @@ public class MainActivity extends Activity {
     }
 
     private void checkForUpdate() {
+        // Preview/debug builds must never contact the production mainv updater.
+        if (BuildConfig.DEBUG) return;
         AsyncTask.execute(() -> {
             HttpURLConnection connection = null;
             try {
