@@ -5740,8 +5740,9 @@ if(authPanel){
    if(!user||!user.emailVerified)throw new Error("Sign in with a verified email first");
    const token=await user.getIdToken();
    const packagedApp=window.location.hostname==="appassets.androidplatform.net";
+   const githubPages=/(^|\\.)github\\.io$/i.test(window.location.hostname);
    const configuredOrigin=String(window.JON_PREMIUM_API_ORIGIN||"").trim();
-   const apiOrigin=packagedApp?configuredOrigin:window.location.origin;
+   const apiOrigin=(packagedApp||githubPages)?configuredOrigin:window.location.origin;
    if(!apiOrigin)throw new Error("Premium playback API is not configured for this app build");
    let parsedOrigin;
    try{parsedOrigin=new URL(apiOrigin)}catch(_){throw new Error("Premium playback API origin is invalid")}
