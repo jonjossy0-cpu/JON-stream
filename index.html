@@ -2686,11 +2686,20 @@ if(jonNativeRadioBridge){
   jonNativeRadioPlaying=!!state.playing;
   const radioBox=document.querySelector(".radio-section .player");
   if(radioBox)radioBox.classList.toggle("jon-radio-playing",jonNativeRadioPlaying);
-  if(state.state==="playing")radioStatus.innerHTML="🟢 Connected";
+  if(state.state==="playing"){
+   radioStatus.innerHTML="🟢 Connected";
+   clearTimeout(radioAdvancedRetryTimer);
+   radioAdvancedRetryTimer=null;
+   radioAdvancedRetryAttempts=0;
+   radioAdvancedLastTimeAt=Date.now();
+  }
   else if(state.state==="buffering"||state.state==="connecting")radioStatus.innerHTML="🔄 Connecting...";
   else if(state.state==="paused")radioStatus.innerHTML="⏸ Paused";
-  else if(state.state==="stopped"){radioStatus.innerHTML="⚪ Stopped";nowPlaying.innerHTML="Radio stopped";}
-  else if(state.state==="error")radioStatus.innerHTML="⚠️ Stream unavailable — tap PLAY to retry";
+  else if(state.state==="stopped"){clearTimeout(radioAdvancedRetryTimer);radioAdvancedRetryTimer=null;radioAdvancedRetryAttempts=0;radioStatus.innerHTML="⚪ Stopped";nowPlaying.innerHTML="Radio stopped";}
+  else if(state.state==="error"){
+   radioStatus.innerHTML="⚠️ Stream unavailable — reconnecting...";
+   if(typeof recoverRadioAdvanced==="function")recoverRadioAdvanced();
+  }
   updateRadioTransportButton();
  });
 }
