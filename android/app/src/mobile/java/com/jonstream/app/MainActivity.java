@@ -143,7 +143,7 @@ public class MainActivity extends Activity {
                 super.onPageFinished(view, url);
                 if (view == webView) {
                     String configuredOrigin = BuildConfig.JON_PREMIUM_API_ORIGIN;
-                    view.evaluateJavascript("window.JON_PREMIUM_API_ORIGIN=" + JSONObject.quote(configuredOrigin) + ";", null);
+                    view.evaluateJavascript("window.JON_STREAM_API_BASE=" + JSONObject.quote(configuredOrigin) + ";window.JON_PREMIUM_API_ORIGIN=" + JSONObject.quote(configuredOrigin) + ";", null);
                 }
             }
 
@@ -542,7 +542,12 @@ public class MainActivity extends Activity {
     }
 
     private void loadHome() {
-        webView.loadUrl(HOME);
+        String configuredOrigin = BuildConfig.JON_PREMIUM_API_ORIGIN;
+        String launchUrl = HOME;
+        if (configuredOrigin != null && !configuredOrigin.isEmpty()) {
+            launchUrl = HOME + "?apiOrigin=" + Uri.encode(configuredOrigin);
+        }
+        webView.loadUrl(launchUrl);
     }
 
     private boolean isOnline() {
