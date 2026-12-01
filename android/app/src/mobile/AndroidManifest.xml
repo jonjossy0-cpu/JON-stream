@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Requested only when an Inbox voice/video call is started. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
+
+    <application>
+        <!-- The Mobile variant uses a real MediaSessionService; keep the legacy
+             lightweight service only in the separate Android TV variant. -->
+        <service
+            android:name=".BackgroundPlaybackService"
+            tools:node="remove" />
+        <service
+            android:name=".MobileRadioPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+    </application>
 </manifest>
