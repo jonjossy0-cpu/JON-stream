@@ -21,7 +21,7 @@ PR #339 remains Draft and unmerged.
 | Premium server config | Ticket secret and private catalog provisioned securely | Approved Preview configuration and private catalog readiness evidence | BLOCKED — Mobile build requires -PjonPremiumApiOrigin=https://<approved-preview-host>; ticket secret/catalog not verified. Endpoint not called because it can read/write Firestore and create trial state |
 | Background images | Crop / Zoom / Stretch / Fit and efficient preload | UI + performance tests | NOT VERIFIED |
 | Welcome | Time-aware greeting and ~2-second splash | Source review and device timing test | CODED — device timing pending |
-| TV web source parity | TV app must package the intended current JON Stream Plus HTML, not stale legacy assets | Feature-by-feature port, preserve TV PIN/calendar/clock/fit, then run TV build and device tests | BLOCKER — packaged TV asset lacks newer Inbox navigation, Firebase Auth/Premium state, ticket helper, and native radio hooks. It retains Ethiopian calendar conversion and TV-specific PIN/fit/playback-clock behavior; no blind file replacement |
+| TV web source parity | TV app must load an approved Preview JON Stream Plus source and preserve TV-only behavior | Feature-by-feature port, preserve TV PIN/calendar/clock/fit and TWA fallback, then run TV build/device tests | BLOCKER — TV is a TWA whose manifest still launches the existing GitHub Pages URL; packaged asset is fallback, not the TWA's active page. No approved Preview TWA URL supplied; no Production URL changed |
 | TV UX | D-pad, focus, Back, overscan, banner, playback | Android TV emulator/physical-device tests | PARTIAL — existing D-pad code and banner are present; hardware behavior unverified |
 | Debug APKs | Separate Mobile and TV debug APKs build | CI artifacts from run 46678771293 | PASS — artifacts generated |
 | Debug AABs | Separate Mobile and TV debug AABs build | CI artifacts from run 46678771293 | PASS — artifacts generated |
@@ -55,3 +55,10 @@ A PASS requires a concrete artifact, command output, test log, or device observa
 - Android build `46696446849` was in progress at the time of this update. Release job was skipped as designed because PR #339 is Draft.
 - Packaged Mobile Premium playback is intentionally disabled until a Preview API origin is explicitly supplied to the Mobile build. No Production API origin is hardcoded.
 - No Firebase runtime calls, ticket endpoint calls, Firestore reads/writes, or quota-consuming checks were performed.
+
+
+## TV TWA launch safety
+
+- Manifest review confirms the TV TWA default URL remains `https://jonjossy0-cpu.github.io/JON-stream/`. The branch does not modify the live GitHub Pages target.
+- The TV debug artifact is not a Preview-ready build until its TWA launch URL is redirected to an approved Preview host. Do not install it as a test of branch HTML while it still launches the existing site.
+- The TV packaged asset is retained as fallback; the TV Activity's native clock injection, update checker, D-pad behavior, and TV-only HTML behavior still require a feature-by-feature integration plan.
