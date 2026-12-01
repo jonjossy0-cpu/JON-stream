@@ -2,7 +2,10 @@ package com.jonstream.app;
 
 import android.app.Activity;
 import android.Manifest;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -11,6 +14,7 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.KeyEvent;
@@ -24,12 +28,16 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import org.json.JSONObject;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
+import java.util.Collections;
 
 public class MainActivity extends Activity {
     private WebView webView;
@@ -39,6 +47,8 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingInboxPermissionRequest;
     private String[] pendingInboxPermissionResources;
     private ValueCallback<Uri[]> pendingFileChooser;
+    private BroadcastReceiver nativeRadioStateReceiver;
+    private boolean nativeRadioReceiverRegistered = false;
     private static final int INBOX_PERMISSION_REQUEST = 7101;
     private static final int INBOX_FILE_CHOOSER_REQUEST = 7102;
     private View customView;
@@ -67,17 +77,6 @@ public class MainActivity extends Activity {
             }
         }, 15000);
 
-        // Keep the Android process alive while the WebView radio is playing in background.
-        try {
-            Intent serviceIntent = new Intent(this, BackgroundPlaybackService.class);
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent);
-            } else {
-                startService(serviceIntent);
-            }
-        } catch (Exception ignored) {
-        }
-
         root = new FrameLayout(this);
         root.setKeepScreenOn(true);
         webView = new WebView(this);
@@ -97,6 +96,7 @@ public class MainActivity extends Activity {
         webView.getSettings().setAllowFileAccess(false);
         webView.getSettings().setAllowContentAccess(false);
         webView.getSettings().setSupportZoom(false);
+        installNativeRadioBridge();
 
         chromeClient = new WebChromeClient() {
             @Override public void onShowCustomView(View view, CustomViewCallback callback) {
@@ -149,11 +149,94 @@ public class MainActivity extends Activity {
         });
 
         setContentView(root);
+        registerNativeRadioStateReceiver();
         if (savedInstanceState != null && savedInstanceState.getBundle("webview_state") != null) {
             webView.restoreState(savedInstanceState.getBundle("webview_state"));
         } else {
             loadHome();
         }
+    }
+
+    private boolean isTrustedAppOrigin(Uri uri) {
+        return uri != null && "https".equalsIgnoreCase(uri.getScheme())
+            && "appassets.androidplatform.net".equalsIgnoreCase(uri.getHost())
+            && (uri.getPort() == -1 || uri.getPort() == 443);
+    }
+
+    private void installNativeRadioBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return;
+        WebViewCompat.addWebMessageListener(webView, "JONNativeRadio",
+            Collections.singleton("https://appassets.androidplatform.net"),
+            (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
+                if (isMainFrame && isTrustedAppOrigin(sourceOrigin)) handleNativeRadioMessage(message.getData());
+            });
+    }
+
+    private void handleNativeRadioMessage(String message) {
+        try {
+            JSONObject data = new JSONObject(message);
+            String action = data.optString("action", "");
+            Intent intent = new Intent(this, MobileRadioPlaybackService.class).setPackage(getPackageName());
+            if ("play".equals(action)) {
+                String url = data.optString("url", "");
+                Uri uri = Uri.parse(url);
+                if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
+                    dispatchNativeRadioState("error", false, "This radio stream is not a secure HTTPS URL");
+                    return;
+                }
+                intent.setAction(MobileRadioPlaybackService.ACTION_PLAY);
+                intent.putExtra(MobileRadioPlaybackService.EXTRA_URL, url);
+                intent.putExtra(MobileRadioPlaybackService.EXTRA_TITLE, data.optString("title", "JON Stream Radio"));
+                intent.putExtra(MobileRadioPlaybackService.EXTRA_VOLUME, (float) data.optDouble("volume", 1.0));
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent);
+                else startService(intent);
+                return;
+            }
+            if ("pause".equals(action)) intent.setAction(MobileRadioPlaybackService.ACTION_PAUSE);
+            else if ("stop".equals(action)) intent.setAction(MobileRadioPlaybackService.ACTION_STOP);
+            else if ("volume".equals(action)) {
+                intent.setAction(MobileRadioPlaybackService.ACTION_VOLUME);
+                intent.putExtra(MobileRadioPlaybackService.EXTRA_VOLUME, (float) data.optDouble("volume", 1.0));
+            } else return;
+            startService(intent);
+        } catch (Exception error) {
+            dispatchNativeRadioState("error", false, "Unable to start native radio playback");
+        }
+    }
+
+    private void registerNativeRadioStateReceiver() {
+        nativeRadioStateReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                if (webView == null || intent == null) return;
+                JSONObject state = new JSONObject();
+                try {
+                    state.put("state", intent.getStringExtra("state"));
+                    state.put("playing", intent.getBooleanExtra("playing", false));
+                    state.put("title", intent.getStringExtra("title"));
+                    state.put("message", intent.getStringExtra("message"));
+                } catch (Exception ignored) {}
+                String script = "window.dispatchEvent(new CustomEvent('jon-native-radio-state',{detail:JSON.parse("
+                    + JSONObject.quote(state.toString()) + ")}));";
+                webView.evaluateJavascript(script, null);
+            }
+        };
+        IntentFilter filter = new IntentFilter(MobileRadioPlaybackService.ACTION_STATE);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(nativeRadioStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(nativeRadioStateReceiver, filter);
+        nativeRadioReceiverRegistered = true;
+    }
+
+    private void dispatchNativeRadioState(String state, boolean playing, String message) {
+        if (webView == null) return;
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("state", state);
+            payload.put("playing", playing);
+            payload.put("message", message == null ? "" : message);
+        } catch (Exception ignored) {}
+        String script = "window.dispatchEvent(new CustomEvent('jon-native-radio-state',{detail:JSON.parse("
+            + JSONObject.quote(payload.toString()) + ")}));";
+        webView.evaluateJavascript(script, null);
     }
 
     private boolean isHomeUrl(Uri uri) {
@@ -565,6 +648,10 @@ public class MainActivity extends Activity {
         if (pendingFileChooser != null) {
             pendingFileChooser.onReceiveValue(null);
             pendingFileChooser = null;
+        }
+        if (nativeRadioReceiverRegistered && nativeRadioStateReceiver != null) {
+            unregisterReceiver(nativeRadioStateReceiver);
+            nativeRadioReceiverRegistered = false;
         }
         if (inboxWebView != null) {
             inboxWebView.stopLoading();

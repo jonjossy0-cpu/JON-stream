@@ -1,15 +1,15 @@
 plugins {
-    id 'com.android.application' version '8.7.3'
+    id 'com.android.application' version '8.10.1'
 }
 
 android {
     namespace 'com.jonstream.app'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.jonstream.app'
-        minSdk 23
-        targetSdk 35
+        minSdk 26
+        targetSdk 36
         versionCode 7
         versionName '7.1'
     }
@@ -28,6 +28,7 @@ android {
             applicationId "com.jonstream.tv"
             versionCode 8
             versionName "8.0"
+            targetSdk 34
         }
     }
 

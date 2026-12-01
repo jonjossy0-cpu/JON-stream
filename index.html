@@ -2471,6 +2471,15 @@ const radioPlayer=document.getElementById("radioPlayer");
 const nowPlaying=document.getElementById("nowPlaying");
 const radioStatus=document.getElementById("radioStatus");
 const volume=document.getElementById("volume");
+const jonNativeRadioBridge=!!(window.JONNativeRadio&&typeof window.JONNativeRadio.postMessage==="function");
+let jonNativeRadioPlaying=false;
+function sendJonNativeRadio(action,extra){
+ if(!jonNativeRadioBridge)return false;
+ try{
+  window.JONNativeRadio.postMessage(JSON.stringify(Object.assign({action:action},extra||{})));
+  return true;
+ }catch(error){console.warn("Native radio bridge unavailable",error);return false;}
+}
 
 let currentStation=null;
 let radioPremiumHls=null;
@@ -2482,6 +2491,21 @@ let favorites=JSON.parse(localStorage.getItem("jonRadioFavorites")||"[]");
 
 function loadRadioCurrentSource(){
  if(radioPremiumHls){try{radioPremiumHls.destroy()}catch(_){}radioPremiumHls=null}
+ if(jonNativeRadioBridge){
+  radioPlayer.pause();
+  radioPlayer.removeAttribute("src");
+  radioPlayer.load();
+  if(!currentStation||!currentStation.url)return null;
+  const premium=String(currentStation.accessTier||"free").toLowerCase()==="premium";
+  if(premium&&!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed)){
+   if(typeof window.jonShowPremiumUpgrade==="function")window.jonShowPremiumUpgrade();
+   radioStatus.innerHTML="🔒 Premium access required";
+   return null;
+  }
+  jonNativeRadioPlaying=false;
+  sendJonNativeRadio("play",{url:currentStation.url,title:currentStation.name||"JON Stream Radio",volume:parseFloat(volume.value||"1")});
+  return null;
+ }
  radioPlayer.pause();
  radioPlayer.removeAttribute("src");
  radioPlayer.load();
@@ -2568,6 +2592,17 @@ function playCurrent(){
   selectStation(0);
   return;
  }
+ if(jonNativeRadioBridge){
+  const premium=String(currentStation.accessTier||"free").toLowerCase()==="premium";
+  if(premium&&!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed)){
+   if(typeof window.jonShowPremiumUpgrade==="function")window.jonShowPremiumUpgrade();
+   radioStatus.innerHTML="🔒 Premium access required";
+   return;
+  }
+  sendJonNativeRadio("play",{url:currentStation.url,title:currentStation.name||"JON Stream Radio",volume:parseFloat(volume.value||"1")});
+  radioStatus.innerHTML="🔄 Connecting...";
+  return;
+ }
  radioPlayer.play().then(()=>{
   radioStatus.innerHTML="🟢 Connected";
  }).catch(()=>{
@@ -2576,13 +2611,21 @@ function playCurrent(){
 }
 
 function pauseRadio(){
- radioPlayer.pause();
+ if(jonNativeRadioBridge){
+  sendJonNativeRadio("pause");
+  jonNativeRadioPlaying=false;
+  updateRadioTransportButton();
+ }else radioPlayer.pause();
  const radioBox=document.querySelector(".radio-section .player");
  if(radioBox)radioBox.classList.remove("jon-radio-playing");
  radioStatus.innerHTML="⏸ Paused";
 }
 
 function stopRadio(){
+ if(jonNativeRadioBridge){
+  sendJonNativeRadio("stop");
+  jonNativeRadioPlaying=false;
+ }
  clearTimeout(reconnectTimer);
  if(radioPremiumHls){try{radioPremiumHls.destroy()}catch(_){}radioPremiumHls=null}
  radioPlayer.pause();
@@ -2601,7 +2644,7 @@ function updateRadioTransportButton(){
  const icon=document.getElementById("radioPlayToggleIcon");
  const label=document.getElementById("radioPlayToggleLabel");
  if(!button||!icon||!label)return;
- const isPlaying=!radioPlayer.paused&&!radioPlayer.ended;
+ const isPlaying=jonNativeRadioBridge?jonNativeRadioPlaying:(!radioPlayer.paused&&!radioPlayer.ended);
  icon.textContent=isPlaying?"Ⅱ":"▶";
  label.textContent=isPlaying?"PAUSE":"PLAY";
  button.setAttribute("aria-label",isPlaying?"Pause radio":"Play radio");
@@ -2609,7 +2652,9 @@ function updateRadioTransportButton(){
 }
 
 function toggleRadioPlayback(){
- if(radioPlayer.paused||radioPlayer.ended)playCurrent();
+ if(jonNativeRadioBridge){
+  if(jonNativeRadioPlaying)pauseRadio(); else playCurrent();
+ }else if(radioPlayer.paused||radioPlayer.ended)playCurrent();
  else pauseRadio();
  updateRadioTransportButton();
 }
@@ -2629,6 +2674,21 @@ function nextStation(){stepRadioStation(1)}
 radioPlayer.addEventListener("playing",updateRadioTransportButton);
 radioPlayer.addEventListener("pause",updateRadioTransportButton);
 radioPlayer.addEventListener("ended",updateRadioTransportButton);
+
+if(jonNativeRadioBridge){
+ window.addEventListener("jon-native-radio-state",event=>{
+  const state=event.detail||{};
+  jonNativeRadioPlaying=!!state.playing;
+  const radioBox=document.querySelector(".radio-section .player");
+  if(radioBox)radioBox.classList.toggle("jon-radio-playing",jonNativeRadioPlaying);
+  if(state.state==="playing")radioStatus.innerHTML="🟢 Connected";
+  else if(state.state==="buffering"||state.state==="connecting")radioStatus.innerHTML="🔄 Connecting...";
+  else if(state.state==="paused")radioStatus.innerHTML="⏸ Paused";
+  else if(state.state==="stopped"){radioStatus.innerHTML="⚪ Stopped";nowPlaying.innerHTML="Radio stopped";}
+  else if(state.state==="error")radioStatus.innerHTML="⚠️ Stream unavailable — tap PLAY to retry";
+  updateRadioTransportButton();
+ });
+}
 
 radioPlayer.addEventListener("playing",()=>{
  const radioBox=document.querySelector(".radio-section .player");
@@ -2884,6 +2944,7 @@ volume.value=savedVolume;
 function changeVolume(){
  const value=parseFloat(volume.value);
  radioPlayer.volume=value;
+ if(jonNativeRadioBridge)sendJonNativeRadio("volume",{volume:value});
 
  localStorage.setItem("jonVolume",value);
 
@@ -4437,7 +4498,7 @@ window.addEventListener("offline",()=>{if(currentTV)tvStatus("🔴 Network offli
 /* Advanced Radio Media Session metadata */
 function updateRadioMediaSession(){
  try{
-  if("mediaSession" in navigator && currentStation){
+  if("mediaSession" in navigator && !jonNativeRadioBridge && currentStation){
    navigator.mediaSession.metadata=new MediaMetadata({
     title:currentStation.name||"JON FM ETHIOPIA",
     artist:"FUTURE RADIO",
@@ -4474,7 +4535,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* MEDIA SESSION - RADIO */
-if("mediaSession" in navigator){
+if("mediaSession" in navigator && !jonNativeRadioBridge){
  radioPlayer.addEventListener("play",()=>{
   navigator.mediaSession.playbackState="playing";
  });
