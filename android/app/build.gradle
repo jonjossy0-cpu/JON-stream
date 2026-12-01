@@ -281,7 +281,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
    layer.style.opacity="0";
   });
   frame.insertBefore(next,base.nextSibling);
-  const state={base:base,front:base,back:next,url:""};
+  const state={base:base,layers:[base,next],front:base,back:next,url:""};
   states.set(base,state);
   stateEntries.push(state);
   return state;
@@ -290,13 +290,12 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
  function resetStates(){
   stateEntries.forEach(state=>{
    state.url="";
-   [state.base,state.back,state.front].forEach(layer=>{
-    if(!layer)return;
+   state.layers.forEach(layer=>{
     layer.onload=null;layer.onerror=null;
     layer.classList.remove("show");
     layer.removeAttribute("src");
    });
-   state.front=state.base;
+   state.front=state.layers[0];state.back=state.layers[1];
   });
  }
  function primeNext(){
