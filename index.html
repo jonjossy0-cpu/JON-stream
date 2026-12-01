@@ -6548,8 +6548,9 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 
 (() => {
   "use strict";
-  const API_BASE = window.JON_SESSION_API_BASE ||
-    (location.hostname.endsWith(".vercel.app") ? location.origin : "https://jon-stream.vercel.app");
+  const API_BASE = window.JON_SESSION_API_BASE || window.JON_STREAM_API_BASE ||
+    (location.hostname === "appassets.androidplatform.net" ? "" :
+      (location.hostname.endsWith(".vercel.app") ? location.origin : "https://jon-stream.vercel.app"));
   const STORAGE_KEY = "jonStreamActiveDeviceSessionV1";
   const auth = getAuth(getApp());
   let activeSession = null;
@@ -6740,6 +6741,16 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
       stopChecks();
       stopRetries();
       setSessionState(false, "signed_out");
+      return;
+    }
+
+    if (!API_BASE) {
+      pendingUser = null;
+      pendingSession = null;
+      stopChecks();
+      stopRetries();
+      setSessionState(false, "api_unconfigured");
+      showSessionMessage("This packaged Preview build has no API origin configured. Device-session verification was not sent to Production.");
       return;
     }
 
