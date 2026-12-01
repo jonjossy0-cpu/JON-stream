@@ -119,7 +119,7 @@
   if (window.__JON_PREVIEW_BACKEND_DISABLED) {
     window.__JON_RESOLVE_MEDIA_URL = async function(value) {
       const v = String(value ?? "").trim();
-      return /^https?:\\/\\//i.test(v) || v.startsWith("data:") || v.startsWith("blob:") ? v : "";
+      return v.startsWith("http://") || v.startsWith("https://") || v.startsWith("data:") || v.startsWith("blob:") ? v : "";
     };
     window.dispatchEvent(new CustomEvent("jon-preview-backend-disabled"));
   } else {
