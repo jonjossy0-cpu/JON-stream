@@ -84,3 +84,29 @@ No physical-device tests, 24-hour test, release-signature verification, or Play 
 - Regression suite run `46681268246` completed successfully: 23/23 Node tests passed, including the five new native radio command-security source regression checks; 27 inline HTML scripts passed syntax checking.
 - All four APK/AAB debug artifacts from run `46680795655` were inspected. None contains a `lib/**/*.so` entry. This supports an N/A 16 KB native-library status for those debug packages only.
 - Android build run `46681268307` for PR head `d60eecb64d3fb42c206f28841106ecd3e6b36bff` completed successfully and produced all four debug artifacts. The Security Audit, Dependency Review, and 23-test regression workflow also completed successfully for that PR head. Later commits only refreshed documentation. The release job was skipped because this is a draft PR, not a trusted `mainv` run.
+
+
+## Continuation audit — 2026-12-01 (evening)
+
+A deeper cross-branch comparison found an important integration gap and clarified why the remaining work cannot be marked complete:
+
+### Premium ticket flow — backend exists, rebuild client is not wired
+
+- This rebuild branch contains api/subscription/playback-ticket.js, api/_lib/playbackTicket.js, api/hls.js, and gateway/worker.js. These are backend building blocks, not proof that the Android app uses them.
+- The current rebuild root index.html does not contain jonGetPremiumPlaybackUrl or a request to /api/subscription/playback-ticket. Its Mobile radio bridge still sends currentStation.url directly to MobileRadioPlaybackService.
+- A separate older feature branch contains a browser ticket helper, but it constructs the endpoint and returned playback URL relative to window.location.origin. That assumption is wrong for the Mobile packaged appassets.androidplatform.net origin unless an explicit, approved API origin is configured. It must not be copied blindly into this Android rebuild.
+- The ticket issuer performs server-side Firestore reads against jonStream/appData, premiumPlaybackChannels, premiumEntitlements, premiumEntitlementsByEmail, and subscriptionProfiles. It may also write a 3-day trial record. Therefore no endpoint call or runtime test was made: that would risk consuming Firebase quota or creating trial state. The existing ticket-secret configuration was not read or changed.
+- Required safe next step: wire a stable channelId ticket request through a configured Preview API origin, make the native player consume only the returned gateway URL for Premium, preserve direct Free playback, and test Free/Premium denial on a separately approved Preview environment. Keep production API and Firebase untouched until explicit release approval.
+
+### TV packaged source — parity gap is broader than the Mobile bridge
+
+- The packaged TV asset contains none of JONNativeRadio, jon-native-radio-state, jon-stream-inbox.vercel.app, or jonPremiumAccess found in the newer root source.
+- The root source includes the newer Inbox navigation/profile area, expanded calendar and account UI, newer radio control behavior, and Premium gating. The packaged TV source still contains TV-specific PIN/parental-control and playback-clock/fit behavior that must be preserved.
+- The safe TV integration must be a feature-by-feature port with TV-specific focus/D-pad behavior, not a whole-file replacement. No TV HTML or native source was changed in this continuation audit.
+
+### Current decision
+
+- Do not claim Premium playback security or TV parity complete.
+- Do not call the ticket endpoint, query Firestore, read/change Vercel secrets, or deploy the backend as part of this source-only rebuild pass.
+- Do not merge PR #339, deploy Production, change mainv, or replace existing APKs.
+- Physical-device tests, authentication redirect verification, the 24-hour soak, and release signing still require the appropriate device/key/account access.
