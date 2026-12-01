@@ -2503,7 +2503,7 @@ function loadRadioCurrentSource(){
    return null;
   }
   jonNativeRadioPlaying=false;
-  sendJonNativeRadio("play",{url:currentStation.url,title:currentStation.name||"JON Stream Radio",volume:parseFloat(volume.value||"1")});
+  sendJonNativeRadio("play",{url:currentStation.url,title:currentStation.name||"JON Stream Radio",volume:parseFloat(volume.value||"1"),hls:!!currentStation.premiumHls});
   return null;
  }
  radioPlayer.pause();
@@ -2599,7 +2599,7 @@ function playCurrent(){
    radioStatus.innerHTML="🔒 Premium access required";
    return;
   }
-  sendJonNativeRadio("play",{url:currentStation.url,title:currentStation.name||"JON Stream Radio",volume:parseFloat(volume.value||"1")});
+  sendJonNativeRadio("play",{url:currentStation.url,title:currentStation.name||"JON Stream Radio",volume:parseFloat(volume.value||"1"),hls:!!currentStation.premiumHls});
   radioStatus.innerHTML="🔄 Connecting...";
   return;
  }

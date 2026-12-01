@@ -8,6 +8,7 @@ import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -23,6 +24,7 @@ public final class MobileRadioPlaybackService extends MediaSessionService {
     public static final String EXTRA_URL = "stream_url";
     public static final String EXTRA_TITLE = "station_title";
     public static final String EXTRA_VOLUME = "volume";
+    public static final String EXTRA_HLS = "is_hls";
 
     private ExoPlayer player;
     private MediaSession mediaSession;
@@ -60,7 +62,7 @@ public final class MobileRadioPlaybackService extends MediaSessionService {
         String action = intent.getAction();
         if (ACTION_PLAY.equals(action)) {
             playStation(intent.getStringExtra(EXTRA_URL), intent.getStringExtra(EXTRA_TITLE),
-                intent.getFloatExtra(EXTRA_VOLUME, 1f));
+                intent.getFloatExtra(EXTRA_VOLUME, 1f), intent.getBooleanExtra(EXTRA_HLS, false));
         } else if (ACTION_PAUSE.equals(action)) {
             if (player != null && player.getMediaItemCount() > 0) player.pause(); else stopSelf();
         } else if (ACTION_STOP.equals(action)) {
@@ -74,7 +76,7 @@ public final class MobileRadioPlaybackService extends MediaSessionService {
 
     private float clamp(float value) { return Math.max(0f, Math.min(1f, value)); }
 
-    private void playStation(String url, String title, float volume) {
+    private void playStation(String url, String title, float volume, boolean forceHls) {
         if (player == null || url == null) {
             publishState("error", false, "Radio stream URL is missing");
             stopSelf();
@@ -102,8 +104,14 @@ public final class MobileRadioPlaybackService extends MediaSessionService {
             .setAlbumTitle("JON FM Ethiopia")
             .setArtworkUri(logo)
             .build();
-        MediaItem item = new MediaItem.Builder().setMediaId(url).setUri(uri).setMediaMetadata(metadata).build();
-        player.setMediaItem(item);
+        MediaItem.Builder itemBuilder = new MediaItem.Builder()
+            .setMediaId(url)
+            .setUri(uri)
+            .setMediaMetadata(metadata);
+        if (forceHls || url.toLowerCase(java.util.Locale.ROOT).contains(".m3u8")) {
+            itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8);
+        }
+        player.setMediaItem(itemBuilder.build());
         player.prepare();
         player.play();
         publishState("connecting", false, "Connecting to " + currentTitle);

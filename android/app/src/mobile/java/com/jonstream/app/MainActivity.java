@@ -188,6 +188,7 @@ public class MainActivity extends Activity {
                 intent.putExtra(MobileRadioPlaybackService.EXTRA_URL, url);
                 intent.putExtra(MobileRadioPlaybackService.EXTRA_TITLE, data.optString("title", "JON Stream Radio"));
                 intent.putExtra(MobileRadioPlaybackService.EXTRA_VOLUME, (float) data.optDouble("volume", 1.0));
+                intent.putExtra(MobileRadioPlaybackService.EXTRA_HLS, data.optBoolean("hls", false));
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent);
                 else startService(intent);
                 return;
