@@ -2482,6 +2482,7 @@ function sendJonNativeRadio(action,extra){
 }
 
 let currentStation=null;
+let radioPremiumAuthorizationRequest=0;
 let radioPremiumHls=null;
 let reconnectTimer=null;
 let reconnectAttempts=0;
@@ -2565,6 +2566,7 @@ async function waitForPremiumPlaybackHelper(){
  throw new Error("Premium playback authorization module did not initialize. Reload the app and retry.");
 }
 async function selectStation(index,ticketPlayback=false,playbackUrl="",playbackIsHls=false,playbackExpiresAt=0){
+ const authorizationRequest=++radioPremiumAuthorizationRequest;
  const requestedStation=stations[index];
  const isPremium=!!requestedStation&&String(requestedStation.accessTier||"free").toLowerCase()==="premium";
  if(isPremium&&!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed)){
@@ -2582,7 +2584,7 @@ async function selectStation(index,ticketPlayback=false,playbackUrl="",playbackI
   try{
    const getPremiumPlaybackUrl=await waitForPremiumPlaybackHelper();
    const securePlayback=await getPremiumPlaybackUrl(requestedStation);
-   if(stations[index]!==requestedStation)return;
+   if(authorizationRequest!==radioPremiumAuthorizationRequest||stations[index]!==requestedStation)return;
    await selectStation(index,true,securePlayback.url,securePlayback.isHls,securePlayback.expiresAt);
   }catch(error){
    console.warn("JON Premium radio authorization failed:",error);
@@ -2619,14 +2621,21 @@ async function playCurrent(){
   selectStation(0);
   return;
  }
- if(String(currentStation.accessTier||"free").toLowerCase()==="premium"&&currentStation.jonPremiumOriginalUrl){
+ const isPremium=String(currentStation.accessTier||"free").toLowerCase()==="premium";
+ if(isPremium&&!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed)){
+  if(typeof window.jonShowPremiumUpgrade==="function")window.jonShowPremiumUpgrade();
+  radioStatus.innerHTML="🔒 Premium access required";
+  return;
+ }
+ if(isPremium&&currentStation.jonPremiumOriginalUrl){
+  const stationBeingRefreshed=currentStation;
   const expiresAt=Number(currentStation.jonPremiumTicketExpiresAt)||0;
   if(expiresAt<=Math.floor(Date.now()/1000)+45){
    try{
     const getPremiumPlaybackUrl=await waitForPremiumPlaybackHelper();
     const securePlayback=await getPremiumPlaybackUrl({...currentStation,url:currentStation.jonPremiumOriginalUrl});
-    if(!currentStation)return;
-    currentStation={...currentStation,url:securePlayback.url,premiumHls:securePlayback.isHls,jonPremiumTicketExpiresAt:securePlayback.expiresAt};
+    if(currentStation!==stationBeingRefreshed)return;
+    currentStation={...stationBeingRefreshed,url:securePlayback.url,premiumHls:securePlayback.isHls,jonPremiumTicketExpiresAt:securePlayback.expiresAt};
     if(!jonNativeRadioBridge){radioPlayer.pause();radioPlayer.src=currentStation.url;radioPlayer.load();}
    }catch(error){
     console.warn("JON Premium radio ticket refresh failed:",error);
@@ -2636,12 +2645,6 @@ async function playCurrent(){
   }
  }
  if(jonNativeRadioBridge){
-  const premium=String(currentStation.accessTier||"free").toLowerCase()==="premium";
-  if(premium&&!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed)){
-   if(typeof window.jonShowPremiumUpgrade==="function")window.jonShowPremiumUpgrade();
-   radioStatus.innerHTML="🔒 Premium access required";
-   return;
-  }
   sendJonNativeRadio("play",{url:currentStation.url,title:currentStation.name||"JON Stream Radio",volume:parseFloat(volume.value||"1"),hls:!!currentStation.premiumHls});
   radioStatus.innerHTML="🔄 Connecting...";
   return;
@@ -2665,6 +2668,7 @@ function pauseRadio(){
 }
 
 function stopRadio(){
+ radioPremiumAuthorizationRequest++;
  if(jonNativeRadioBridge){
   sendJonNativeRadio("stop");
   jonNativeRadioPlaying=false;
