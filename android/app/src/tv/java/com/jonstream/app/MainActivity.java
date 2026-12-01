@@ -197,6 +197,15 @@ public class MainActivity extends Activity {
         } else {
             loadHome();
         }
+        if (savedInstanceState != null && savedInstanceState.getBoolean("inbox_visible", false)) {
+            String inboxUrl = savedInstanceState.getString("inbox_url", "https://jon-stream-inbox.vercel.app/");
+            Uri inboxUri = Uri.parse(inboxUrl);
+            if (isInboxUrl(inboxUri)) {
+                openInboxInApp(inboxUri);
+                Bundle inboxState = savedInstanceState.getBundle("inbox_webview_state");
+                if (inboxState != null && inboxWebView != null) inboxWebView.restoreState(inboxState);
+            }
+        }
         checkForUpdate();
     }
 
@@ -545,6 +554,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE && inboxWebView != null)
+            inboxWebView.onResume();
         keepScreenAwake();
     }
 
@@ -559,6 +570,7 @@ public class MainActivity extends Activity {
         if (root != null) root.setKeepScreenOn(true);
         if (webView != null) webView.setKeepScreenOn(true);
         if (customView != null) customView.setKeepScreenOn(true);
+        if (inboxWebView != null) inboxWebView.setKeepScreenOn(true);
     }
 
     @Override public void onBackPressed() {
@@ -600,13 +612,6 @@ public class MainActivity extends Activity {
         super.onPause();
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE && inboxWebView != null)
-            inboxWebView.onResume();
-        keepScreenAwake();
-    }
-
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         Bundle webState = new Bundle();
@@ -616,6 +621,7 @@ public class MainActivity extends Activity {
             Bundle inboxState = new Bundle();
             inboxWebView.saveState(inboxState);
             outState.putBundle("inbox_webview_state", inboxState);
+            outState.putString("inbox_url", inboxWebView.getUrl());
             outState.putBoolean("inbox_visible", inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE);
         }
         super.onSaveInstanceState(outState);
