@@ -81,3 +81,11 @@ test("TV Inbox media permissions are limited to the official Inbox origin", () =
   assert.match(tvManifest, /android\.hardware\.camera\.any.*required="false"/);
   assert.match(tvManifest, /android\.hardware\.microphone.*required="false"/);
 });
+
+
+test("TV debug Preview build does not contact the production mainv updater", () => {
+  const check = tvActivity.slice(tvActivity.indexOf("private void checkForUpdate()"), tvActivity.indexOf("private void showUpdateDialog("));
+  assert.match(check, /if \(BuildConfig\.DEBUG\) return;/);
+  assert.match(check, /UPDATE_URL/);
+  assert.match(tvActivity, /UPDATE_URL = "https:\\/\\/raw\\.githubusercontent\\.com\\/jonjossy0-cpu\\/JON-stream\\/mainv\\/android\\/update\\.json"/);
+});
