@@ -1,18 +1,25 @@
 package com.jonstream.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
@@ -20,16 +27,26 @@ import android.webkit.WebViewClient;
 import android.webkit.WebSettings;
 import androidx.webkit.WebViewAssetLoader;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.os.AsyncTask;
 import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private WebView inboxWebView;
     private FrameLayout root;
+    private LinearLayout inboxLayer;
+    private PermissionRequest pendingInboxPermissionRequest;
+    private String[] pendingInboxPermissionResources;
+    private ValueCallback<Uri[]> pendingFileChooser;
+    private static final int INBOX_PERMISSION_REQUEST = 7101;
+    private static final int INBOX_FILE_CHOOSER_REQUEST = 7102;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private WebChromeClient chromeClient;
@@ -135,10 +152,9 @@ public class MainActivity extends Activity {
 
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (url != null && url.startsWith(HOME)) {
-                    String configuredOrigin = BuildConfig.JON_PREMIUM_API_ORIGIN;
-                    view.evaluateJavascript("window.JON_PREMIUM_API_ORIGIN=" + JSONObject.quote(configuredOrigin) + ";", null);
-                }
+                if (url == null || !url.startsWith(HOME)) return;
+                String configuredOrigin = BuildConfig.JON_PREMIUM_API_ORIGIN;
+                view.evaluateJavascript("window.JON_PREMIUM_API_ORIGIN=" + JSONObject.quote(configuredOrigin) + ";", null);
                 view.evaluateJavascript(
                     "(function(){try{var embedded=(typeof EMBEDDED_LOGO!=='undefined')?EMBEDDED_LOGO:'';" +
                     "if(embedded){document.querySelectorAll('img[data-logo]').forEach(function(i){i.src=embedded;});}" +
@@ -165,6 +181,10 @@ public class MainActivity extends Activity {
                 Uri uri=request.getUrl();
                 String url=uri.toString();
                 if(url.startsWith(HOME) || url.startsWith("https://appassets.androidplatform.net/")) return false;
+                if(request.isForMainFrame() && isInboxUrl(uri)) {
+                    openInboxInApp(uri);
+                    return true;
+                }
                 if(url.contains("github.com") || url.contains("raw.githubusercontent.com") || url.contains("githubusercontent.com")) return true;
                 try { startActivity(new Intent(Intent.ACTION_VIEW,uri)); return true; }
                 catch(Exception ignored) { return true; }
@@ -252,9 +272,181 @@ public class MainActivity extends Activity {
         return c!=null && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
     }
 
+    private boolean isInboxUrl(Uri uri) {
+        return uri != null
+            && "https".equalsIgnoreCase(uri.getScheme())
+            && "jon-stream-inbox.vercel.app".equalsIgnoreCase(uri.getHost())
+            && (uri.getPort() == -1 || uri.getPort() == 443);
+    }
+
+    private int dp(float value) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics());
+    }
+
+    private TextView makeInboxToolbarButton(String label, String description) {
+        TextView button = new TextView(this);
+        button.setText(label);
+        button.setTextColor(Color.WHITE);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 25);
+        button.setGravity(android.view.Gravity.CENTER);
+        button.setContentDescription(description);
+        button.setFocusable(true);
+        button.setClickable(true);
+        button.setMinWidth(dp(52));
+        button.setBackgroundColor(Color.TRANSPARENT);
+        return button;
+    }
+
+    // Keep the Home WebView alive underneath Inbox so radio playback is not interrupted.
+    private void openInboxInApp(Uri uri) {
+        if (root == null || !isInboxUrl(uri)) return;
+        if (inboxLayer == null) {
+            inboxLayer = new LinearLayout(this);
+            inboxLayer.setOrientation(LinearLayout.VERTICAL);
+            inboxLayer.setBackgroundColor(Color.rgb(5, 13, 26));
+
+            LinearLayout toolbar = new LinearLayout(this);
+            toolbar.setOrientation(LinearLayout.HORIZONTAL);
+            toolbar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            toolbar.setPadding(dp(4), 0, dp(8), 0);
+            toolbar.setBackgroundColor(Color.rgb(8, 24, 43));
+            toolbar.setElevation(dp(4));
+
+            TextView back = makeInboxToolbarButton("‹", "Back in JON Inbox");
+            back.setOnClickListener(v -> {
+                if (inboxWebView != null && inboxWebView.canGoBack()) inboxWebView.goBack();
+                else closeInboxInApp();
+            });
+            TextView title = new TextView(this);
+            title.setText("JON STREAM INBOX");
+            title.setTextColor(Color.WHITE);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            title.setLetterSpacing(0.06f);
+            title.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            TextView close = makeInboxToolbarButton("×", "Close JON Inbox");
+            close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23);
+            close.setOnClickListener(v -> closeInboxInApp());
+            toolbar.addView(back, new LinearLayout.LayoutParams(dp(48), -1));
+            toolbar.addView(title, new LinearLayout.LayoutParams(0, -1, 1f));
+            toolbar.addView(close, new LinearLayout.LayoutParams(dp(48), -1));
+            inboxLayer.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(54)));
+
+            inboxWebView = new WebView(this);
+            WebSettings inboxSettings = inboxWebView.getSettings();
+            inboxSettings.setJavaScriptEnabled(true);
+            inboxSettings.setDomStorageEnabled(true);
+            inboxSettings.setDatabaseEnabled(true);
+            inboxSettings.setMediaPlaybackRequiresUserGesture(false);
+            inboxSettings.setAllowFileAccess(false);
+            inboxSettings.setAllowContentAccess(false);
+            inboxSettings.setSupportZoom(false);
+            inboxSettings.setJavaScriptCanOpenWindowsAutomatically(false);
+            inboxSettings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            inboxWebView.setBackgroundColor(Color.rgb(5, 13, 26));
+            inboxWebView.setFocusable(true);
+            inboxWebView.setFocusableInTouchMode(true);
+            inboxWebView.setWebChromeClient(new WebChromeClient() {
+                @Override public void onPermissionRequest(PermissionRequest request) {
+                    if (!isInboxUrl(request.getOrigin())) {
+                        request.deny();
+                        return;
+                    }
+                    ArrayList<String> needed = new ArrayList<>();
+                    ArrayList<String> allowed = new ArrayList<>();
+                    for (String resource : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) {
+                            allowed.add(resource);
+                            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                                needed.add(Manifest.permission.RECORD_AUDIO);
+                        } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
+                            allowed.add(resource);
+                            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+                                needed.add(Manifest.permission.CAMERA);
+                        } else {
+                            request.deny();
+                            return;
+                        }
+                    }
+                    if (allowed.isEmpty()) request.deny();
+                    else if (needed.isEmpty()) request.grant(allowed.toArray(new String[0]));
+                    else {
+                        if (pendingInboxPermissionRequest != null) pendingInboxPermissionRequest.deny();
+                        pendingInboxPermissionRequest = request;
+                        pendingInboxPermissionResources = allowed.toArray(new String[0]);
+                        requestPermissions(needed.toArray(new String[0]), INBOX_PERMISSION_REQUEST);
+                    }
+                }
+
+                @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                    if (pendingFileChooser != null) pendingFileChooser.onReceiveValue(null);
+                    pendingFileChooser = callback;
+                    try {
+                        startActivityForResult(params.createIntent(), INBOX_FILE_CHOOSER_REQUEST);
+                        return true;
+                    } catch (Exception error) {
+                        pendingFileChooser = null;
+                        callback.onReceiveValue(null);
+                        return false;
+                    }
+                }
+            });
+            inboxWebView.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                    Uri target = request.getUrl();
+                    if (!request.isForMainFrame()) return false;
+                    if (isInboxUrl(target)) return false;
+                    openExternalUrl(target);
+                    return true;
+                }
+            });
+            inboxLayer.addView(inboxWebView, new LinearLayout.LayoutParams(-1, 0, 1f));
+            root.addView(inboxLayer, new FrameLayout.LayoutParams(-1, -1));
+        }
+        inboxLayer.setVisibility(View.VISIBLE);
+        inboxLayer.bringToFront();
+        inboxWebView.onResume();
+        if (inboxWebView.getUrl() == null || !uri.toString().equals(inboxWebView.getUrl()))
+            inboxWebView.loadUrl(uri.toString());
+        else inboxWebView.evaluateJavascript("document.dispatchEvent(new Event('visibilitychange'));", null);
+        inboxWebView.requestFocus(View.FOCUS_DOWN);
+    }
+
+    private void pauseInboxWebView() {
+        if (inboxWebView == null) return;
+        inboxWebView.evaluateJavascript("window.dispatchEvent(new Event('pagehide'));", null);
+        inboxWebView.onPause();
+    }
+
+    private void closeInboxInApp() {
+        if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE) {
+            pauseInboxWebView();
+            inboxLayer.setVisibility(View.GONE);
+        }
+        if (webView != null) webView.requestFocus(View.FOCUS_DOWN);
+    }
+
+    private void openExternalUrl(Uri uri) {
+        if (uri == null) return;
+        String scheme = uri.getScheme();
+        if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)
+                && !"mailto".equalsIgnoreCase(scheme) && !"tel".equalsIgnoreCase(scheme)) return;
+        try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) { }
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0) {
             int k=event.getKeyCode();
+            boolean inboxVisible = inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE;
+            if (inboxVisible && (
+                    (k >= KeyEvent.KEYCODE_0 && k <= KeyEvent.KEYCODE_9) ||
+                    k == KeyEvent.KEYCODE_CHANNEL_UP || k == KeyEvent.KEYCODE_PAGE_UP ||
+                    k == KeyEvent.KEYCODE_CHANNEL_DOWN || k == KeyEvent.KEYCODE_PAGE_DOWN ||
+                    k == KeyEvent.KEYCODE_ENTER || k == KeyEvent.KEYCODE_DPAD_CENTER ||
+                    k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN ||
+                    k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                return super.dispatchKeyEvent(event);
+            }
 
             // Numeric remote keys: 1-3 digit direct channel selection.
             if(k>=KeyEvent.KEYCODE_0 && k<=KeyEvent.KEYCODE_9) {
@@ -374,7 +566,45 @@ public class MainActivity extends Activity {
             if(chromeClient != null) chromeClient.onHideCustomView();
             return;
         }
+        if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE) {
+            if (inboxWebView != null && inboxWebView.canGoBack()) inboxWebView.goBack();
+            else closeInboxInApp();
+            return;
+        }
         if(webView!=null&&webView.canGoBack())webView.goBack(); else super.onBackPressed();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != INBOX_PERMISSION_REQUEST || pendingInboxPermissionRequest == null) return;
+        boolean granted = grantResults.length > 0;
+        for (int result : grantResults) granted = granted && result == PackageManager.PERMISSION_GRANTED;
+        PermissionRequest request = pendingInboxPermissionRequest;
+        String[] resources = pendingInboxPermissionResources;
+        pendingInboxPermissionRequest = null;
+        pendingInboxPermissionResources = null;
+        if (granted && isInboxUrl(request.getOrigin())) request.grant(resources);
+        else request.deny();
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != INBOX_FILE_CHOOSER_REQUEST || pendingFileChooser == null) return;
+        Uri[] results = resultCode == RESULT_OK ? WebChromeClient.FileChooserParams.parseResult(resultCode, data) : null;
+        pendingFileChooser.onReceiveValue(results);
+        pendingFileChooser = null;
+    }
+
+    @Override protected void onPause() {
+        if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE) pauseInboxWebView();
+        super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE && inboxWebView != null)
+            inboxWebView.onResume();
+        keepScreenAwake();
     }
 
     @Override
@@ -382,11 +612,31 @@ public class MainActivity extends Activity {
         Bundle webState = new Bundle();
         if (webView != null) webView.saveState(webState);
         outState.putBundle("webview_state", webState);
+        if (inboxWebView != null) {
+            Bundle inboxState = new Bundle();
+            inboxWebView.saveState(inboxState);
+            outState.putBundle("inbox_webview_state", inboxState);
+            outState.putBoolean("inbox_visible", inboxLayer != null && inboxLayer.getVisibility() == View.VISIBLE);
+        }
         super.onSaveInstanceState(outState);
     }
 
     @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (pendingInboxPermissionRequest != null) {
+            pendingInboxPermissionRequest.deny();
+            pendingInboxPermissionRequest = null;
+        }
+        pendingInboxPermissionResources = null;
+        if (pendingFileChooser != null) {
+            pendingFileChooser.onReceiveValue(null);
+            pendingFileChooser = null;
+        }
+        if (inboxWebView != null) {
+            inboxWebView.stopLoading();
+            inboxWebView.destroy();
+            inboxWebView = null;
+        }
         if(webView!=null){webView.stopLoading();webView.destroy();}
         super.onDestroy();
     }
