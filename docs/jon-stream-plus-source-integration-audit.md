@@ -75,3 +75,12 @@ No physical-device tests, 24-hour test, release-signature verification, or Play 
 - Inspected the Mobile and TV debug APK and AAB artifacts from CI run `46678771293`. None of the four archives contained a `lib/**/*.so` entry. The 16 KB native-library check is therefore not applicable to those debug artifacts; repeat inspection on the final signed release artifacts.
 - Latest code commit: `6f9f5ac0dc9e6762df65e45b11cc6309c6c0fafa`.
 - Latest validation runs: Android build `46680795655` (in progress at last check), Security Audit `46680795673` (CodeQL in progress), Dependency Review `46680795638` (passed), Premium ticket unit tests `46680796077` (passed).
+
+
+## Validation completion update (2026-12-01)
+
+- Android source commit `6f9f5ac0dc9e6762df65e45b11cc6309c6c0fafa`: Android build run `46680795655` completed successfully for all four debug artifacts (Mobile/TV APK and AAB).
+- Security Audit run `46680795673` completed successfully, including CodeQL. Dependency Review run `46680795638` completed successfully.
+- Regression suite run `46681268246` completed successfully: 23/23 Node tests passed, including the five new native radio command-security source regression checks; 27 inline HTML scripts passed syntax checking.
+- All four APK/AAB debug artifacts from run `46680795655` were inspected. None contains a `lib/**/*.so` entry. This supports an N/A 16 KB native-library status for those debug packages only.
+- A newer Android build run `46681268307` for the current PR head (documentation/workflow changes after the Android source commit) was still in progress at the last poll. No release job ran; it was skipped because this is a draft PR, not a trusted `mainv` run.
