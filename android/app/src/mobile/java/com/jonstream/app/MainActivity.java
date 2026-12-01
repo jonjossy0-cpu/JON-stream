@@ -256,6 +256,7 @@ public class MainActivity extends Activity {
                 intent.putExtra(MobileRadioPlaybackService.EXTRA_TITLE, data.optString("title", "JON Stream Radio"));
                 intent.putExtra(MobileRadioPlaybackService.EXTRA_VOLUME, (float) data.optDouble("volume", 1.0));
                 intent.putExtra(MobileRadioPlaybackService.EXTRA_HLS, data.optBoolean("hls", false));
+                RadioCommandAuthenticator.sign(this, intent);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent);
                 else startService(intent);
                 return;
@@ -266,6 +267,7 @@ public class MainActivity extends Activity {
                 intent.setAction(MobileRadioPlaybackService.ACTION_VOLUME);
                 intent.putExtra(MobileRadioPlaybackService.EXTRA_VOLUME, (float) data.optDouble("volume", 1.0));
             } else return;
+            RadioCommandAuthenticator.sign(this, intent);
             startService(intent);
         } catch (Exception error) {
             dispatchNativeRadioState("error", false, "Unable to start native radio playback");
