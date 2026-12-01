@@ -17,11 +17,11 @@ PR #339 remains Draft and unmerged.
 | Background radio | Audio focus, lock-screen controls, app-switch continuity, HLS, lifecycle | Physical-device test logs | NOT VERIFIED — no physical device test |
 | Radio recovery | Existing retry path receives native playback errors | Source integration review + device network-loss test | CODED — device test pending |
 | Inbox | Opens in-app without Chrome; auth and media remain functional | Navigation/auth/session/upload/call device tests | PARTIAL — in-app WebView code exists; auth redirects and device flows unverified |
-| Premium radio security | Native playback must require server-issued channel ticket; client tier flags/raw URLs are not trusted | Ticket API + HLS gateway integration and negative Free-user tests | BLOCKER — backend ticket/HLS/Worker files exist on branch, but rebuild root HTML has no ticket-request helper and Mobile bridge still receives raw station URLs |
-| Premium server config | Ticket secret and private catalog provisioned securely | Approved Preview configuration and private catalog readiness evidence | BLOCKED — configuration not verified; ticket endpoint not called because it can read/write Firestore and consume quota |
+| Premium radio security | Native playback must require server-issued channel ticket; client tier flags/raw URLs are not trusted | Ticket API + HLS gateway integration and negative Free-user tests | PARTIAL — Mobile/root client now requests a verified-user ticket and accepts only same-origin /api/hls ticket URLs; no raw-URL fallback. Preview API configuration and end-to-end Free/Premium tests remain blocked |
+| Premium server config | Ticket secret and private catalog provisioned securely | Approved Preview configuration and private catalog readiness evidence | BLOCKED — Mobile build requires -PjonPremiumApiOrigin=https://<approved-preview-host>; ticket secret/catalog not verified. Endpoint not called because it can read/write Firestore and create trial state |
 | Background images | Crop / Zoom / Stretch / Fit and efficient preload | UI + performance tests | NOT VERIFIED |
 | Welcome | Time-aware greeting and ~2-second splash | Source review and device timing test | CODED — device timing pending |
-| TV web source parity | TV app must package the intended current JON Stream Plus HTML, not stale legacy assets | Feature-by-feature port, preserve TV PIN/clock/fit, then run TV build and device tests | BLOCKER — packaged TV asset lacks newer Inbox navigation, Premium access state, and native radio event integration. TV-only parental PIN and playback clock/fit behavior must be retained; no blind file replacement |
+| TV web source parity | TV app must package the intended current JON Stream Plus HTML, not stale legacy assets | Feature-by-feature port, preserve TV PIN/calendar/clock/fit, then run TV build and device tests | BLOCKER — packaged TV asset lacks newer Inbox navigation, Firebase Auth/Premium state, ticket helper, and native radio hooks. It retains Ethiopian calendar conversion and TV-specific PIN/fit/playback-clock behavior; no blind file replacement |
 | TV UX | D-pad, focus, Back, overscan, banner, playback | Android TV emulator/physical-device tests | PARTIAL — existing D-pad code and banner are present; hardware behavior unverified |
 | Debug APKs | Separate Mobile and TV debug APKs build | CI artifacts from run 46678771293 | PASS — artifacts generated |
 | Debug AABs | Separate Mobile and TV debug AABs build | CI artifacts from run 46678771293 | PASS — artifacts generated |
@@ -46,3 +46,12 @@ PR #339 remains Draft and unmerged.
 - A new CI cycle for the latest radio-service hardening commit was triggered: build run `46680795655` (build in progress), security audit `46680795673` (CodeQL in progress), dependency review `46680795638` (PASS), Premium tests `46680796077` (PASS). The build and CodeQL results must be polled before calling the latest code validated.
 
 A PASS requires a concrete artifact, command output, test log, or device observation. Source presence alone is not a runtime test. Debug artifacts are not release deliverables.
+
+
+## Latest Mobile ticket integration validation
+
+- PR head `4c652087ec605a76c831e749456e93be091f5f8c`: Premium authorization workflow `46696447123` PASS — 29/29 Node tests, including six new Premium client source regression tests; 27 inline JavaScript scripts syntax-checked.
+- Security Audit `46696446748` PASS; Dependency Review `46696446716` PASS.
+- Android build `46696446849` was in progress at the time of this update. Release job was skipped as designed because PR #339 is Draft.
+- Packaged Mobile Premium playback is intentionally disabled until a Preview API origin is explicitly supplied to the Mobile build. No Production API origin is hardcoded.
+- No Firebase runtime calls, ticket endpoint calls, Firestore reads/writes, or quota-consuming checks were performed.
