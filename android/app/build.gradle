@@ -67,6 +67,13 @@ tasks.named("preBuild").configure {
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
+
+    // Native Mobile 7.4 playback foundation only. TV flavor remains WebView-only.
+    mobileImplementation 'androidx.media3:media3-exoplayer:1.11.1'
+    mobileImplementation 'androidx.media3:media3-exoplayer-hls:1.11.1'
+    mobileImplementation 'androidx.media3:media3-exoplayer-dash:1.11.1'
+    mobileImplementation 'androidx.media3:media3-ui:1.11.1'
+    mobileImplementation 'androidx.media3:media3-session:1.11.1'
     tvImplementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
     tvImplementation 'androidx.browser:browser:1.8.0'
 }
