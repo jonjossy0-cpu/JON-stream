@@ -2,11 +2,13 @@ package com.jonstream.app;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.PictureInPictureParams;
 import android.graphics.Color;
 import android.content.Intent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.IntentFilter;
+import android.content.res.Configuration;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -17,6 +19,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.util.Rational;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebChromeClient;
@@ -486,6 +489,19 @@ public class MainActivity extends Activity {
             }
         }
 
+        @JavascriptInterface public void enterPiP() {
+            if (android.os.Build.VERSION.SDK_INT < 26) return;
+            runOnUiThread(() -> {
+                try {
+                    if (nativeInlinePlayer != null && nativeInlinePlayer.isPlaying()) {
+                        PictureInPictureParams params = new PictureInPictureParams.Builder()
+                                .setAspectRatio(new Rational(16, 9)).build();
+                        enterPictureInPictureMode(params);
+                    }
+                } catch (Exception ignored) {
+                }
+            });
+        }
         @JavascriptInterface public void setPlayerBounds(float left, float top, float width, float height) {
             runOnUiThread(() -> {
                 if (nativeInlinePlayer == null || webView == null || root == null) return;
@@ -515,6 +531,20 @@ public class MainActivity extends Activity {
             if (webView != null) webView.evaluateJavascript(
                 "if(window.__jonNativePlaybackFailed)window.__jonNativePlaybackFailed();", null);
         });
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean inPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(inPictureInPictureMode, newConfig);
+        if (webView == null || root == null || nativeInlinePlayer == null) return;
+        if (inPictureInPictureMode) {
+            webView.setVisibility(View.GONE);
+            nativeInlinePlayer.setBounds(0, 0, root.getWidth(), root.getHeight());
+        } else {
+            webView.setVisibility(View.VISIBLE);
+            webView.post(() -> webView.evaluateJavascript(
+                    "if(window.__jonNativeUpdateBounds)window.__jonNativeUpdateBounds();", null));
+        }
     }
 
     @Override public void onBackPressed() {
