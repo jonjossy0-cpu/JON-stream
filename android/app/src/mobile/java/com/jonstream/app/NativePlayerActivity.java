@@ -1,12 +1,14 @@
 package com.jonstream.app;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -20,21 +22,38 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 /**
- * Isolated native playback surface for Mobile 7.4.
+ * Native TV playback surface for Mobile 7.4.
  *
- * This Activity is deliberately not wired into the existing WebView flow yet.
- * It can be integrated only after stream URL, fallback, entitlement and
- * channel-selection contracts have been verified.
+ * This Activity receives a validated, ordered source list from the existing
+ * channel-selection flow. Premium and parental gates remain in the existing
+ * WebView flow and run before this Activity is launched.
  */
 public final class NativePlayerActivity extends Activity {
-    public static final String EXTRA_STREAM_URL = "com.jonstream.app.extra.STREAM_URL";
-    public static final String EXTRA_MIME_TYPE = "com.jonstream.app.extra.MIME_TYPE";
+    public static final String EXTRA_SOURCES_JSON = "com.jonstream.app.extra.SOURCES_JSON";
     public static final String EXTRA_TITLE = "com.jonstream.app.extra.TITLE";
+    public static final String EXTRA_FALLBACK_URL = "com.jonstream.app.extra.FALLBACK_URL";
+    public static final String EXTRA_FALLBACK_NAME = "com.jonstream.app.extra.FALLBACK_NAME";
+    public static final String EXTRA_FALLBACK_INDEX = "com.jonstream.app.extra.FALLBACK_INDEX";
+    public static final String EXTRA_FALLBACK_SOURCE_INDEX = "com.jonstream.app.extra.FALLBACK_SOURCE_INDEX";
+    public static final String EXTRA_FALLBACK_RESET_RETRY = "com.jonstream.app.extra.FALLBACK_RESET_RETRY";
+    public static final String EXTRA_FALLBACK_NAVIGATION = "com.jonstream.app.extra.FALLBACK_NAVIGATION";
 
     private ExoPlayer player;
     private PlayerView playerView;
     private TextView errorView;
+    private Button compatibilityButton;
+    private JSONArray sources;
+    private int sourceIndex = -1;
+    private int fallbackIndex;
+    private int fallbackSourceIndex;
+    private boolean fallbackResetRetry;
+    private boolean fallbackNavigation;
+    private String fallbackUrl = "";
+    private String fallbackName = "TV Channel";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,71 +75,85 @@ public final class NativePlayerActivity extends Activity {
 
         errorView = new TextView(this);
         errorView.setTextColor(Color.WHITE);
-        errorView.setTextSize(16);
+        errorView.setTextSize(15);
         errorView.setGravity(Gravity.CENTER);
         errorView.setPadding(24, 16, 24, 16);
         errorView.setBackgroundColor(0xCC202020);
         errorView.setVisibility(View.GONE);
-        errorView.setOnClickListener(v -> prepareAndPlay());
+        errorView.setOnClickListener(v -> tryNextSource(sourceIndex + 1));
         FrameLayout.LayoutParams errorParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM
         );
-        errorParams.setMargins(24, 0, 24, 36);
+        errorParams.setMargins(24, 0, 24, 88);
         root.addView(errorView, errorParams);
 
+        compatibilityButton = new Button(this);
+        compatibilityButton.setText("TRY COMPATIBILITY PLAYER");
+        compatibilityButton.setVisibility(View.GONE);
+        compatibilityButton.setOnClickListener(v -> returnToCompatibilityPlayer());
+        FrameLayout.LayoutParams buttonParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
+        );
+        buttonParams.setMargins(16, 0, 16, 24);
+        root.addView(compatibilityButton, buttonParams);
+
         setContentView(root);
-        prepareAndPlay();
+
+        fallbackUrl = getIntent().getStringExtra(EXTRA_FALLBACK_URL);
+        fallbackName = getIntent().getStringExtra(EXTRA_FALLBACK_NAME);
+        if (fallbackName == null || fallbackName.trim().isEmpty()) fallbackName = "TV Channel";
+        fallbackIndex = getIntent().getIntExtra(EXTRA_FALLBACK_INDEX, 0);
+        fallbackSourceIndex = getIntent().getIntExtra(EXTRA_FALLBACK_SOURCE_INDEX, 0);
+        fallbackResetRetry = getIntent().getBooleanExtra(EXTRA_FALLBACK_RESET_RETRY, true);
+        fallbackNavigation = getIntent().getBooleanExtra(EXTRA_FALLBACK_NAVIGATION, false);
+
+        try {
+            sources = new JSONArray(getIntent().getStringExtra(EXTRA_SOURCES_JSON));
+        } catch (Exception ignored) {
+            sources = new JSONArray();
+        }
+        if (sources.length() == 0) {
+            showExhausted("No supported native stream sources were supplied.");
+        } else {
+            tryNextSource(0);
+        }
     }
 
-    private void prepareAndPlay() {
-        String streamUrl = getIntent().getStringExtra(EXTRA_STREAM_URL);
-        if (streamUrl == null || streamUrl.trim().isEmpty()) {
-            showError("No stream URL was supplied.");
+    private void tryNextSource(int nextIndex) {
+        if (nextIndex < 0 || sources == null || nextIndex >= sources.length()) {
+            showExhausted("Native playback could not open the available sources.\nTap to retry or use the compatibility player.");
             return;
         }
 
-        Uri uri;
-        try {
-            uri = Uri.parse(streamUrl.trim());
-            if (!("https".equalsIgnoreCase(uri.getScheme())
-                    || "http".equalsIgnoreCase(uri.getScheme()))) {
-                showError("Unsupported stream URL.");
-                return;
-            }
-        } catch (RuntimeException invalidUri) {
-            showError("Invalid stream URL.");
+        JSONObject item = sources.optJSONObject(nextIndex);
+        String rawUrl = item == null ? "" : item.optString("url", "").trim();
+        String mimeType = item == null ? "" : item.optString("mimeType", "").trim();
+        Uri uri = Uri.parse(rawUrl);
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
+            tryNextSource(nextIndex + 1);
             return;
         }
 
-        if (player != null) {
-            player.release();
-            player = null;
-        }
+        sourceIndex = nextIndex;
+        releasePlayer();
+        errorView.setVisibility(View.GONE);
+        compatibilityButton.setVisibility(View.GONE);
 
-        String mimeType = getIntent().getStringExtra(EXTRA_MIME_TYPE);
-        if (mimeType == null || mimeType.trim().isEmpty()) {
-            String path = uri.getLastPathSegment();
-            String lowerPath = path == null ? "" : path.toLowerCase();
-            if (lowerPath.endsWith(".m3u8")) mimeType = MimeTypes.APPLICATION_M3U8;
-            else if (lowerPath.endsWith(".mpd")) mimeType = MimeTypes.APPLICATION_MPD;
-        }
-
-        MediaItem.Builder mediaItemBuilder = new MediaItem.Builder().setUri(uri);
-        if (mimeType != null && !mimeType.trim().isEmpty()) {
-            mediaItemBuilder.setMimeType(mimeType.trim());
-        }
+        MediaItem.Builder mediaBuilder = new MediaItem.Builder().setUri(uri);
+        if (!mimeType.isEmpty()) mediaBuilder.setMimeType(mimeType);
         String title = getIntent().getStringExtra(EXTRA_TITLE);
         if (title != null && !title.trim().isEmpty()) {
-            mediaItemBuilder.setMediaMetadata(
+            mediaBuilder.setMediaMetadata(
                     new androidx.media3.common.MediaMetadata.Builder()
                             .setTitle(title.trim())
                             .build()
             );
         }
 
-        errorView.setVisibility(View.GONE);
         player = new ExoPlayer.Builder(this).build();
         player.setAudioAttributes(
                 new AudioAttributes.Builder()
@@ -129,24 +162,48 @@ public final class NativePlayerActivity extends Activity {
                         .build(),
                 true
         );
+
+        final ExoPlayer attemptPlayer = player;
         player.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(PlaybackException error) {
-                showError("Playback error: " + error.getErrorCodeName()
-                        + "\nTap here to retry.");
+                if (player != attemptPlayer) return;
+                tryNextSource(sourceIndex + 1);
             }
         });
 
         playerView.setPlayer(player);
-        player.setMediaItem(mediaItemBuilder.build());
+        player.setMediaItem(mediaBuilder.build());
         player.prepare();
         player.play();
     }
 
-    private void showError(String message) {
+    private void showExhausted(String message) {
+        releasePlayer();
         if (errorView != null) {
             errorView.setText(message);
             errorView.setVisibility(View.VISIBLE);
+        }
+        if (compatibilityButton != null) compatibilityButton.setVisibility(View.VISIBLE);
+    }
+
+    private void returnToCompatibilityPlayer() {
+        Intent result = new Intent();
+        result.putExtra(EXTRA_FALLBACK_URL, fallbackUrl);
+        result.putExtra(EXTRA_FALLBACK_NAME, fallbackName);
+        result.putExtra(EXTRA_FALLBACK_INDEX, fallbackIndex);
+        result.putExtra(EXTRA_FALLBACK_SOURCE_INDEX, fallbackSourceIndex);
+        result.putExtra(EXTRA_FALLBACK_RESET_RETRY, fallbackResetRetry);
+        result.putExtra(EXTRA_FALLBACK_NAVIGATION, fallbackNavigation);
+        setResult(RESULT_FIRST_USER, result);
+        finish();
+    }
+
+    private void releasePlayer() {
+        if (playerView != null) playerView.setPlayer(null);
+        if (player != null) {
+            player.release();
+            player = null;
         }
     }
 
@@ -176,11 +233,7 @@ public final class NativePlayerActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (playerView != null) playerView.setPlayer(null);
-        if (player != null) {
-            player.release();
-            player = null;
-        }
+        releasePlayer();
         super.onDestroy();
     }
 }
