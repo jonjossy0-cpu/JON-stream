@@ -7470,6 +7470,38 @@ body.jon-native-playing #tvPlayerBox .tv-video-frame{
 #tvVideoFrame.jon-native-fullscreen .tv-fullscreen-brand{opacity:1;transition:opacity .25s}
 </style>
 
+
+<style id="jonNativeFullscreenCleanSurface">
+/* Native fullscreen must be a clean cinema surface: no Home background or secondary overlays. */
+html.jon-native-fullscreen,
+body.jon-native-playing.jon-native-fullscreen{
+  background:#000!important;
+  background-image:none!important;
+}
+body.jon-native-playing.jon-native-fullscreen{
+  background-color:#000!important;
+}
+#tvVideoFrame.jon-native-fullscreen{
+  background:#000!important;
+}
+#tvVideoFrame.jon-native-fullscreen #jonFullscreenNewsTicker,
+#tvVideoFrame.jon-native-fullscreen #jonSponsorLogoCarousel{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+#tvVideoFrame.jon-native-fullscreen #tvPlayer{
+  visibility:hidden!important;
+}
+/* Keep the existing JON Stream fullscreen controls above the native video. */
+#tvVideoFrame.jon-native-fullscreen #tvFullscreenOverlay{
+  display:flex!important;
+  visibility:visible!important;
+  z-index:100000!important;
+}
+</style>
+
 </body>
 </html>
 
