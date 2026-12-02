@@ -25,12 +25,16 @@ public final class RadioPlaybackService extends MediaSessionService {
     public static final String ACTION_PLAY = "com.jonstream.app.radio.PLAY";
     public static final String ACTION_PAUSE = "com.jonstream.app.radio.PAUSE";
     public static final String ACTION_STOP = "com.jonstream.app.radio.STOP";
+    public static final String ACTION_RESUME = "com.jonstream.app.radio.RESUME";
+    public static final String ACTION_EVENT = "com.jonstream.app.radio.EVENT";
     public static final String ACTION_SET_VOLUME = "com.jonstream.app.radio.SET_VOLUME";
 
     public static final String EXTRA_URL = "com.jonstream.app.radio.URL";
     public static final String EXTRA_TITLE = "com.jonstream.app.radio.TITLE";
     public static final String EXTRA_MIME_TYPE = "com.jonstream.app.radio.MIME_TYPE";
     public static final String EXTRA_VOLUME = "com.jonstream.app.radio.VOLUME";
+    public static final String EXTRA_EVENT = "com.jonstream.app.radio.EVENT_TYPE";
+    public static final String EXTRA_ERROR = "com.jonstream.app.radio.ERROR";
 
     private ExoPlayer player;
     private MediaSession mediaSession;
@@ -61,6 +65,28 @@ public final class RadioPlaybackService extends MediaSessionService {
         mediaSession = new MediaSession.Builder(this, player)
                 .setSessionActivity(sessionActivity)
                 .build();
+
+        player.addListener(new Player.Listener() {
+            @Override
+            public void onPlaybackStateChanged(int playbackState) {
+                if (playbackState == Player.STATE_BUFFERING) sendEvent("buffering", null);
+                else if (playbackState == Player.STATE_READY) {
+                    sendEvent(player.getPlayWhenReady() ? "playing" : "paused", null);
+                } else if (playbackState == Player.STATE_ENDED) sendEvent("stopped", null);
+            }
+
+            @Override
+            public void onIsPlayingChanged(boolean isPlaying) {
+                if (player.getPlaybackState() == Player.STATE_READY) {
+                    sendEvent(isPlaying ? "playing" : "paused", null);
+                }
+            }
+
+            @Override
+            public void onPlayerError(androidx.media3.common.PlaybackException error) {
+                sendEvent("error", error == null ? "Playback failed" : error.getMessage());
+            }
+        });
     }
 
     @Override
@@ -78,11 +104,14 @@ public final class RadioPlaybackService extends MediaSessionService {
             playStation(intent);
         } else if (ACTION_PAUSE.equals(action)) {
             if (player != null) player.pause();
+        } else if (ACTION_RESUME.equals(action)) {
+            if (player != null) player.play();
         } else if (ACTION_STOP.equals(action)) {
             if (player != null) {
                 player.stop();
                 player.clearMediaItems();
             }
+            sendEvent("stopped", null);
             stopSelf(startId);
         } else if (ACTION_SET_VOLUME.equals(action)) {
             if (player != null) {
@@ -93,13 +122,22 @@ public final class RadioPlaybackService extends MediaSessionService {
         return result;
     }
 
+    private void sendEvent(String type, String message) {
+        Intent event = new Intent(ACTION_EVENT);
+        event.setPackage(getPackageName());
+        event.putExtra(EXTRA_EVENT, type);
+        if (message != null) event.putExtra(EXTRA_ERROR, message);
+        sendBroadcast(event);
+    }
+
     private void playStation(Intent intent) {
         String rawUrl = intent.getStringExtra(EXTRA_URL);
-        if (rawUrl == null || rawUrl.trim().isEmpty()) return;
+        if (rawUrl == null || rawUrl.trim().isEmpty()) { sendEvent("error", "Missing station URL"); return; }
 
         Uri uri = Uri.parse(rawUrl.trim());
         if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
                 || uri.getUserInfo() != null) {
+            sendEvent("error", "Station URL must use HTTPS");
             return;
         }
 
