@@ -252,3 +252,162 @@ This appendix records a reproducible source inventory from the complete `mainv/a
 - Audit the separate Inbox project/entry route, background-image implementation, account/subscription/payment APIs, and native/Android integrations because they are not fully represented by this single HTML asset.
 - Maintain a row-by-row parity matrix with status `not started`, `implemented`, `source checked`, `Preview tested`, or `physical-device tested`. Do not mark a feature complete based only on source presence.
 - This appendix does not authorize changes to `mainv`, Production, Firebase data/configuration, Vercel environment variables, Android TV, or distributed APKs.
+
+
+## Mainv UI, persistence, integration and interaction inventory — 2026-12-02
+
+Source: `android/app/src/main/assets/index.html`, immutable audit reference `5e6ef480368aaf34efe229b8b3ed2f26d60665cd`. This scan supplements the static ID/function baseline above. It is evidence of source-level controls and integration hooks, not proof that every dynamic state or external service has been fully traced. All entries below require detailed behavior mapping and tests.
+
+### User-visible controls and feature labels found in source
+
+- 🌙
+- 📻 RADIO
+- 📺 TV
+- ▶ LISTEN LIVE
+- 🔊
+- ▶ PLAY
+- ⏸ PAUSE
+- ⏹ STOP
+- ⋯ MORE
+- 🔊 MUTE
+- ⏱️ SLEEP 30 MIN
+- ⏹️ CANCEL TIMER
+- 📊 DIAGNOSTICS
+- ⚡ Mode Balanced
+- Low-Latency
+- Low-Data
+- 📊 Hide Live Diagnostics
+- 15 MIN
+- 30 MIN
+- 45 MIN
+- 60 MIN
+- 90 MIN
+- 120 MIN
+- CANCEL
+- 🌍 ALL
+- 🇪🇹 ETHIOPIA
+- ❤️ Favorites 0
+- ✕
+- 🌍 All Countries
+- ▶ Play
+- 🔊 Sound
+- Quality Auto
+- Fit Fit
+- Crop
+- Stretch
+- PiP
+- ⛶ Exit
+- ⏮ PREVIOUS
+- NEXT ⏭
+- ⛶ FULLSCREEN
+- ⏪ 10 SEC
+- 10 SEC ⏩
+- 🪟 PiP
+- 🔊 Audio Default
+- 💬 Subtitles Off
+- 🔄 RELOAD
+- 🖼️ PiP
+- ⚡ 1x
+- 1.25x
+- 1.5x
+- 2x
+- 🎚️ Quality Auto
+- 🖼️ Fit Fit
+- ▶
+- ★
+- ${fav?"★":"☆"}
+- ${isJonChannelLocked(channel)?"🔒":"🔓"}
+- ↕ MOVE
+- Auto
+- Default
+- Off
+- 🔔
+- Read More
+- ×
+- ❤️ My List
+- 🕘 Recently Watched
+- ⚙️ More
+- ⏪ 10 sec Back
+- ⏩ 10 sec Forward
+- 🪟 Picture-in-Picture
+- 📡 Cast / Share Screen
+- 💬 Subtitles (SRT/WebVTT)
+- 🔊 Audio Tracks
+- 🌐 Amharic / English
+- 👨‍👩‍👧 Parental Control / PIN
+- 📶 Network Saver
+- 🎮 TV Remote / Keyboard
+- Create PIN
+- Cancel
+- '+(locked?'Unlock TV':'Lock TV')+'
+- Change PIN
+- 📺 DISPLAY
+
+### Explicit browser persistence keys found
+
+- `jonRadioFavorites`
+- `jonVolume`
+- `jonMode`
+- `jonTheme`
+- `jonTVFavorites`
+- `jonDiagnostics_`
+- `jonDataSaver`
+
+These keys must be mapped to native persistence with migration/compatibility decisions. Do not silently reset user preferences or favorites during upgrade.
+
+### Explicit API route strings found in this HTML asset
+
+- `/api/public/app-data`
+
+This is not a complete backend inventory: other endpoints may be assembled dynamically, called from separate modules, or implemented in the Inbox project. Trace network calls and server contracts separately before native integration. In particular, preserve Firebase identity and protected Vercel API boundaries; do not make quota-consuming live calls for tests.
+
+### Browser/device lifecycle and input events observed
+
+- `focus`
+- `online`
+- `visibilitychange`
+- `playing`
+- `waiting`
+- `error`
+- `stalled`
+- `progress`
+- `change`
+- `offline`
+- `input`
+- `beforeunload`
+- `pagehide`
+- `keydown`
+- `loadedmetadata`
+- `play`
+- `pause`
+- `DOMContentLoaded`
+- `resize`
+- `orientationchange`
+- `click`
+- `scroll`
+- `touchstart`
+- `wheel`
+- `jon-firebase-data`
+- `keyup`
+- `focusin`
+- `pointermove`
+- `fullscreenchange`
+- `webkitfullscreenchange`
+- `volumechange`
+- `jon-tv-quality-updated`
+- `ended`
+- `emptied`
+
+Native equivalents must be explicitly mapped for foreground/background, network online/offline, playback buffering/error/recovery, orientation/fullscreen, keyboard/remote navigation, volume/audio focus, and page/app exit lifecycle.
+
+### Feature areas that are now explicit parity gates
+
+- Radio: station selection, live playback, play/pause/stop, mute/volume, favorites, sleep timer presets and cancellation, mode selection (Balanced/Low-Latency/Low-Data), diagnostics visibility and live diagnostics.
+- TV catalogue: All/Ethiopia/country filters, search and favorites, channel count, My List, Recently Watched, move/reorder, channel lock/unlock and PIN creation/change, Premium gating, source selection and backup failover.
+- TV playback: play/pause, mute/sound, quality selection, fit/crop/stretch display modes, fullscreen, PiP, Previous/Next, 10-second seek, reload/recovery, audio tracks, subtitles including SRT/WebVTT, playback speed, stream health, remote/keyboard/spatial navigation, and Cast/Share Screen behavior.
+- Global experience: theme, mode, display/background controls, notifications, advertisements and countdowns, logo/branding, Home/featured sections, Amharic/English language behavior, Network Saver, parental controls, and orientation/device integration.
+- External integrations: HLS.js, MPEG-TS.js, DASH.js, public app-data refresh events, and separately implemented account/subscription/session/Inbox/payment services.
+
+### Acceptance rule
+
+No item is considered complete because its label, button, class, or function exists. For each feature, document: (1) original trigger and UI, (2) state and persistence, (3) data/backend contract, (4) entitlement/role rules, (5) loading/empty/error/offline behavior, (6) navigation/back behavior, (7) accessibility and remote/keyboard support, (8) native implementation file, (9) automated/source test, (10) Preview test, and (11) physical-device test. Keep the migration blocked from launcher cutover until all applicable rows are verified. Preserve all existing features; do not redesign or remove a feature merely because the native implementation is inconvenient.
