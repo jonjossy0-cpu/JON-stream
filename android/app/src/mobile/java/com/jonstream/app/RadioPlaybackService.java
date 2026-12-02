@@ -151,7 +151,7 @@ public final class RadioPlaybackService extends MediaSessionService {
                 .setMediaMetadata(new MediaMetadata.Builder()
                         .setTitle(title.trim())
                         .setArtist("JON MEDIA SERVICE")
-                        .setAlbum("JON Stream • Live Radio")
+                        .setAlbumTitle("JON Stream • Live Radio")
                         .build());
         if (mimeType != null && !mimeType.trim().isEmpty()) {
             item.setMimeType(mimeType.trim());
