@@ -53,6 +53,19 @@ public final class NativePlaybackService extends MediaSessionService {
         }
         PendingIntent sessionActivity = PendingIntent.getActivity(this, 7410, launch, flags);
 
+        player.addListener(new Player.Listener() {
+            @Override
+            public void onPlayerError(androidx.media3.common.PlaybackException error) {
+                // The native TV UI supplies primary + backup URLs as one ordered playlist.
+                int next = player.getCurrentMediaItemIndex() + 1;
+                if (next >= 0 && next < player.getMediaItemCount()) {
+                    player.seekToNextMediaItem();
+                    player.prepare();
+                    player.play();
+                }
+            }
+        });
+
         mediaSession = new MediaSession.Builder(this, player)
                 .setSessionActivity(sessionActivity)
                 .build();
