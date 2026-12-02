@@ -51,7 +51,7 @@
 - Native routing is skipped when the user has selected a manual quality level; that mode remains on the compatibility player. Media3's adaptive selection is used for Auto mode.
 - Ordered native source failover is implemented. If all native sources fail, the user can explicitly return to the existing compatibility player.
 - Media3 HTTP requests use the Android WebView default user agent to improve compatibility with existing stream providers. Cleartext HTTP is not enabled for the native player.
-- Radio migration is staged. A Mobile-only Media3 `RadioPlaybackService` foundation and MediaSessionService manifest entry are now added in Preview, but no JavaScript bridge calls it yet. The existing WebView `<audio>`/HLS.js playback and current recovery logic remain active and unchanged. The shared `BackgroundPlaybackService` and Android TV source set are not modified.
+- Radio migration is staged. A Mobile-only Media3 `RadioPlaybackService` is registered in the Mobile manifest and invoked through a guarded JavaScript bridge. The existing WebView `<audio>`/HLS.js path remains the compatibility fallback. The Android TV source set is unchanged.
 - The app shell remains the current WebView; Kotlin/Compose migration is a later stage.
 
 ## Preview validation
@@ -65,7 +65,7 @@
 - Added `RadioPlaybackService` only under `src/mobile/java`, using the already pinned Media3 1.9.4 session/exoplayer dependencies.
 - Registered the service only in `src/mobile/AndroidManifest.xml`; Android TV manifest and the shared notification-only service remain unchanged.
 - The service accepts HTTPS station URLs, supports an optional MIME type, owns an ExoPlayer audio session, handles play/pause/stop/volume intents, audio focus, noisy-route handling and ongoing background playback.
-- The Mobile WebView bridge now sends current station name/URL/MIME type and volume to the service, and receives buffering/playing/paused/stopped/error callbacks.
+- The Mobile WebView bridge sends current station name/URL/MIME type and initial volume to the service, and receives buffering/playing/paused/stopped/error callbacks. The service applies the initial volume before preparing the station.
 - Existing Premium checks remain in `selectStation` before the native bridge is called. Only HTTPS sources are accepted by the native bridge; supported HLS and audio MIME types are whitelisted. Unsupported URLs remain on the existing WebView audio/HLS.js path.
 - Native play/pause/stop/volume controls are routed through the bridge. Native playback errors stop the native session and attempt a one-way fallback to the existing WebView player for that station.
 - The old generic background notification service is stopped while the native MediaSessionService owns playback, then restored when native Radio is stopped or falls back, avoiding duplicate foreground notifications.
