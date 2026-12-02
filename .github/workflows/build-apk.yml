@@ -5,12 +5,10 @@ on:
   push:
     branches:
       - mainv
+      - preview/mobile-7.4-native-jon-ui
   pull_request:
     branches:
       - mainv
-  push:
-    branches:
-      - preview/mobile-7.4-native-jon-ui
 
 permissions:
   contents: read
