@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - mainv
+      - fix/mobile-7.4-video-performance
 
 permissions:
   contents: read
@@ -56,6 +57,10 @@ jobs:
       - name: Check Mobile APK performance JavaScript syntax
         working-directory: android
         run: node --check app/src/mobile/assets/jon-mobile-tv-performance.js
+
+      - name: Check Mobile native player JavaScript syntax
+        working-directory: android
+        run: node --check app/src/mobile/assets/jon-native-tv-player.js
 
       - name: Build debug APKs
         working-directory: android
