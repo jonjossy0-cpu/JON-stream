@@ -23,7 +23,7 @@ Verified in `mainv/android/app/src/main/assets/index.html` and `mainv/api/public
 5. On success, the existing client publishes the complete payload as `window.__JON_FIREBASE_DATA` and dispatches `jon-firebase-data`. Existing UI modules consume this event for catalog and settings updates.
 6. This endpoint is a Firestore read. Native code must not poll it or fetch it repeatedly during navigation. Any future native refresh policy must retain the 60-second cache/coalescing behavior and be verified without calling Production.
 
-The native catalog repository already contains a lazy Vercel API client and a 60-second in-memory cache. It must remain dormant until explicitly invoked by the native lifecycle; bundled JSON is a fallback, not a replacement source of truth.
+The native catalog repository contains a lazy Vercel API client and a 60-second in-memory cache. Its API origin is deliberately empty by default: no request can be made until an approved HTTPS Vercel Preview origin is explicitly configured. The canonical Production host and `mainv` deployment hosts are rejected by the Preview client. It must remain dormant until explicitly invoked by the native lifecycle; bundled JSON is a fallback, not a replacement source of truth.
 
 ## Existing account and entitlement behavior
 
