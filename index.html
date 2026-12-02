@@ -2467,6 +2467,10 @@ let stations=[
 /* =====================================================
                          RADIO
 ===================================================== */
+/* Mobile Native Radio bridge is enabled only when the Android app exposes it. */
+window.__jonNativeRadioActive=window.__jonNativeRadioActive||false;
+window.__jonNativeRadioPlaying=window.__jonNativeRadioPlaying||false;
+window.__jonNativeRadioFallback=window.__jonNativeRadioFallback||false;
 const radioPlayer=document.getElementById("radioPlayer");
 const nowPlaying=document.getElementById("nowPlaying");
 const radioStatus=document.getElementById("radioStatus");
@@ -2487,6 +2491,31 @@ function loadRadioCurrentSource(){
  radioPlayer.load();
  if(!currentStation||!currentStation.url)return null;
  const url=currentStation.url;
+
+ // Prefer the Mobile-only MediaSessionService when the native bridge is present.
+ // Unsupported/non-HTTPS URLs transparently retain the original WebView path.
+ if(!window.__jonNativeRadioFallback && window.JONNativePlayer
+    && typeof window.JONNativePlayer.playRadio==="function"){
+  const cleanUrl=String(url).toLowerCase().split("?")[0];
+  let mime="";
+  if(currentStation.premiumHls || cleanUrl.endsWith(".m3u8") || cleanUrl.endsWith(".m3u")) mime="application/x-mpegURL";
+  else if(cleanUrl.endsWith(".mp3")) mime="audio/mpeg";
+  else if(cleanUrl.endsWith(".aac")) mime="audio/aac";
+  else if(cleanUrl.endsWith(".m4a") || cleanUrl.endsWith(".mp4")) mime="audio/mp4";
+  else if(cleanUrl.endsWith(".ogg") || cleanUrl.endsWith(".opus")) mime="audio/ogg";
+  const accepted=window.JONNativePlayer.playRadio(
+   String(url),String(currentStation.name||"JON Stream Radio"),mime,
+   Number.isFinite(radioPlayer.volume)?radioPlayer.volume:0.8
+  );
+  if(accepted){
+   window.__jonNativeRadioActive=true;
+   window.__jonNativeRadioPlaying=false;
+   updateRadioTransportButton();
+   return null;
+  }
+ }
+ window.__jonNativeRadioActive=false;
+ window.__jonNativeRadioPlaying=false;
  if(currentStation.premiumHls&&window.Hls&&Hls.isSupported()){
   try{
    const player=new Hls({enableWorker:true,lowLatencyMode:false,maxBufferLength:30,maxMaxBufferLength:60});
@@ -2568,6 +2597,9 @@ function playCurrent(){
   selectStation(0);
   return;
  }
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.resumeRadio==="function"){
+  if(window.JONNativePlayer.resumeRadio())return;
+ }
  radioPlayer.play().then(()=>{
   radioStatus.innerHTML="🟢 Connected";
  }).catch(()=>{
@@ -2576,7 +2608,11 @@ function playCurrent(){
 }
 
 function pauseRadio(){
- radioPlayer.pause();
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.pauseRadio==="function"){
+  window.JONNativePlayer.pauseRadio();
+  window.__jonNativeRadioPlaying=false;
+  updateRadioTransportButton();
+ }else radioPlayer.pause();
  const radioBox=document.querySelector(".radio-section .player");
  if(radioBox)radioBox.classList.remove("jon-radio-playing");
  radioStatus.innerHTML="⏸ Paused";
@@ -2585,6 +2621,11 @@ function pauseRadio(){
 function stopRadio(){
  clearTimeout(reconnectTimer);
  if(radioPremiumHls){try{radioPremiumHls.destroy()}catch(_){}radioPremiumHls=null}
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.stopRadio==="function"){
+  window.JONNativePlayer.stopRadio();
+ }
+ window.__jonNativeRadioActive=false;
+ window.__jonNativeRadioPlaying=false;
  radioPlayer.pause();
  const radioBox=document.querySelector(".radio-section .player");
  if(radioBox)radioBox.classList.remove("jon-radio-playing");
@@ -2601,7 +2642,9 @@ function updateRadioTransportButton(){
  const icon=document.getElementById("radioPlayToggleIcon");
  const label=document.getElementById("radioPlayToggleLabel");
  if(!button||!icon||!label)return;
- const isPlaying=!radioPlayer.paused&&!radioPlayer.ended;
+ const isPlaying=window.__jonNativeRadioActive
+  ?!!window.__jonNativeRadioPlaying
+  :(!radioPlayer.paused&&!radioPlayer.ended);
  icon.textContent=isPlaying?"Ⅱ":"▶";
  label.textContent=isPlaying?"PAUSE":"PLAY";
  button.setAttribute("aria-label",isPlaying?"Pause radio":"Play radio");
@@ -2709,6 +2752,15 @@ function radioBufferHealth(){
 }
 function updateRadioDiagnostics(){
  if(!currentStation)return;
+ if(window.__jonNativeRadioActive){
+  radioDiag("radioDiagBuffer","Native");
+  radioDiag("radioDiagNetwork",radioNetworkInfo());
+  radioDiag("radioDiagReconnects",radioAdvancedRetryAttempts);
+  radioDiag("radioDiagStream",currentStation.name||"—");
+  radioDiag("radioDiagHealth",Math.max(0,100-radioAdvancedRetryAttempts*8)+"%");
+  updateRadioPerformance();
+  return;
+ }
  const buffer=radioBufferHealth();
  radioDiag("radioDiagBuffer",buffer.toFixed(1)+"s");
  radioDiag("radioDiagNetwork",radioNetworkInfo());
@@ -2738,6 +2790,7 @@ function startRadioAdvancedMonitoring(){
  radioAdvancedLastTime=radioPlayer.currentTime||0;
  radioAdvancedLastTimeAt=Date.now();
  radioAdvancedDiagnosticsTimer=setInterval(updateRadioDiagnostics,1000);
+ if(window.__jonNativeRadioActive)return;
  radioAdvancedStallTimer=setInterval(()=>{
   if(!currentStation||radioPlayer.paused)return;
   const now=radioPlayer.currentTime||0;
@@ -2884,6 +2937,9 @@ volume.value=savedVolume;
 function changeVolume(){
  const value=parseFloat(volume.value);
  radioPlayer.volume=value;
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.setRadioVolume==="function"){
+  window.JONNativePlayer.setRadioVolume(value);
+ }
 
  localStorage.setItem("jonVolume",value);
 
@@ -4475,6 +4531,60 @@ const tvNetworkConnection=navigator.connection||navigator.mozConnection||navigat
 if(tvNetworkConnection&&tvNetworkConnection.addEventListener)tvNetworkConnection.addEventListener("change",()=>{if(currentTV){/* Let the existing player/ABR adapt; a connection-info change alone must not restart playback. */updateTVFullscreenNetwork();updateTVDiagnostics()}});
 window.addEventListener("online",()=>{if(currentTV){/* Do not interrupt a stream that has already recovered. The stall/error recovery path handles genuine failures. */if(tvPlayer&&tvPlayer.error)recoverTVStream();else{updateTVFullscreenNetwork();updateTVDiagnostics()}}});
 window.addEventListener("offline",()=>{if(currentTV)tvStatus("🔴 Network offline — waiting...")});
+
+/* Native MediaSessionService callbacks; WebView audio remains the fallback. */
+window.__jonNativeRadioEvent=function(type,message){
+ if(type==="buffering"){
+  if(window.__jonNativeRadioActive)setRadioAdvancedStatus("⏳ Buffering...");
+  return;
+ }
+ if(type==="playing"){
+  window.__jonNativeRadioActive=true;
+  window.__jonNativeRadioPlaying=true;
+  if(radioPerfStartedAt&&!radioPerfFirstPlayingAt)radioPerfFirstPlayingAt=Date.now();
+  updateRadioPerformance();
+  const box=document.querySelector(".radio-section .player");
+  if(box)box.classList.add("jon-radio-playing");
+  setRadioAdvancedStatus("🟢 Connected");
+  updateRadioTransportButton();
+  return;
+ }
+ if(type==="paused"){
+  window.__jonNativeRadioActive=true;
+  window.__jonNativeRadioPlaying=false;
+  setRadioAdvancedStatus("⏸ Paused");
+  updateRadioTransportButton();
+  return;
+ }
+ if(type==="stopped"){
+  window.__jonNativeRadioPlaying=false;
+  updateRadioTransportButton();
+  return;
+ }
+ if(type==="error"&&window.__jonNativeRadioActive){
+  // One-way fallback for this attempt: avoid retrying the failing native URL.
+  window.__jonNativeRadioActive=false;
+  window.__jonNativeRadioPlaying=false;
+  window.__jonNativeRadioFallback=true;
+  try{if(window.JONNativePlayer&&window.JONNativePlayer.stopRadio)window.JONNativePlayer.stopRadio()}catch(_){}
+  const box=document.querySelector(".radio-section .player");
+  if(box)box.classList.remove("jon-radio-playing");
+  setRadioAdvancedStatus("🔄 Native playback unavailable — switching player...");
+  let fallback=null;
+  try{fallback=loadRadioCurrentSource()}catch(_){}
+  window.__jonNativeRadioFallback=false;
+  if(fallback&&fallback.then)fallback.then(()=>{
+   setRadioAdvancedStatus("🟢 Connected");
+  }).catch(()=>{
+   setRadioAdvancedStatus("▶ Tap PLAY");
+   recoverRadioAdvanced();
+  });
+  else if(fallback===null){
+   // HLS.js attaches asynchronously and will report its own playback/error events.
+  }
+  updateRadioTransportButton();
+ }
+};
 
 /* Advanced Radio Media Session metadata */
 function updateRadioMediaSession(){
