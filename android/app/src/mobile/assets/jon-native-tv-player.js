@@ -165,6 +165,13 @@
   if(typeof originalStop==="function"){
     window.stopTV=function(){window.__jonNativeTVStop();return originalStop.apply(this,arguments);};
   }
+  var originalPiP=window.pictureInPictureTV;
+  if(typeof originalPiP==="function"){
+    window.pictureInPictureTV=function(){
+      if(nativeActive){window.JONNativeTV.enterPictureInPicture();return;}
+      return originalPiP.apply(this,arguments);
+    };
+  }
   var originalQuality=window.setTVManualQuality;
   if(typeof originalQuality==="function"){
     window.setTVManualQuality=function(value){
