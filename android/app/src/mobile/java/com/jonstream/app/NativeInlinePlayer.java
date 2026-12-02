@@ -247,6 +247,48 @@ final class NativeInlinePlayer {
         }
     }
 
+
+    String getDiagnostics() {
+        JSONObject result = new JSONObject();
+        double bufferSeconds = 0d;
+        double bitrateMbps = 0d;
+        int height = 0;
+        TreeSet<Integer> profiles = new TreeSet<>();
+        int state = Player.STATE_IDLE;
+        if (player != null) {
+            state = player.getPlaybackState();
+            bufferSeconds = Math.max(0L, player.getBufferedPosition() - player.getCurrentPosition()) / 1000d;
+            for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+                if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
+                for (int i = 0; i < group.length; i++) {
+                    if (!group.isTrackSupported(i)) continue;
+                    Format format = group.getTrackFormat(i);
+                    if (format.height > 0) profiles.add(format.height);
+                    if (group.isTrackSelected(i)) {
+                        height = format.height;
+                        if (format.bitrate > 0) bitrateMbps = format.bitrate / 1000000d;
+                    }
+                }
+            }
+        }
+        StringBuilder profileText = new StringBuilder();
+        for (Integer profile : profiles) {
+            if (profileText.length() > 0) profileText.append(", ");
+            profileText.append(profile).append("p");
+        }
+        try {
+            result.put("bufferSeconds", bufferSeconds);
+            result.put("bitrateMbps", bitrateMbps);
+            result.put("height", height);
+            result.put("profiles", profileText.length() == 0 ? "—" : profileText.toString());
+            result.put("sourceIndex", Math.max(0, sourceIndex));
+            result.put("sourceCount", sources == null ? 0 : sources.length());
+            result.put("playbackState", state);
+            result.put("latency", "—");
+        } catch (Exception ignored) {}
+        return result.toString();
+    }
+
     String getVideoQualities() {
         TreeSet<Integer> heights = new TreeSet<>();
         if (player != null) {
