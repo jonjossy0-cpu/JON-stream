@@ -538,6 +538,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setFit(String fit) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setFit(fit); }); }
     }
 
+    void onNativeTracksChanged() {
+        runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(
+                "if(window.__jonNativeTracksChanged)window.__jonNativeTracksChanged();", null); });
+    }
+    void onNativePlaybackReady() {
+        runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(
+                "if(window.__jonNativePlaybackReady)window.__jonNativePlaybackReady();", null); });
+    }
+    void onNativePlayingChanged(boolean playing) {
+        runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(
+                "if(window.__jonNativePlayingChanged)window.__jonNativePlayingChanged(" + playing + ");", null); });
+    }
+
     void onNativePlaybackFailed() {
         runOnUiThread(() -> {
             if (webView != null) webView.evaluateJavascript(
