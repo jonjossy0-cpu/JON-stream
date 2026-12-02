@@ -1,6 +1,10 @@
 package com.jonstream.app;
 
 import android.app.Activity;
+import android.app.PictureInPictureParams;
+import android.graphics.Color;
+import android.graphics.Matrix;
+import android.os.Build;
 import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -10,6 +14,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.TextureView;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.WebResourceRequest;
@@ -20,9 +25,38 @@ import androidx.webkit.WebViewAssetLoader;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.webkit.JavascriptInterface;
+import android.util.Rational;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
+import android.media.MediaFormat;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private TextureView nativeVideoView;
+    private ExoPlayer nativePlayer;
+    private DefaultTrackSelector nativeTrackSelector;
+    private final List<TrackRef> nativeVideoTracks = new ArrayList<>();
+    private long nativeRenderedFrames = 0;
+    private long nativeDroppedFrames = 0;
+    private String nativeFit = "contain";
+    private float nativeVolume = 1f;
+    private boolean nativeMuted = false;
+    private final Runnable nativeProgressRunnable = new Runnable(){@Override public void run(){if(nativePlayer!=null){sendNativeEvent("progress",null);handler.postDelayed(this,1000);}}};
     private FrameLayout root;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
@@ -40,16 +74,6 @@ public class MainActivity extends Activity {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         // Keep the screen awake while watching TV in the JON Stream app.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        // Re-apply periodically so TV playback never loses the screen-awake flag.
-        handler.postDelayed(new Runnable() {
-            @Override public void run() {
-                if (!isFinishing()) {
-                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    handler.postDelayed(this, 15000);
-                }
-            }
-        }, 15000);
-
         // Keep the Android process alive while the WebView radio is playing in background.
         try {
             Intent serviceIntent = new Intent(this, BackgroundPlaybackService.class);
@@ -63,7 +87,16 @@ public class MainActivity extends Activity {
 
         root = new FrameLayout(this);
         root.setKeepScreenOn(true);
+        nativeVideoView = new TextureView(this);
+        nativeVideoView.setOpaque(false);
+        nativeVideoView.setVisibility(View.GONE);
+        root.addView(nativeVideoView, new FrameLayout.LayoutParams(1, 1));
+
         webView = new WebView(this);
+        webView.setBackgroundColor(Color.TRANSPARENT);
+        webView.addJavascriptInterface(new NativeTVBridge(), "JONNativeTV");
+        // Explicitly use the hardware-accelerated WebView compositor for TV video.
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setKeepScreenOn(true);
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
@@ -133,6 +166,143 @@ public class MainActivity extends Activity {
         } else {
             loadHome();
         }
+    }
+
+
+    private static final class TrackRef {
+        final androidx.media3.common.TrackGroup group;
+        final int trackIndex;
+        TrackRef(androidx.media3.common.TrackGroup group,int trackIndex){this.group=group;this.trackIndex=trackIndex;}
+    }
+
+    private final class NativeTVBridge {
+        @JavascriptInterface public boolean isSupported(String kind) {
+            return "hls".equals(kind)||"dash".equals(kind)||"media".equals(kind);
+        }
+        @JavascriptInterface public void play(String url,String kind){runOnUiThread(()->startNativeTV(url,kind));}
+        @JavascriptInterface public void stop(){runOnUiThread(()->stopNativeTV());}
+        @JavascriptInterface public void playPause(String action){runOnUiThread(()->{if(nativePlayer==null)return;if("pause".equals(action))nativePlayer.pause();else nativePlayer.play();});}
+        @JavascriptInterface public void setBounds(int x,int y,int width,int height,float scale){runOnUiThread(()->layoutNativeVideo(x,y,width,height,scale));}
+        @JavascriptInterface public void seek(double seconds){runOnUiThread(()->{if(nativePlayer!=null)nativePlayer.seekTo(Math.max(0,(long)(seconds*1000)));});}
+        @JavascriptInterface public void setVolume(float value){runOnUiThread(()->{if(nativePlayer!=null){nativeVolume=Math.max(0f,Math.min(1f,value));nativePlayer.setVolume(nativeMuted?0f:nativeVolume);}});}
+        @JavascriptInterface public void setMuted(boolean muted){runOnUiThread(()->{if(nativePlayer!=null){nativeMuted=muted;nativePlayer.setVolume(nativeMuted?0f:nativeVolume);}});}
+        @JavascriptInterface public void setSpeed(float speed){runOnUiThread(()->{if(nativePlayer!=null)nativePlayer.setPlaybackSpeed(Math.max(.25f,Math.min(4f,speed)));});}
+        @JavascriptInterface public void setQuality(int index){runOnUiThread(()->selectNativeQuality(index));}
+        @JavascriptInterface public void setFit(String fit){runOnUiThread(()->{nativeFit=fit==null?"contain":fit;applyNativeFit();});}
+        @JavascriptInterface public void enterPictureInPicture(){runOnUiThread(()->{if(Build.VERSION.SDK_INT>=26&&nativePlayer!=null)try{enterPictureInPictureMode(new PictureInPictureParams.Builder().setAspectRatio(new Rational(16,9)).build());}catch(Exception ignored){}});}
+    }
+
+    private void startNativeTV(String url,String kind) {
+        if(url==null||url.trim().isEmpty()){sendNativeEvent("error","Empty stream URL");return;}
+        try {
+            if(nativePlayer==null){
+                DefaultLoadControl loadControl=new DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(15000,50000,2500,5000)
+                    .setPrioritizeTimeOverSizeThresholds(true).build();
+                nativeTrackSelector=new DefaultTrackSelector(this);
+                nativePlayer=new ExoPlayer.Builder(this).setTrackSelector(nativeTrackSelector).setLoadControl(loadControl).build();
+                nativePlayer.setVideoTextureView(nativeVideoView);
+                nativePlayer.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT,true);
+                nativePlayer.setHandleAudioBecomingNoisy(true);
+                nativePlayer.addListener(new Player.Listener(){
+                    @Override public void onPlaybackStateChanged(int state){
+                        if(state==Player.STATE_BUFFERING)sendNativeEvent("buffering",null);
+                        else if(state==Player.STATE_READY)sendNativeEvent(nativePlayer.getPlayWhenReady()?"playing":"ready",null);
+                        else if(state==Player.STATE_ENDED)sendNativeEvent("ended",null);
+                    }
+                    @Override public void onIsPlayingChanged(boolean playing){sendNativeEvent(playing?"playing":(nativePlayer.getPlayWhenReady()?"buffering":"paused"),null);}
+                    @Override public void onPlayerError(PlaybackException error){sendNativeEvent("error",error.getMessage());}
+                    @Override public void onTracksChanged(Tracks tracks){publishNativeTracks(tracks);}
+                    @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize size){applyNativeFit();}
+                });
+                nativePlayer.addAnalyticsListener(new AnalyticsListener(){
+                    @Override public void onDroppedVideoFrames(AnalyticsListener.EventTime eventTime,int droppedFrames,long elapsedMs){nativeDroppedFrames+=droppedFrames;}
+                });
+                nativePlayer.setVideoFrameMetadataListener(new VideoFrameMetadataListener(){
+                    @Override public void onVideoFrameAboutToBeRendered(long presentationTimeUs,long releaseTimeNs,androidx.media3.common.Format format,MediaFormat mediaFormat){nativeRenderedFrames++;}
+                });
+            }
+            nativeVideoView.setVisibility(View.VISIBLE);
+            MediaItem.Builder item=new MediaItem.Builder().setUri(Uri.parse(url));
+            if("hls".equals(kind))item.setMimeType(MimeTypes.APPLICATION_M3U8);
+            else if("dash".equals(kind))item.setMimeType(MimeTypes.APPLICATION_MPD);
+            handler.removeCallbacks(nativeProgressRunnable);
+            nativePlayer.setMediaItem(item.build());nativePlayer.prepare();nativePlayer.play();
+            handler.postDelayed(nativeProgressRunnable,1000);
+            sendNativeEvent("buffering",null);
+        } catch(Exception error){sendNativeEvent("error",error.getMessage());}
+    }
+
+    private void stopNativeTV(){
+        handler.removeCallbacks(nativeProgressRunnable);
+        if(nativePlayer!=null)try{nativePlayer.stop();nativePlayer.clearMediaItems();}catch(Exception ignored){}
+        if(nativeVideoView!=null)nativeVideoView.setVisibility(View.GONE);
+        nativeVideoTracks.clear();
+    }
+
+    private void layoutNativeVideo(int x,int y,int width,int height,float scale){
+        if(nativeVideoView==null||root==null||webView==null)return;
+        if(width<=0||height<=0){nativeVideoView.setVisibility(View.GONE);return;}
+        int[] webPos=new int[2],rootPos=new int[2];webView.getLocationOnScreen(webPos);root.getLocationOnScreen(rootPos);
+        float density=getResources().getDisplayMetrics().density;
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,Math.round(width*density)),Math.max(1,Math.round(height*density)));
+        lp.leftMargin=webPos[0]-rootPos[0]+Math.round(x*density);lp.topMargin=webPos[1]-rootPos[1]+Math.round(y*density);
+        nativeVideoView.setLayoutParams(lp);nativeVideoView.setVisibility(nativePlayer==null?View.GONE:View.VISIBLE);applyNativeFit();
+    }
+
+    private void applyNativeFit(){
+        if(nativeVideoView==null||nativePlayer==null)return;
+        androidx.media3.common.VideoSize size=nativePlayer.getVideoSize();
+        float vw=nativeVideoView.getWidth(),vh=nativeVideoView.getHeight();
+        if(size.width<=0||size.height<=0||vw<=0||vh<=0)return;
+        float sx=vw/size.width,sy=vh/size.height;
+        float scaleX=sx,scaleY=sy;
+        if("contain".equals(nativeFit)){float sc=Math.min(sx,sy);scaleX=sc;scaleY=sc;}
+        else if("cover".equals(nativeFit)){float sc=Math.max(sx,sy);scaleX=sc;scaleY=sc;}
+        Matrix matrix=new Matrix();matrix.setScale(scaleX,scaleY);
+        matrix.postTranslate((vw-size.width*scaleX)/2f,(vh-size.height*scaleY)/2f);nativeVideoView.setTransform(matrix);
+    }
+
+    private void selectNativeQuality(int index){
+        if(nativePlayer==null||nativeTrackSelector==null)return;
+        try{
+            if(index<0){nativeTrackSelector.setParameters(nativeTrackSelector.buildUponParameters().clearOverridesOfType(C.TRACK_TYPE_VIDEO));return;}
+            if(index>=nativeVideoTracks.size())return;
+            TrackRef ref=nativeVideoTracks.get(index);
+            nativeTrackSelector.setParameters(nativeTrackSelector.buildUponParameters().clearOverridesOfType(C.TRACK_TYPE_VIDEO).addOverride(new TrackSelectionOverride(ref.group,ref.trackIndex)));
+        }catch(Exception ignored){}
+    }
+
+    private void publishNativeTracks(Tracks tracks){
+        nativeVideoTracks.clear();JSONArray array=new JSONArray();
+        for(Tracks.Group group:tracks.getGroups()){
+            if(group.getType()!=C.TRACK_TYPE_VIDEO)continue;
+            for(int i=0;i<group.length;i++){
+                if(!group.isTrackSupported(i))continue;
+                androidx.media3.common.Format f=group.getTrackFormat(i);nativeVideoTracks.add(new TrackRef(group.getMediaTrackGroup(),i));
+                JSONObject item=new JSONObject();try{item.put("height",f.height);item.put("bitrate",f.bitrate);array.put(item);}catch(Exception ignored){}
+            }
+        }
+        JSONObject payload=new JSONObject();try{payload.put("event","tracks");payload.put("tracks",array);}catch(Exception ignored){}evaluateNative(payload);
+    }
+
+    private void sendNativeEvent(String event,String message){
+        if(nativePlayer==null)return;
+        try{
+            JSONObject p=new JSONObject();p.put("event",event);p.put("paused",!nativePlayer.getPlayWhenReady());
+            p.put("ended",nativePlayer.getPlaybackState()==Player.STATE_ENDED);p.put("currentTime",nativePlayer.getCurrentPosition()/1000d);
+            p.put("duration",nativePlayer.getDuration()==C.TIME_UNSET?JSONObject.NULL:nativePlayer.getDuration()/1000d);
+            p.put("buffered",Math.max(0,(nativePlayer.getBufferedPosition()-nativePlayer.getCurrentPosition())/1000d));
+            p.put("readyState",nativePlayer.getPlaybackState()==Player.STATE_READY?4:0);p.put("volume",nativeVolume);
+            p.put("muted",nativeMuted);p.put("playbackRate",nativePlayer.getPlaybackParameters().speed);
+            p.put("renderedFrames",nativeRenderedFrames);p.put("droppedFrames",nativeDroppedFrames);if(message!=null)p.put("message",message);
+            evaluateNative(p);
+        }catch(Exception ignored){}
+    }
+
+    private void evaluateNative(JSONObject payload){
+        if(webView==null)return;final String json=payload.toString();
+        runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__jonNativePlayerEvent&&window.__jonNativePlayerEvent("+json+")",null);});
     }
 
     private void enterImmersive() {
@@ -298,6 +468,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if(nativePlayer!=null){nativePlayer.release();nativePlayer=null;}
         if(webView!=null){webView.stopLoading();webView.destroy();}
         super.onDestroy();
     }
