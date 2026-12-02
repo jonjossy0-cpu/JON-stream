@@ -63,6 +63,11 @@ public final class NativeMediaPlayerActivity extends Activity {
                 controller.addListener(new Player.Listener() {
                     @Override public void onPlaybackStateChanged(int playbackState) { updateStatus(); }
                     @Override public void onIsPlayingChanged(boolean isPlaying) { updateStatus(); }
+                    @Override public void onMediaItemTransition(MediaItem mediaItem, int reason) {
+                        if (title != null && mediaItem != null && mediaItem.mediaMetadata.title != null) {
+                            title.setText(mediaItem.mediaMetadata.title);
+                        }
+                    }
                     @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
                         if (status != null) status.setText("Stream unavailable — checking backup source…");
                     }
