@@ -40,16 +40,6 @@ public class MainActivity extends Activity {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         // Keep the screen awake while watching TV in the JON Stream app.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        // Re-apply periodically so TV playback never loses the screen-awake flag.
-        handler.postDelayed(new Runnable() {
-            @Override public void run() {
-                if (!isFinishing()) {
-                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    handler.postDelayed(this, 15000);
-                }
-            }
-        }, 15000);
-
         // Keep the Android process alive while the WebView radio is playing in background.
         try {
             Intent serviceIntent = new Intent(this, BackgroundPlaybackService.class);
@@ -64,6 +54,8 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setKeepScreenOn(true);
         webView = new WebView(this);
+        // Explicitly use the hardware-accelerated WebView compositor for TV video.
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setKeepScreenOn(true);
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
