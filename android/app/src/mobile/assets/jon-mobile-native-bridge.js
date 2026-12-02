@@ -12,6 +12,26 @@
   if(r.width>0&&r.height>0)bridge.setPlayerBounds(r.left,r.top,r.width,r.height);
  }
  window.__jonNativeUpdateBounds=bounds;
+ function fillNativeSelect(id,items,firstLabel,firstValue){
+  const select=document.getElementById(id);if(!select)return;
+  const old=select.value;
+  select.innerHTML="";
+  const first=document.createElement("option");first.value=String(firstValue);first.textContent=firstLabel;select.appendChild(first);
+  items.forEach(item=>{const option=document.createElement("option");option.value=String(item.value);option.textContent=item.label;select.appendChild(option);});
+  if(Array.from(select.options).some(o=>o.value===old))select.value=old;
+ }
+ function syncNativeTracks(){
+  if(!active)return;
+  try{
+   const qualities=JSON.parse(bridge.getVideoQualities()||"[]").map(x=>({value:x.height,label:x.label}));
+   fillNativeSelect("tvQualitySelect",qualities,"Auto",-1);
+   fillNativeSelect("tvFullscreenQuality",qualities,"Auto",-1);
+   const audio=JSON.parse(bridge.getTrackOptions(1)||"[]").map(x=>({value:x.index,label:x.label}));
+   fillNativeSelect("tvAudioTrackSelect",audio,"Default",-1);
+   const subtitles=JSON.parse(bridge.getTrackOptions(3)||"[]").map(x=>({value:x.index,label:x.label}));
+   fillNativeSelect("tvSubtitleSelect",subtitles,"Off",-1);
+  }catch(_){}
+ }
  function activate(){
   active=true;
   document.documentElement.classList.add("jon-native-playing");
@@ -19,6 +39,7 @@
   const v=video();if(v){v.pause();v.style.opacity="0";v.style.pointerEvents="none";}
   const el=frame();if(el)el.style.background="transparent";
   bounds();
+  syncNativeTracks();
   requestAnimationFrame(bounds);
  }
  window.__jonNativePlaybackStarted=activate;
@@ -84,6 +105,16 @@
   requestAnimationFrame(bounds);
   setTimeout(bounds,80);
  };
+ const originalPopulateQuality=window.populateTVQualitySelect;
+ window.populateTVQualitySelect=function(){if(active){syncNativeTracks();return;}return originalPopulateQuality&&originalPopulateQuality.apply(this,arguments);};
+ const originalSetQuality=window.setTVManualQuality;
+ window.setTVManualQuality=function(value){if(active){bridge.setVideoQualityHeight(Number(value));return;}return originalSetQuality&&originalSetQuality.apply(this,arguments);};
+ const originalRefreshTracks=window.refreshTVExtraTracks;
+ window.refreshTVExtraTracks=function(){if(active){syncNativeTracks();return;}return originalRefreshTracks&&originalRefreshTracks.apply(this,arguments);};
+ const originalSetAudio=window.setTVAudioTrack;
+ window.setTVAudioTrack=function(value){if(active){bridge.selectTrack(1,Number(value));return;}return originalSetAudio&&originalSetAudio.apply(this,arguments);};
+ const originalSetSubtitle=window.setTVSubtitle;
+ window.setTVSubtitle=function(value){if(active){bridge.selectTrack(3,Number(value));return;}return originalSetSubtitle&&originalSetSubtitle.apply(this,arguments);};
  const originalPiP=window.pictureInPictureTV;
  window.pictureInPictureTV=function(){if(active){bridge.enterPiP();return;}return originalPiP&&originalPiP.apply(this,arguments);};
  const ro=window.ResizeObserver?new ResizeObserver(bounds):null;
