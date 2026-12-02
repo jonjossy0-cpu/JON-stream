@@ -126,7 +126,7 @@
     if(!nativeSupported(kind))return false;
     nativeActive=true;state.src=String(url||"");state.error=null;state.ended=false;state.paused=true;state.readyState=0;state.currentTime=0;state.buffered=0;
     var frame=document.getElementById("tvVideoFrame");
-    if(frame){frame.style.background="transparent";frame.style.setProperty("background-color","transparent","important");}
+    if(frame){frame.classList.add("jon-native-tv-active");frame.style.background="transparent";frame.style.setProperty("background-color","transparent","important");}
     video.style.setProperty("opacity","0","important");
     video.style.setProperty("background","transparent","important");
     updateBounds();
@@ -138,6 +138,7 @@
     window.JONNativeTV.stop();nativeActive=false;
     state.paused=true;state.ended=false;state.readyState=0;state.currentTime=0;state.buffered=0;
     video.style.removeProperty("opacity");video.style.removeProperty("background");
+    var frame=document.getElementById("tvVideoFrame");if(frame){frame.classList.remove("jon-native-tv-active");frame.style.removeProperty("background");frame.style.removeProperty("background-color");}
   };
 
   function updateBounds(){
