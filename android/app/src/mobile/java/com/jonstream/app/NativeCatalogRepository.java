@@ -184,27 +184,18 @@ public final class NativeCatalogRepository {
         if (rows == null) return;
         for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.optJSONObject(i);
-            if (row == null || row.optBoolean("enabled", true) == false) continue;
+            if (row == null || !row.optBoolean("enabled", true)) continue;
             String name = row.optString("name", "").trim();
             String url = cleanHttpUrl(row.optString("url", ""));
             if (name.isEmpty() || url.isEmpty()) continue;
             try {
-                JSONObject item = new JSONObject();
+                // Keep the complete Admin-managed channel record. The web app's
+                // public contract intentionally preserves every channel field.
+                JSONObject item = new JSONObject(row.toString());
                 item.put("name", name);
                 item.put("url", url);
-                item.put("logo", row.optString("logo", ""));
-                item.put("country", row.optString("country", ""));
-                String category = row.optString("category", "").trim();
-                String group = row.optString("group", "TV Channel").trim();
-                item.put("group", category.isEmpty() ? (group.isEmpty() ? "TV Channel" : group) : category);
-                item.put("accessTier", "premium".equalsIgnoreCase(row.optString("accessTier", "free")) ? "premium" : "free");
-                item.put("id", row.optString("id", ""));
-                item.put("premiumChannelId", row.optString("premiumChannelId", ""));
-                item.put("playbackChannelId", row.optString("playbackChannelId", ""));
-                item.put("channelId", row.optString("channelId", ""));
-                item.put("backupUrl", cleanHttpUrl(row.optString("backupUrl", "")));
-                item.put("backupUrls", cleanHttpArray(row.optJSONArray("backupUrls")));
-                item.put("backupStreams", cleanHttpArray(row.optJSONArray("backupStreams")));
+                item.put("accessTier", "premium".equalsIgnoreCase(row.optString("accessTier", "free"))
+                        ? "premium" : "free");
                 String key = tvKey(item);
                 if (!key.isEmpty() && !target.containsKey(key)) target.put(key, item);
             } catch (Exception ignored) {
@@ -258,11 +249,17 @@ public final class NativeCatalogRepository {
             String url = cleanHttpUrl(row.optString("url", ""));
             if (name.isEmpty() || url.isEmpty() || target.containsKey(url)) continue;
             try {
-                JSONObject item = new JSONObject();
+                // Preserve all Admin-managed station metadata, IDs and backup
+                // sources exactly as supplied by the existing public API.
+                JSONObject item = new JSONObject(row.toString());
                 item.put("name", name);
                 item.put("url", url);
-                item.put("logo", row.optString("logo", ""));
-                item.put("accessTier", "premium".equalsIgnoreCase(row.optString("accessTier", "free")) ? "premium" : "free");
+                if (remote) {
+                    item.put("accessTier", "premium".equalsIgnoreCase(row.optString("accessTier", "free"))
+                            ? "premium" : "free");
+                } else if (!item.has("accessTier")) {
+                    item.put("accessTier", "free");
+                }
                 target.put(url, item);
             } catch (Exception ignored) {
             }
