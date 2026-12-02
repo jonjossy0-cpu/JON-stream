@@ -86,3 +86,52 @@ Verified in `mainv/api/session/active.js` and `mainv/api/_lib/deviceSession.js`:
 ## Current known gap
 
 The current branch has a native shell, local catalog screens, and a shared Media3 playback foundation. The native shell is not the launcher; the catalog still uses bundled data in its current UI path; account/auth, Premium/session, Inbox, backgrounds, and settings are not yet migrated or verified. No device-level playback acceptance has been completed.
+
+
+## Full legacy-feature parity and additional user requirements
+
+The migration is not complete if any existing user-visible feature, setting, entitlement rule, playback behavior, data field, or navigation destination is missing or behaves differently without explicit user approval. The current `mainv` app remains the behavioral source of truth. New native capabilities below are additive; they do not replace existing features.
+
+### System media controls (not message notifications)
+
+- Provide one coherent Android media session for the active TV or Radio item, backed by the shared Media3 playback service/controller.
+- Show the active channel/station artwork or logo and its title in the Android notification shade media card and on the lock screen where the OS/device permits.
+- Expose Previous, Play/Pause, and Next actions. Actions must control the same active Media3 queue and preserve the existing TV/Radio ordering and source-fallback semantics.
+- Update artwork, title, and available actions correctly when switching between TV and Radio or changing items. Do not create duplicate media notifications or competing player sessions.
+- Keep the session and notification lifecycle correct across foreground/background transitions, audio focus changes, process recreation, and user dismissal where supported.
+- This requirement is specifically system media playback UI. It is not a request to add or redesign message-push notifications. Lock-screen visibility is also subject to Android version, device policy, and the user's lock-screen privacy settings.
+
+### Welcome / launch experience
+
+- Add a branded, polished JON Stream welcome/launch screen shown for approximately two seconds on app launch.
+- Use the approved official JON MEDIA SERVICE/JON Stream brand assets faithfully; do not redraw or substitute the official logo.
+- Keep startup lightweight, avoid delaying initialization unnecessarily, and prevent visible launch jank. Respect Android splash-screen platform requirements and accessibility/reduced-motion behavior.
+
+### Inbox in-app navigation
+
+- Opening JON Inbox must not launch Chrome or another external browser.
+- Keep Inbox inside the JON Stream app experience using an appropriate in-app native/web container, with correct Back handling to return to the JON Stream screen that opened it.
+- Preserve the existing Inbox service/backend, authentication and Premium gating, chat history, media, voice/video calls, and other current Inbox behavior. Do not create a replacement backend or lose existing data.
+
+### Picture-in-Picture
+
+- Evaluate and implement Android Picture-in-Picture for supported playback scenarios with professional sizing, aspect ratio, resize/move behavior as allowed by Android, and reliable return-to-app behavior.
+- PiP controls must operate the same active Media3 session. Validate TV and Radio behavior separately; do not assume both should behave identically.
+- Handle unsupported devices/OS versions gracefully and test lifecycle, orientation, and playback continuity on physical devices.
+
+### Google Play distribution and updates
+
+- Prepare the Mobile app for current Google Play requirements: target SDK, permissions, privacy policy and Data Safety declarations, content/rating declarations, app signing/AAB, and policy-compliant media/background behavior.
+- Define safe versionCode/versionName progression and a repeatable release/update process. Preserve user data, preferences, and account state across upgrades; test upgrade paths from the currently distributed Mobile APK.
+- Do not change signing credentials, publish, or replace existing APKs as part of Preview work. Store submission/release requires separate explicit approval.
+
+### Required parity inventory and release gate
+
+- Create and maintain a source-by-source inventory of every existing `mainv` screen, control, setting, account/subscription rule, TV/Radio behavior, Inbox behavior, advertising behavior, error/offline state, and device integration. Each item must be marked implemented, tested, or explicitly blocked with evidence.
+- The previously discussed categories (Home/navigation, TV, Radio, player/quality/track/fit/remote controls, favorites/search/filters, account/auth, Premium/trial/payments, device session, Inbox, backgrounds, settings, ads, diagnostics, offline/error states, and platform integrations) are examples, not a complete substitute for auditing the entire current `mainv` source.
+- No launcher cutover, production release, or claim of 100% parity until the complete inventory is reviewed against `mainv`, all features are implemented, and acceptance tests pass on representative physical Android devices.
+- Continue to work only on `preview/mobile-full-native-rebuild`; keep the existing WebView Mobile app as rollback. Do not touch `mainv`, Production, Firebase configuration/data, Vercel environment variables, existing APKs, or Android TV. Do not call live Firebase/Vercel endpoints for source/build checks or consume Firestore quota merely to render UI.
+
+## Current status of these additional requirements
+
+The requirements in this section are acceptance criteria, not a statement that they have already been implemented. In particular, the native media notification/lock-screen UI, two-second welcome experience, in-app Inbox navigation, PiP, Play Store readiness, and full legacy-feature inventory remain to be implemented and verified unless a later code/test record explicitly proves otherwise.
