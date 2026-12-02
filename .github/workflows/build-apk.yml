@@ -58,7 +58,9 @@ jobs:
 
       - name: Build debug APKs
         working-directory: android
-        run: gradle :app:assembleMobileDebug
+        run: |
+          gradle :app:testMobileDebugUnitTest
+          gradle :app:assembleMobileDebug
 
       - name: Upload Mobile debug APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
