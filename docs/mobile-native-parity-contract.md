@@ -1,0 +1,67 @@
+# JON Stream Mobile Native Parity Contract
+
+## Purpose
+
+This document defines the compatibility boundary for the Mobile-only native migration. The existing JON Stream application on `mainv` is the behavioral source of truth. Native Android is a technology replacement, not a product or backend redesign.
+
+## Non-negotiable boundaries
+
+- Work only on `preview/mobile-full-native-rebuild` and its Preview PR.
+- Do not merge, deploy, or change `mainv`, Production, Android TV, GitHub Pages, Firebase configuration/data, Vercel environment variables, or existing APKs.
+- Do not call live Vercel/Firebase endpoints as part of build or source verification. In particular, do not trigger Firestore reads or trial creation.
+- Do not add a direct Firestore client to the native app. Keep app-data, subscription, session, and other protected backend operations behind the existing Vercel API contract.
+- Keep the existing WebView Mobile build available as the rollback path until native parity and physical-device acceptance are complete.
+
+## Existing app-data flow
+
+Verified in `mainv/android/app/src/main/assets/index.html` and `mainv/api/public/app-data.js`:
+
+1. The client requests `GET https://jon-stream.vercel.app/api/public/app-data`.
+2. Vercel uses the existing Firebase Admin service configuration to read `jonStream/appData` and returns the public app-data projection.
+3. The existing client keeps a 60-second in-memory cache and coalesces concurrent requests.
+4. It refreshes when the app/window returns to focus, comes online, or becomes visible.
+5. On success, the existing client publishes the complete payload as `window.__JON_FIREBASE_DATA` and dispatches `jon-firebase-data`. Existing UI modules consume this event for catalog and settings updates.
+6. This endpoint is a Firestore read. Native code must not poll it or fetch it repeatedly during navigation. Any future native refresh policy must retain the 60-second cache/coalescing behavior and be verified without calling Production.
+
+The native catalog repository already contains a lazy Vercel API client and a 60-second in-memory cache. It must remain dormant until explicitly invoked by the native lifecycle; bundled JSON is a fallback, not a replacement source of truth.
+
+## Existing account and entitlement behavior
+
+- Preserve the existing Firebase identity and verified-email rules. Native UI must not invent a new account system or bypass email verification.
+- Protected Vercel API requests must use the existing verified Firebase identity token in the Authorization Bearer header, as required by the server API.
+- `GET /api/subscription/status` reads entitlement and trial-profile records. A first verified status check can create the 3-day trial profile. Never call it on every screen render, channel-row bind, or navigation event.
+- Premium access must fail closed if the existing API cannot confirm the required entitlement. Never infer Premium access from a locally stored flag.
+- Do not use Firebase Android SDK configuration as a shortcut to direct Firestore access. A native identity-token acquisition design must be reviewed against the existing sign-in flow before implementation.
+
+## Existing one-device session behavior
+
+Verified in `mainv/api/session/active.js` and `mainv/api/_lib/deviceSession.js`:
+
+- Use `POST /api/session/active` with a verified Firebase ID token and `claim`, `check`, or `release`.
+- The server stores a SHA-256 hash of a random 256-bit session ID in `activeUserSessions/{uid}`.
+- A second device must receive a confirmation decision before replacing the existing session.
+- The active device checks every 15 seconds and on return to foreground.
+- Release only the session owned by the signing-out device.
+- Keep heartbeat work foreground-aware; do not add background polling that changes quota or session behavior.
+
+## Native technology boundary
+
+- AndroidX Media3/ExoPlayer and MediaSession may replace the old playback implementation.
+- Media3 must not redefine channel ordering, IDs, Premium classification, trial rules, session ownership, or account state.
+- Preserve existing channel metadata identifiers, primary/backup source order, Radio background behavior, TV foreground behavior, favorites semantics, and user-facing playback states.
+- Do not silently drop HTTP-only sources or change the app-wide cleartext policy. Report unsupported sources and design a safe, channel-specific compatibility solution only after source review.
+- Rebuild the existing navigation, Inbox, backgrounds, settings, account, and other user-facing features in native UI before switching the launcher. The current native shell/catalog/player are foundation code only, not feature parity.
+
+## Acceptance gates before launcher cutover
+
+1. Source-by-source behavior map against `mainv` is complete.
+2. Native catalog consumes the same Vercel API payload and preserves the full public metadata/settings contract.
+3. Login, Google sign-in, email verification, Premium/trial, and one-device session flows pass Preview-safe tests without touching Production data.
+4. TV and Radio playback pass physical-device tests, including primary/backup failover, lifecycle transitions, audio focus, and long-run stability.
+5. Inbox, background controls, settings, and every existing navigation destination have parity.
+6. Firebase/Firestore quota behavior is measured and no unnecessary API calls are introduced.
+7. A rollback-ready Preview build passes regression checks. Production remains untouched until the user explicitly approves a separate release step.
+
+## Current known gap
+
+The current branch has a native shell, local catalog screens, and a shared Media3 playback foundation. The native shell is not the launcher; the catalog still uses bundled data in its current UI path; account/auth, Premium/session, Inbox, backgrounds, and settings are not yet migrated or verified. No device-level playback acceptance has been completed.
