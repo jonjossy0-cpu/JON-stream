@@ -111,6 +111,13 @@ public final class NativeAppShellActivity extends Activity {
             item.setOnClickListener(v -> {
                 selected = destination;
                 buildNavigation();
+                if (destination == NAV_TV || destination == NAV_RADIO) {
+                    Intent intent = new Intent(NativeAppShellActivity.this, NativeChannelCatalogActivity.class);
+                    intent.putExtra(NativeChannelCatalogActivity.EXTRA_KIND,
+                            destination == NAV_TV ? NativeChannelCatalogActivity.KIND_TV : NativeChannelCatalogActivity.KIND_RADIO);
+                    startActivity(intent);
+                    return;
+                }
                 showScreen(destination);
             });
             navigation.addView(item, new LinearLayout.LayoutParams(0, -1, 1f));
