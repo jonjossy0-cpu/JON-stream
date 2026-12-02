@@ -42,6 +42,18 @@
   syncNativeTracks();
   requestAnimationFrame(bounds);
  }
+ window.__jonNativeTracksChanged=function(){syncNativeTracks();};
+ window.__jonNativePlaybackReady=function(){
+  if(typeof tvStatus==="function")tvStatus("🟢 Connected");
+  if(typeof tvDiag==="function")tvDiag("diagSource","Native Media3");
+  syncNativeTracks();
+  if(typeof updateTVDiagnostics==="function")updateTVDiagnostics();
+ };
+ window.__jonNativePlayingChanged=function(playing){
+  const b=document.getElementById("tvPlayPauseBtn"),f=document.getElementById("tvFullscreenPlay");
+  if(b)b.innerHTML=playing?"⏸<small>PAUSE</small>":"▶<small>PLAY</small>";
+  if(f)f.textContent=playing?"⏸ Pause":"▶ Play";
+ };
  window.__jonNativePlaybackStarted=activate;
  window.__jonNativePlaybackStopped=function(){
   active=false;fullscreen=false;
