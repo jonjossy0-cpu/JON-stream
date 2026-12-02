@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setKeepScreenOn(true);
         nativeVideoView = new TextureView(this);
-        nativeVideoView.setOpaque(false);
+        nativeVideoView.setOpaque(true);
         nativeVideoView.setVisibility(View.GONE);
         root.addView(nativeVideoView, new FrameLayout.LayoutParams(1, 1));
 
