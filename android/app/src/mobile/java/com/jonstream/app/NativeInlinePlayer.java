@@ -21,6 +21,7 @@ import androidx.media3.common.Format;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
@@ -44,6 +45,7 @@ final class NativeInlinePlayer {
     private float volume = 1f;
     private float speed = 1f;
     private boolean muted;
+    private String latencyMode = "balanced";
 
     NativeInlinePlayer(Context context) {
         this.context = context;
@@ -130,7 +132,14 @@ final class NativeInlinePlayer {
                 .setConnectTimeoutMs(15000).setReadTimeoutMs(20000)
                 .setAllowCrossProtocolRedirects(false);
         DefaultDataSource.Factory data = new DefaultDataSource.Factory(context, http);
+        DefaultLoadControl loadControl;
+        DefaultLoadControl.Builder loadBuilder = new DefaultLoadControl.Builder();
+        if ("low".equals(latencyMode)) loadBuilder.setBufferDurationsMs(1000, 5000, 500, 1000);
+        else if ("data".equals(latencyMode)) loadBuilder.setBufferDurationsMs(20000, 60000, 3000, 5000);
+        else loadBuilder.setBufferDurationsMs(15000, 50000, 2500, 5000);
+        loadControl = loadBuilder.build();
         player = new ExoPlayer.Builder(context)
+                .setLoadControl(loadControl)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(data)).build();
         player.setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true);
@@ -158,6 +167,7 @@ final class NativeInlinePlayer {
         if (!mime.isEmpty()) media.setMimeType(mime);
         player.setMediaItem(media.build());
         player.prepare();
+        if ("data".equals(latencyMode)) setVideoQualityHeight(480);
         if (!userPaused) player.play();
     }
 
@@ -171,6 +181,9 @@ final class NativeInlinePlayer {
     void setVolume(float value) { volume = Math.max(0f, Math.min(1f, value)); muted = volume == 0f; applyVolume(); }
     private void applyVolume() { if (player != null) player.setVolume(muted ? 0f : volume); }
     void setSpeed(float value) { speed = Math.max(0.25f, Math.min(4f, value)); if (player != null) player.setPlaybackSpeed(speed); }
+    void setLatencyMode(String mode) {
+        latencyMode = ("low".equals(mode) || "data".equals(mode)) ? mode : "balanced";
+    }
     void seekBy(long seconds) { if (player != null && player.isCurrentMediaItemSeekable()) player.seekTo(Math.max(0L, player.getCurrentPosition() + seconds * 1000L)); }
     void setFit(String fit) {
         if ("cover".equals(fit)) playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
