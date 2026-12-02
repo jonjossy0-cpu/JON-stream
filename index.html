@@ -4150,6 +4150,8 @@ function showTVAccessBlocked(channel,index,message){
  tvDiag("diagBuffer","0s");
 }
 async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigationAttempt=false){
+ const nativeBypassOnce=window.__jonNativeBypassOnce===true;
+ if(nativeBypassOnce)window.__jonNativeBypassOnce=false;
  // Prefer the exact visible-list index before URL lookup. Different channels
  // can legitimately share one stream URL (for example FIFA TV / FIFA+ English).
  const indexedChannel=Array.isArray(filteredTV)?filteredTV[index]:null;
@@ -4207,8 +4209,6 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
  // Native Media3 is used only for formats whose complete primary/backup chain
  // can be represented safely. All existing entitlement/parental checks above
  // remain authoritative; unsupported streams keep using the compatibility player.
- const nativeBypassOnce=window.__jonNativeBypassOnce===true;
- if(nativeBypassOnce)window.__jonNativeBypassOnce=false;
  if(!nativeBypassOnce&&window.JONNativePlayer&&typeof window.JONNativePlayer.open==="function"){
   const nativeCandidates=[{url:source,kind}];
   tvSourceList.slice(tvSourceIndex+1).forEach(candidate=>nativeCandidates.push({url:candidate,kind:jonStreamKind(candidate)}));
