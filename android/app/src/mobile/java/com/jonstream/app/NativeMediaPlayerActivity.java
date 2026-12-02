@@ -14,6 +14,7 @@ import android.widget.TextView;
 
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.Player;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.session.MediaController;
 import androidx.media3.ui.AspectRatioFrameLayout;
@@ -55,6 +56,13 @@ public final class NativeMediaPlayerActivity extends Activity {
         connection.connect(this, new NativePlaybackConnection.Callback() {
             @Override public void onConnected(MediaController connected) {
                 controller = connected;
+                controller.addListener(new Player.Listener() {
+                    @Override public void onPlaybackStateChanged(int playbackState) { updateStatus(); }
+                    @Override public void onIsPlayingChanged(boolean isPlaying) { updateStatus(); }
+                    @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
+                        if (status != null) status.setText("Stream unavailable — checking backup source…");
+                    }
+                });
                 if (playerView != null) playerView.setPlayer(controller);
                 if (!mediaSubmitted) {
                     mediaSubmitted = true;
