@@ -202,6 +202,8 @@ public class MainActivity extends Activity {
                 nativeTrackSelector=new DefaultTrackSelector(this);
                 nativePlayer=new ExoPlayer.Builder(this).setTrackSelector(nativeTrackSelector).setLoadControl(loadControl).build();
                 nativePlayer.setVideoTextureView(nativeVideoView);
+                nativePlayer.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT,true);
+                nativePlayer.setHandleAudioBecomingNoisy(true);
                 nativePlayer.addListener(new Player.Listener(){
                     @Override public void onPlaybackStateChanged(int state){
                         if(state==Player.STATE_BUFFERING)sendNativeEvent("buffering",null);
