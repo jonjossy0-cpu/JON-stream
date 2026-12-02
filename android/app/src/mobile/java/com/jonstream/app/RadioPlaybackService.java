@@ -4,13 +4,11 @@ import android.app.PendingIntent;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Bundle;
 
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
-import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
@@ -127,10 +125,12 @@ public final class RadioPlaybackService extends MediaSessionService {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        if (player == null || !player.isPlaying()) {
+        if (player == null || !player.getPlayWhenReady()
+                || player.getPlaybackState() == androidx.media3.common.Player.STATE_IDLE
+                || player.getPlaybackState() == androidx.media3.common.Player.STATE_ENDED) {
             stopSelf();
         }
-        // Keep an actively playing radio session alive after the app task is dismissed.
+        // Keep a playing or buffering radio session alive after the app task is dismissed.
     }
 
     @Override
