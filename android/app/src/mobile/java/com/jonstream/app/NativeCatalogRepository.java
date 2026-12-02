@@ -1,7 +1,6 @@
 package com.jonstream.app;
 
 import android.content.Context;
-import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -12,6 +11,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -280,7 +280,7 @@ public final class NativeCatalogRepository {
         String url = value == null ? "" : value.trim();
         if (url.isEmpty()) return "";
         try {
-            Uri parsed = Uri.parse(url);
+            URI parsed = new URI(url);
             String scheme = parsed.getScheme();
             return parsed.getHost() != null
                     && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
