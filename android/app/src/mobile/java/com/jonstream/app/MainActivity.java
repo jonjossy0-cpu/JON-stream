@@ -18,6 +18,9 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import androidx.webkit.WebViewAssetLoader;
 import android.webkit.WebView;
+import android.webkit.JavascriptInterface;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
@@ -27,6 +30,7 @@ public class MainActivity extends Activity {
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private WebChromeClient chromeClient;
+    private static final int NATIVE_PLAYER_REQUEST = 7401;
     private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";
     private WebViewAssetLoader assetLoader;
     private final StringBuilder numberBuffer = new StringBuilder();
@@ -71,6 +75,7 @@ public class MainActivity extends Activity {
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
 
         WebView.setWebContentsDebuggingEnabled(false);
+        webView.addJavascriptInterface(new NativePlayerBridge(), "JONNativePlayer");
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -278,6 +283,87 @@ public class MainActivity extends Activity {
         if (root != null) root.setKeepScreenOn(true);
         if (webView != null) webView.setKeepScreenOn(true);
         if (customView != null) customView.setKeepScreenOn(true);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != NATIVE_PLAYER_REQUEST || resultCode != RESULT_FIRST_USER || data == null || webView == null) return;
+
+        String url = data.getStringExtra(NativePlayerActivity.EXTRA_FALLBACK_URL);
+        String name = data.getStringExtra(NativePlayerActivity.EXTRA_FALLBACK_NAME);
+        int index = data.getIntExtra(NativePlayerActivity.EXTRA_FALLBACK_INDEX, 0);
+        int sourceIndex = data.getIntExtra(NativePlayerActivity.EXTRA_FALLBACK_SOURCE_INDEX, 0);
+        boolean resetRetry = data.getBooleanExtra(NativePlayerActivity.EXTRA_FALLBACK_RESET_RETRY, true);
+        boolean navigation = data.getBooleanExtra(NativePlayerActivity.EXTRA_FALLBACK_NAVIGATION, false);
+        if (url == null || url.trim().isEmpty()) return;
+
+        String script = "window.__jonNativeBypassOnce=true;" +
+                "if(typeof playTVStream==='function')playTVStream(" +
+                JSONObject.quote(url) + "," + JSONObject.quote(name == null ? "TV Channel" : name) + "," +
+                index + "," + sourceIndex + "," + resetRetry + "," + navigation + ");";
+        webView.evaluateJavascript(script, null);
+    }
+
+    private final class NativePlayerBridge {
+        @JavascriptInterface
+        public boolean open(String payload) {
+            try {
+                if (payload == null || payload.length() > 65536) return false;
+                JSONObject data = new JSONObject(payload);
+                JSONArray incoming = data.optJSONArray("sources");
+                if (incoming == null || incoming.length() == 0 || incoming.length() > 20) return false;
+
+                JSONArray safeSources = new JSONArray();
+                for (int i = 0; i < incoming.length(); i++) {
+                    JSONObject item = incoming.optJSONObject(i);
+                    if (item == null) return false;
+                    String url = item.optString("url", "").trim();
+                    String mime = item.optString("mimeType", "").trim();
+                    Uri uri = Uri.parse(url);
+                    if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) return false;
+                    if (!("application/x-mpegURL".equalsIgnoreCase(mime)
+                            || "application/vnd.apple.mpegurl".equalsIgnoreCase(mime)
+                            || "application/dash+xml".equalsIgnoreCase(mime)
+                            || "video/mp4".equalsIgnoreCase(mime)
+                            || "video/webm".equalsIgnoreCase(mime)
+                            || "video/mp2t".equalsIgnoreCase(mime))) return false;
+                    JSONObject safeItem = new JSONObject();
+                    safeItem.put("url", url);
+                    safeItem.put("mimeType", mime);
+                    safeSources.put(safeItem);
+                }
+
+                String title = data.optString("title", "JON Stream");
+                String fallbackUrl = data.optString("fallbackUrl", "");
+                String fallbackName = data.optString("fallbackName", title);
+                int fallbackIndex = data.optInt("fallbackIndex", 0);
+                int fallbackSourceIndex = data.optInt("fallbackSourceIndex", 0);
+                boolean resetRetry = data.optBoolean("resetRetry", true);
+                boolean navigation = data.optBoolean("navigationAttempt", false);
+
+                Intent intent = new Intent(MainActivity.this, NativePlayerActivity.class);
+                intent.putExtra(NativePlayerActivity.EXTRA_SOURCES_JSON, safeSources.toString());
+                intent.putExtra(NativePlayerActivity.EXTRA_TITLE, title);
+                intent.putExtra(NativePlayerActivity.EXTRA_FALLBACK_URL, fallbackUrl);
+                intent.putExtra(NativePlayerActivity.EXTRA_FALLBACK_NAME, fallbackName);
+                intent.putExtra(NativePlayerActivity.EXTRA_FALLBACK_INDEX, fallbackIndex);
+                intent.putExtra(NativePlayerActivity.EXTRA_FALLBACK_SOURCE_INDEX, fallbackSourceIndex);
+                intent.putExtra(NativePlayerActivity.EXTRA_FALLBACK_RESET_RETRY, resetRetry);
+                intent.putExtra(NativePlayerActivity.EXTRA_FALLBACK_NAVIGATION, navigation);
+
+                runOnUiThread(() -> {
+                    try {
+                        startActivityForResult(intent, NATIVE_PLAYER_REQUEST);
+                    } catch (Exception ignored) {
+                        // If native launch is unavailable, the WebView caller continues with its existing player.
+                    }
+                });
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
     }
 
     @Override public void onBackPressed() {
