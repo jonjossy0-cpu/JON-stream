@@ -4,6 +4,12 @@
         <activity
             android:name=".MainActivity"
             android:supportsPictureInPicture="true" />
+        <!-- Isolated native UI migration shell; deliberately not the launcher. -->
+        <activity
+            android:name=".NativeAppShellActivity"
+            android:exported="false"
+            android:screenOrientation="fullSensor"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" />
         <!-- Mobile flavor only; Android TV manifest and launcher remain untouched. -->
         <activity
             android:name=".NativePlayerActivity"
