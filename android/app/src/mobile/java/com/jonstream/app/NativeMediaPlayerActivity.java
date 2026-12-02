@@ -6,6 +6,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -31,7 +32,10 @@ public final class NativeMediaPlayerActivity extends Activity {
     public static final String EXTRA_KIND = "com.jonstream.app.player.KIND";
     public static final String EXTRA_TITLE = "com.jonstream.app.player.TITLE";
     public static final String EXTRA_LOGO = "com.jonstream.app.player.LOGO";
-    public static final String EXTRA_SOURCES = "com.jonstream.app.player.SOURCES";
+    public static final String EXTRA_QUEUE = "com.jonstream.app.player.QUEUE";
+    public static final String EXTRA_QUEUE_INDEX = "com.jonstream.app.player.QUEUE_INDEX";
+    public static final String EXTRA_BACKUPS = "com.jonstream.app.player.BACKUPS";
+    public static final String EXTRA_BACKUP_INDEX = "com.jonstream.app.player.BACKUP_INDEX";
     private static final int BG = Color.rgb(7, 15, 28);
     private static final int PANEL = Color.rgb(15, 29, 48);
     private static final int TEXT = Color.rgb(242, 247, 255);
@@ -153,43 +157,71 @@ public final class NativeMediaPlayerActivity extends Activity {
 
     private void startRequestedMedia() {
         try {
-            String raw = getIntent().getStringExtra(EXTRA_SOURCES);
-            JSONArray sources = new JSONArray(raw == null ? "[]" : raw);
+            String raw = getIntent().getStringExtra(EXTRA_QUEUE);
+            JSONArray queue = new JSONArray(raw == null ? "[]" : raw);
             List<MediaItem> items = new ArrayList<>();
-            String mediaTitle = getIntent().getStringExtra(EXTRA_TITLE);
-            String logo = getIntent().getStringExtra(EXTRA_LOGO);
-            Uri artworkUri = null;
-            if (logo != null && logo.regionMatches(true, 0, "https://", 0, 8)) {
-                try {
-                    Uri candidate = Uri.parse(logo.trim());
-                    if (candidate.getHost() != null) artworkUri = candidate;
-                } catch (Exception ignored) {
-                    artworkUri = null;
-                }
-            }
-            for (int i = 0; i < sources.length(); i++) {
-                JSONObject source = sources.optJSONObject(i);
-                if (source == null) continue;
-                String url = source.optString("url", "").trim();
+            String selectedTitle = "JON Stream";
+            int selectedIndex = getIntent().getIntExtra(EXTRA_QUEUE_INDEX, 0);
+
+            for (int i = 0; i < queue.length(); i++) {
+                JSONObject row = queue.optJSONObject(i);
+                if (row == null) continue;
+                String url = row.optString("url", "").trim();
                 Uri uri = Uri.parse(url);
-                if (uri.getHost() == null || !("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))) continue;
-                MediaItem.Builder builder = new MediaItem.Builder().setUri(uri);
+                if (uri.getHost() == null || !"https".equalsIgnoreCase(uri.getScheme())) continue;
+
+                String itemTitle = row.optString("name", "JON Stream");
+                String logo = row.optString("logo", "").trim();
+                Uri artworkUri = null;
+                if (logo.regionMatches(true, 0, "https://", 0, 8)) {
+                    try {
+                        Uri candidate = Uri.parse(logo);
+                        if (candidate.getHost() != null) artworkUri = candidate;
+                    } catch (Exception ignored) {
+                        artworkUri = null;
+                    }
+                }
+
+                ArrayList<String> backups = new ArrayList<>();
+                JSONArray backupRows = row.optJSONArray("backups");
+                if (backupRows != null) {
+                    for (int j = 0; j < backupRows.length(); j++) {
+                        String backup = backupRows.optString(j, "").trim();
+                        Uri backupUri = Uri.parse(backup);
+                        if (backupUri.getHost() != null && "https".equalsIgnoreCase(backupUri.getScheme())
+                                && !backup.equals(url) && !backups.contains(backup)) {
+                            backups.add(backup);
+                        }
+                    }
+                }
+
+                Bundle extras = new Bundle();
+                extras.putStringArrayList(EXTRA_BACKUPS, backups);
+                extras.putInt(EXTRA_BACKUP_INDEX, 0);
+                MediaMetadata.Builder metadata = new MediaMetadata.Builder()
+                        .setTitle(itemTitle)
+                        .setArtist("JON MEDIA SERVICE")
+                        .setExtras(extras);
+                if (artworkUri != null) metadata.setArtworkUri(artworkUri);
+
+                MediaItem.Builder builder = new MediaItem.Builder()
+                        .setMediaId((radio ? "radio:" : "tv:") + i)
+                        .setUri(uri)
+                        .setMediaMetadata(metadata.build());
                 String mime = inferMimeType(uri);
                 if (!mime.isEmpty()) builder.setMimeType(mime);
-                MediaMetadata.Builder metadata = new MediaMetadata.Builder()
-                        .setTitle(mediaTitle == null ? "JON Stream" : mediaTitle)
-                        .setArtist("JON MEDIA SERVICE");
-                // Carry the selected channel/station artwork into the system media card
-                // and lock-screen metadata. Only HTTPS artwork is accepted.
-                if (artworkUri != null) metadata.setArtworkUri(artworkUri);
-                builder.setMediaMetadata(metadata.build());
                 items.add(builder.build());
+
+                if (i == selectedIndex) selectedTitle = itemTitle;
             }
-            if (items.isEmpty()) {
-                status.setText("No valid stream source is available.");
+
+            if (items.isEmpty() || selectedIndex < 0 || selectedIndex >= items.size()) {
+                status.setText("No valid channel queue is available.");
                 return;
             }
-            controller.setMediaItems(items, true);
+
+            title.setText(selectedTitle);
+            controller.setMediaItems(items, selectedIndex, 0L);
             controller.prepare();
             controller.play();
             updateStatus();
