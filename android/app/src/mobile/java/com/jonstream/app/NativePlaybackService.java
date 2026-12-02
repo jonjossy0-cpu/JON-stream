@@ -3,6 +3,10 @@ package com.jonstream.app;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.os.Build;
+import android.os.Bundle;
+import android.net.Uri;
+
+import java.util.ArrayList;
 
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
@@ -56,13 +60,45 @@ public final class NativePlaybackService extends MediaSessionService {
         player.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(androidx.media3.common.PlaybackException error) {
-                // The native TV UI supplies primary + backup URLs as one ordered playlist.
-                int next = player.getCurrentMediaItemIndex() + 1;
-                if (next >= 0 && next < player.getMediaItemCount()) {
-                    player.seekToNextMediaItem();
+                // Fail over inside the current logical channel. Previous/Next always
+                // move between channels/stations, never between backup URLs.
+                int currentIndex = player.getCurrentMediaItemIndex();
+                MediaItem current = player.getCurrentMediaItem();
+                if (current == null || currentIndex < 0) return;
+
+                Bundle previousExtras = current.mediaMetadata.extras;
+                if (previousExtras == null) return;
+                ArrayList<String> backups = previousExtras.getStringArrayList(NativeMediaPlayerActivity.EXTRA_BACKUPS);
+                int backupIndex = previousExtras.getInt(NativeMediaPlayerActivity.EXTRA_BACKUP_INDEX, 0);
+                if (backups == null) return;
+
+                while (backupIndex < backups.size()) {
+                    String candidate = backups.get(backupIndex++);
+                    Uri uri = Uri.parse(candidate == null ? "" : candidate.trim());
+                    if (uri.getHost() == null || !"https".equalsIgnoreCase(uri.getScheme())) continue;
+
+                    Bundle nextExtras = new Bundle(previousExtras);
+                    nextExtras.putInt(NativeMediaPlayerActivity.EXTRA_BACKUP_INDEX, backupIndex);
+                    MediaMetadata.Builder metadata = new MediaMetadata.Builder()
+                            .setTitle(current.mediaMetadata.title)
+                            .setArtist(current.mediaMetadata.artist)
+                            .setExtras(nextExtras);
+                    if (current.mediaMetadata.artworkUri != null) {
+                        metadata.setArtworkUri(current.mediaMetadata.artworkUri);
+                    }
+
+                    MediaItem retry = current.buildUpon()
+                            .setUri(uri)
+                            .setMediaMetadata(metadata.build())
+                            .build();
+                    player.replaceMediaItem(currentIndex, retry);
+                    player.seekTo(currentIndex, 0L);
                     player.prepare();
                     player.play();
+                    return;
                 }
+                // Keep the failed channel selected; do not silently jump to a
+                // different channel or expose a backup as a queue item.
             }
         });
 
