@@ -353,6 +353,9 @@ public class MainActivity extends Activity {
                 intent.putExtra(RadioPlaybackService.EXTRA_TITLE, title == null ? "JON Stream Radio" : title);
                 intent.putExtra(RadioPlaybackService.EXTRA_MIME_TYPE, mimeType == null ? "" : mimeType);
                 intent.putExtra(RadioPlaybackService.EXTRA_VOLUME, Math.max(0f, Math.min(1f, volume)));
+                // The legacy generic notification service is not an audio player.
+                // Replace it while the MediaSessionService owns native Radio playback.
+                stopService(new Intent(MainActivity.this, BackgroundPlaybackService.class));
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                     startForegroundService(intent);
                 } else {
@@ -392,6 +395,14 @@ public class MainActivity extends Activity {
                     intent.putExtra(RadioPlaybackService.EXTRA_VOLUME, Math.max(0f, Math.min(1f, value)));
                 }
                 startService(intent);
+                if (RadioPlaybackService.ACTION_STOP.equals(action)) {
+                    Intent background = new Intent(MainActivity.this, BackgroundPlaybackService.class);
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        startForegroundService(background);
+                    } else {
+                        startService(background);
+                    }
+                }
                 return true;
             } catch (Exception ignored) {
                 return false;
