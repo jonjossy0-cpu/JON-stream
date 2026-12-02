@@ -42,7 +42,7 @@
 - `NativeCatalogRepository` exposes an explicit-load API, a 60-second memory cache, concurrent-request coalescing, remote-TV-first stable-ID merging, bundled-Radio-first URL de-duplication, and bundled-only fallback when the public API is unavailable.
 - The public API request is still not called by the shell. It performs one public app-data request only when a future native screen explicitly asks the repository to load; there is no timer or background polling.
 - `NativePlaybackService` and `NativePlaybackConnection` establish the shared Media3 session/controller foundation. They are registered but not yet connected to the current launcher or screens. The existing inline TV, separate full-screen TV and Radio paths remain untouched for rollback.
-- The first native shell + catalog repository build passed as a Mobile debug build. The later shared-player service/controller changes are undergoing their own Preview build and are not considered verified until that build succeeds.
+- The native shell, bundled catalog, native TV/Radio catalogue screens, shared Media3 service/controller and native playback screen all passed a Mobile debug build in Preview run #1259 (commit 753b59c7f10961053b7b198636341572e5a0f3ba). This is compile/package verification only; no real-device playback or auth test has been performed.
 
 ## Native catalogue and playback screen status
 - The Preview shell now opens dedicated native TV and Radio catalogue screens. They read only the packaged assets, support local search and favorites, and TV includes a country filter.
