@@ -489,6 +489,18 @@ public class MainActivity extends Activity {
             }
         }
 
+        @JavascriptInterface public String getTrackOptions(int trackType) {
+            return nativeInlinePlayer == null ? "[]" : nativeInlinePlayer.getTrackOptions(trackType);
+        }
+        @JavascriptInterface public String getVideoQualities() {
+            return nativeInlinePlayer == null ? "[]" : nativeInlinePlayer.getVideoQualities();
+        }
+        @JavascriptInterface public void selectTrack(int trackType, int index) {
+            runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.selectTrack(trackType, index); });
+        }
+        @JavascriptInterface public void setVideoQualityHeight(int height) {
+            runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setVideoQualityHeight(height); });
+        }
         @JavascriptInterface public void enterPiP() {
             if (android.os.Build.VERSION.SDK_INT < 26) return;
             runOnUiThread(() -> {
