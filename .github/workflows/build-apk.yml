@@ -133,3 +133,4 @@ jobs:
           name: JON-Stream-Android-TV-Release-APK
           path: android/app/build/outputs/apk/tv/release/*.apk
           if-no-files-found: error
+# Preview-only build trigger refresh for Mobile 7.4 native fullscreen fixes
