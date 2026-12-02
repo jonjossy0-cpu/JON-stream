@@ -2657,7 +2657,10 @@ function updateRadioTransportButton(){
 }
 
 function toggleRadioPlayback(){
- if(radioPlayer.paused||radioPlayer.ended)playCurrent();
+ if(window.__jonNativeRadioActive){
+  if(window.__jonNativeRadioPlaying)pauseRadio();
+  else playCurrent();
+ }else if(radioPlayer.paused||radioPlayer.ended)playCurrent();
  else pauseRadio();
  updateRadioTransportButton();
 }
