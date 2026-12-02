@@ -54,6 +54,8 @@ public class MainActivity extends Activity {
     private long nativeRenderedFrames = 0;
     private long nativeDroppedFrames = 0;
     private String nativeFit = "contain";
+    private float nativeVolume = 1f;
+    private boolean nativeMuted = false;
     private FrameLayout root;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
@@ -181,8 +183,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void playPause(String action){runOnUiThread(()->{if(nativePlayer==null)return;if("pause".equals(action))nativePlayer.pause();else nativePlayer.play();});}
         @JavascriptInterface public void setBounds(int x,int y,int width,int height,float scale){runOnUiThread(()->layoutNativeVideo(x,y,width,height,scale));}
         @JavascriptInterface public void seek(double seconds){runOnUiThread(()->{if(nativePlayer!=null)nativePlayer.seekTo(Math.max(0,(long)(seconds*1000)));});}
-        @JavascriptInterface public void setVolume(float value){runOnUiThread(()->{if(nativePlayer!=null)nativePlayer.setVolume(Math.max(0f,Math.min(1f,value)));});}
-        @JavascriptInterface public void setMuted(boolean muted){runOnUiThread(()->{if(nativePlayer!=null)nativePlayer.setVolume(muted?0f:1f);});}
+        @JavascriptInterface public void setVolume(float value){runOnUiThread(()->{if(nativePlayer!=null){nativeVolume=Math.max(0f,Math.min(1f,value));nativePlayer.setVolume(nativeMuted?0f:nativeVolume);}});}
+        @JavascriptInterface public void setMuted(boolean muted){runOnUiThread(()->{if(nativePlayer!=null){nativeMuted=muted;nativePlayer.setVolume(nativeMuted?0f:nativeVolume);}});}
         @JavascriptInterface public void setSpeed(float speed){runOnUiThread(()->{if(nativePlayer!=null)nativePlayer.setPlaybackSpeed(Math.max(.25f,Math.min(4f,speed)));});}
         @JavascriptInterface public void setQuality(int index){runOnUiThread(()->selectNativeQuality(index));}
         @JavascriptInterface public void setFit(String fit){runOnUiThread(()->{nativeFit=fit==null?"contain":fit;applyNativeFit();});}
@@ -285,8 +287,8 @@ public class MainActivity extends Activity {
             p.put("ended",nativePlayer.getPlaybackState()==Player.STATE_ENDED);p.put("currentTime",nativePlayer.getCurrentPosition()/1000d);
             p.put("duration",nativePlayer.getDuration()==C.TIME_UNSET?JSONObject.NULL:nativePlayer.getDuration()/1000d);
             p.put("buffered",Math.max(0,(nativePlayer.getBufferedPosition()-nativePlayer.getCurrentPosition())/1000d));
-            p.put("readyState",nativePlayer.getPlaybackState()==Player.STATE_READY?4:0);p.put("volume",nativePlayer.getVolume());
-            p.put("muted",nativePlayer.getVolume()==0f);p.put("playbackRate",nativePlayer.getPlaybackParameters().speed);
+            p.put("readyState",nativePlayer.getPlaybackState()==Player.STATE_READY?4:0);p.put("volume",nativeVolume);
+            p.put("muted",nativeMuted);p.put("playbackRate",nativePlayer.getPlaybackParameters().speed);
             p.put("renderedFrames",nativeRenderedFrames);p.put("droppedFrames",nativeDroppedFrames);if(message!=null)p.put("message",message);
             evaluateNative(p);
         }catch(Exception ignored){}
@@ -294,7 +296,7 @@ public class MainActivity extends Activity {
 
     private void evaluateNative(JSONObject payload){
         if(webView==null)return;final String json=payload.toString();
-        runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__jonNativePlayerEvent&&window.__jonNativePlayerEvent("+JSONObject.quote(json)+")",null);});
+        runOnUiThread(()->{if(webView!=null)webView.evaluateJavascript("window.__jonNativePlayerEvent&&window.__jonNativePlayerEvent("+json+")",null);});
     }
 
     private void enterImmersive() {
