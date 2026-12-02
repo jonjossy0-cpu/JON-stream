@@ -36,3 +36,10 @@
 - No Firebase API was called as part of creating this shell or running the Gradle build.
 - Never call app-data, subscription-status, session, or preference APIs from a preview-only UI render.
 - Add explicit request tracing and bounded caching before native integration tests. Any test that logs in or requests Premium status can read/write Firestore and must be treated as a real quota-consuming test.
+
+## Implemented native foundations (Preview branch only)
+- The source-of-truth static lists have been copied into mobile-only assets without editing their stream URLs: 50 built-in TV entries and 17 built-in Radio entries.
+- `NativeCatalogRepository` exposes an explicit-load API, a 60-second memory cache, concurrent-request coalescing, remote-TV-first stable-ID merging, bundled-Radio-first URL de-duplication, and bundled-only fallback when the public API is unavailable.
+- The public API request is still not called by the shell. It performs one public app-data request only when a future native screen explicitly asks the repository to load; there is no timer or background polling.
+- `NativePlaybackService` and `NativePlaybackConnection` establish the shared Media3 session/controller foundation. They are registered but not yet connected to the current launcher or screens. The existing inline TV, separate full-screen TV and Radio paths remain untouched for rollback.
+- The first native shell + catalog repository build passed as a Mobile debug build. The later shared-player service/controller changes are undergoing their own Preview build and are not considered verified until that build succeeds.
