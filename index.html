@@ -4220,9 +4220,9 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
    if(candidate.kind==="hls")mimeType="application/x-mpegURL";
    else if(candidate.kind==="dash")mimeType="application/dash+xml";
    else if(candidate.kind==="ts")mimeType="video/mp2t";
-   else if(candidate.kind==="media"&&/\\.mp4(?:$|[?#])/i.test(candidateUrl))mimeType="video/mp4";
-   else if(candidate.kind==="media"&&/\\.webm(?:$|[?#])/i.test(candidateUrl))mimeType="video/webm";
-   if(!candidateUrl||!/^https:\\/\\//i.test(candidateUrl)||!mimeType){nativeEligible=false;return}
+   else if(candidate.kind==="media"&&/\.mp4(?:$|[?#])/i.test(candidateUrl))mimeType="video/mp4";
+   else if(candidate.kind==="media"&&/\.webm(?:$|[?#])/i.test(candidateUrl))mimeType="video/webm";
+   if(!candidateUrl||!/^https:\/\/\//i.test(candidateUrl)||!mimeType){nativeEligible=false;return}
    nativeSources.push({url:candidateUrl,mimeType});
   });
   if(nativeEligible&&nativeSources.length===nativeCandidates.length){
