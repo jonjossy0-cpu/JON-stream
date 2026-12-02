@@ -135,3 +135,17 @@ The migration is not complete if any existing user-visible feature, setting, ent
 ## Current status of these additional requirements
 
 The requirements in this section are acceptance criteria, not a statement that they have already been implemented. In particular, the native media notification/lock-screen UI, two-second welcome experience, in-app Inbox navigation, PiP, Play Store readiness, and full legacy-feature inventory remain to be implemented and verified unless a later code/test record explicitly proves otherwise.
+
+
+## Initial implementation audit findings (Preview source review)
+
+The following are source-code observations, not device-test results:
+
+- `NativePlaybackService` currently creates a Media3 `MediaSession` and ExoPlayer, but its service code does not set channel/station artwork or a custom media-notification provider. Its player-error listener advances to the next playlist item. This is a foundation, not proof that the requested polished lock-screen media card is complete.
+- `NativeMediaPlayerActivity` attaches title and artist metadata to its playlist items, but the inspected item builder does not attach channel/station artwork. Previous/Next, lock-screen presentation, and queue semantics still require explicit implementation and end-to-end verification.
+- `RadioPlaybackService` remains a separate MediaSessionService used by the existing WebView bridge. The shared native TV/Radio service is not yet a verified single-session replacement for both old playback paths. Avoid starting competing sessions during migration.
+- `NativeAppShellActivity` still renders placeholder status cards for TV, Radio, Inbox, and Account. Its Inbox card explicitly says sign-in integration is pending; this is not the finished Inbox experience and does not yet demonstrate in-app Back navigation.
+- The Mobile manifest registers the native playback service and PiP capability on MainActivity, but registration alone does not establish working PiP or lock-screen controls. Device tests and explicit media-session metadata/actions are still required.
+- The existing Mobile launcher remains `MainActivity`/WebView; keep it as rollback until the complete native parity gate passes.
+
+These findings reinforce the release gate: do not describe the native app as complete, switch the launcher, or release an APK until each item is implemented and physically tested.
