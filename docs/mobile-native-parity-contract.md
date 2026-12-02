@@ -170,3 +170,22 @@ Audited the complete `mainv/android/app/src/main/assets/index.html` source file 
 - Background image preference controls are not established by this asset inventory. Audit the actual current mainv background implementation separately before porting it.
 - Push/message notifications and Android system media-session controls are distinct requirements. The asset's update/notification panel does not prove either native system behavior.
 - Native parity work must map every discovered control, persisted key, and behavior to a native implementation and test case. Any intentional difference requires explicit user approval; no feature may be dropped by inference.
+
+
+## Native media-session source audit — 2026-12-02
+
+Reviewed the current Preview implementations of `NativePlaybackService`, `NativeMediaPlayerActivity`, and `NativeChannelCatalogActivity`.
+
+- `NativePlaybackService` owns one ExoPlayer and one Media3 MediaSession. This is the intended shared native playback owner, but it has not yet replaced the old WebView/Radio playback paths.
+- `NativeMediaPlayerActivity` previously attached title and artist metadata only; it did not attach the selected channel/station logo. The Preview implementation now attaches the selected HTTPS logo as `MediaMetadata.artworkUri` for the active media item. This is a source-level improvement only; notification artwork rendering and lock-screen behavior still require Android device verification.
+- The current TV launch payload contains the selected channel's primary source followed by its backup sources. Those sources are submitted as separate MediaItems in one playlist. Therefore, the default MediaSession Previous/Next actions would navigate backup URLs, not the previous/next TV channels. This is not acceptable as the final system media-control behavior.
+- The correct next/previous implementation requires a channel/station queue model that keeps each logical channel as one queue item and performs primary/backup failover within that item. TV and Radio queue semantics must remain distinct where required, while sharing one active player/session. Do not expose misleading Previous/Next controls until this queue model exists.
+- The service currently relies on Media3's default session notification behavior. There is no completed custom notification artwork provider or verified notification/lock-screen test evidence yet.
+- Existing Radio playback still has its legacy separate service/path. Keep it untouched until a controlled Preview migration proves one-session ownership and background audio parity; do not allow two sessions to compete.
+
+Acceptance tests still required on physical Android devices:
+1. Start a TV channel and confirm the media card and lock screen show that channel's title and logo.
+2. Use system Play/Pause and verify they control the same active player.
+3. Use system Previous/Next and verify they change logical channels/stations in the correct order, never backup URLs.
+4. Switch TV to Radio and back; verify metadata/artwork update and only one intended session is active.
+5. Lock/unlock, background/foreground, interrupt audio focus, and test service recreation without duplicate notifications or playback.
