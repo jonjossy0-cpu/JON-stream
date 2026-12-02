@@ -17,10 +17,10 @@ import androidx.media3.session.MediaSessionService;
 /**
  * Mobile 7.4 native Radio playback service.
  *
- * This is an additive foundation: the existing WebView Radio remains the
- * active playback path until the JavaScript bridge and device tests are ready.
- * The service accepts only HTTPS station URLs and uses Media3's media session
- * notification/transport integration for background playback.
+ * Mobile-only native Radio playback service, invoked through the guarded
+ * WebView JavaScript bridge. Unsupported URLs and native playback failures
+ * retain the existing WebView audio/HLS.js fallback. The service accepts
+ * HTTPS station URLs and uses Media3 media-session controls for background playback.
  */
 public final class RadioPlaybackService extends MediaSessionService {
     public static final String ACTION_PLAY = "com.jonstream.app.radio.PLAY";
@@ -141,6 +141,9 @@ public final class RadioPlaybackService extends MediaSessionService {
             sendEvent("error", "Station URL must use HTTPS");
             return;
         }
+
+        float initialVolume = intent.getFloatExtra(EXTRA_VOLUME, 0.8f);
+        player.setVolume(Math.max(0f, Math.min(1f, initialVolume)));
 
         String title = intent.getStringExtra(EXTRA_TITLE);
         if (title == null || title.trim().isEmpty()) title = "JON Stream Radio";
