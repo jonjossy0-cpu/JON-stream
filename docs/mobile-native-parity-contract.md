@@ -149,3 +149,24 @@ The following are source-code observations, not device-test results:
 - The existing Mobile launcher remains `MainActivity`/WebView; keep it as rollback until the complete native parity gate passes.
 
 These findings reinforce the release gate: do not describe the native app as complete, switch the launcher, or release an APK until each item is implemented and physically tested.
+
+
+## Mainv Mobile asset inventory — source audit, 2026-12-02
+
+Audited the complete `mainv/android/app/src/main/assets/index.html` source file (345,604 characters). This is a source inventory only; it is not runtime or physical-device verification.
+
+- The file contains 144 HTML element IDs and approximately 167 named JavaScript function declarations/arrow-function bindings. These counts are useful inventory baselines, not a claim that every item is a user-facing feature.
+- TV catalog and navigation: TV list rendering, search, All/Ethiopia/country filters, favorites, saved ordering/reordering, numeric remote/channel selection, previous/next, temporary stream failure handling, and channel-lock/parental PIN checks.
+- TV playback: HLS configuration, source normalization/gateway selection, primary/backup source construction, retry/recovery/reconnect, Auto and manual quality, latency/data modes, audio tracks, subtitles, speed, volume/mute, fullscreen, Fit/Crop/Stretch, PiP, playback clock/live state, and connection/buffer/bitrate/latency/network/reconnect diagnostics.
+- Radio: station selection, search, favorites, play/pause/stop/reconnect, volume/mute, latency mode, recovery/retry, network-change recovery, buffer/connection/health diagnostics, and Media Session metadata update.
+- Shared experience: radio/TV mode switch, theme toggle, Ethiopia/Gregorian clock/date display, volume persistence, notification/update panel, live-update and advertisement rendering, ad media URL resolution, ad close/countdown/visibility behavior.
+- Advanced TV controls: My List, Recently Watched, feature panel, 10-second seek back/forward, subtitles, audio tracks, Amharic/English language control, parental PIN and channel locks, Network Saver, and TV remote/keyboard navigation.
+- Observed persisted keys include `jonRadioFavorites`, `jonTVFavorites`, `jonVolume`, `jonMode`, `jonTheme`, diagnostic visibility keys, `jonDataSaver`, and advanced-feature keys `jonStreamMyList`, `jonStreamRecentlyWatched`, `jonStreamLang`, `jonStreamParentalPin`.
+
+### Inventory limitations and required follow-up
+
+- This Android asset does not contain an Inbox implementation or an explicit Inbox entry. Inbox must be audited from the actual existing Inbox app/project and its current in-app entry path; it must not be assumed absent from the overall product.
+- Premium/account identity is not fully represented by this HTML asset. The separate Firebase Auth and Vercel subscription/session APIs remain authoritative and require a dedicated source audit and Preview-safe native design.
+- Background image preference controls are not established by this asset inventory. Audit the actual current mainv background implementation separately before porting it.
+- Push/message notifications and Android system media-session controls are distinct requirements. The asset's update/notification panel does not prove either native system behavior.
+- Native parity work must map every discovered control, persisted key, and behavior to a native implementation and test case. Any intentional difference requires explicit user approval; no feature may be dropped by inference.
