@@ -30,8 +30,8 @@
   bridge.setPlayerVisible(false);
  };
  window.__jonNativePlaybackFailed=function(){
-  const cur=window.currentTV;
-  const idx=Number.isInteger(window.currentTVIndex)?window.currentTVIndex:0;
+  const cur=(typeof currentTV!=="undefined")?currentTV:null;
+  const idx=(typeof currentTVIndex!=="undefined"&&Number.isInteger(currentTVIndex))?currentTVIndex:0;
   const url=cur&&cur.url,name=cur&&cur.name;
   bridge.stop();
   window.__jonNativePlaybackStopped();
