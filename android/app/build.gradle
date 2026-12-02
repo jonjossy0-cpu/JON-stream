@@ -189,7 +189,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         if (html.count(nativeRouteAnchor) != 1) throw new GradleException("Native TV player: expected one playback startup anchor.")
         if (!html.contains("window.__jonNativeTVStart(source,kind)")) html = html.replace(nativeRouteAnchor, nativeRouteAnchor + nativeRoute)
 
-        def nativePlayerStyle = '\n<style id="jonMobileNativePlayer">#tvVideoFrame{background:transparent!important}#tvVideoFrame video#tvPlayer{opacity:0!important;background:transparent!important}</style>\n'
+        def nativePlayerStyle = '\n<style id="jonMobileNativePlayer">#tvVideoFrame{background:transparent!important}#tvVideoFrame.jon-native-tv-active video#tvPlayer{opacity:0!important;background:transparent!important}</style>\n'
         if (!html.contains('id="jonMobileNativePlayer"')) html = html.replace("</head>", nativePlayerStyle + "</head>")
 
         def clockTimer = "setInterval(updateClock,1000);"
