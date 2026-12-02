@@ -185,5 +185,6 @@
     });
   };
   window.__jonNativeSetFit=function(mode){if(nativeActive)window.JONNativeTV.setFit(String(mode||"contain"));};
+  window.setTVFit=function(mode){if(nativeActive){window.__jonNativeSetFit(mode);return;}video.style.objectFit=String(mode||"contain");};
   window.__jonNativeTVIsActive=function(){return nativeActive;};
 })();
