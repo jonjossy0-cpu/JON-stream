@@ -278,7 +278,9 @@ public final class NativeChannelCatalogActivity extends Activity {
 
     private void addSource(JSONArray target, String raw) {
         String url = raw == null ? "" : raw.trim();
-        if (url.isEmpty() || !url.startsWith("http://") && !url.startsWith("https://")) return;
+        // The app manifest intentionally blocks cleartext traffic. Keep native
+        // playback HTTPS-only rather than weakening the app-wide network policy.
+        if (url.isEmpty() || !url.startsWith("https://")) return;
         try {
             for (int i = 0; i < target.length(); i++) {
                 if (url.equals(target.getJSONObject(i).optString("url", ""))) return;
