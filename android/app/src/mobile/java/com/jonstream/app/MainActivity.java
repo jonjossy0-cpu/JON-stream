@@ -523,7 +523,22 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void setRootBackgroundColor(String color) {
             try {
-                final int parsed = Color.parseColor(color);
+                String value = color == null ? "" : color.trim();
+                final int parsed;
+                if (value.startsWith("rgb")) {
+                    String[] channels = value.replaceAll("[^0-9.,]", "").split(",");
+                    int red = Math.max(0, Math.min(255, Integer.parseInt(channels[0].trim())));
+                    int green = Math.max(0, Math.min(255, Integer.parseInt(channels[1].trim())));
+                    int blue = Math.max(0, Math.min(255, Integer.parseInt(channels[2].trim())));
+                    int alpha = 255;
+                    if (channels.length > 3) {
+                        float a = Float.parseFloat(channels[3].trim());
+                        alpha = Math.max(0, Math.min(255, Math.round(a <= 1f ? a * 255f : a)));
+                    }
+                    parsed = Color.argb(alpha, red, green, blue);
+                } else {
+                    parsed = Color.parseColor(value);
+                }
                 runOnUiThread(() -> { if (root != null) root.setBackgroundColor(parsed); });
             } catch (Exception ignored) {
             }
