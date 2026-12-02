@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -166,8 +167,20 @@ public final class NativeAppShellActivity extends Activity {
     private void addHeroCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(20), dp(22), dp(20), dp(22));
+        card.setPadding(dp(20), dp(18), dp(20), dp(22));
         card.setBackground(gradient());
+
+        // Reuse the official JON MEDIA SERVICE artwork bundled from the Mobile 7.4 asset.
+        ImageView officialLogo = new ImageView(this);
+        officialLogo.setImageResource(R.drawable.jon_logo);
+        officialLogo.setAdjustViewBounds(true);
+        officialLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        officialLogo.setContentDescription("Official JON MEDIA SERVICE logo");
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(210), dp(192));
+        logoParams.gravity = Gravity.CENTER_HORIZONTAL;
+        logoParams.bottomMargin = dp(8);
+        card.addView(officialLogo, logoParams);
+
         TextView eyebrow = text("JON MEDIA SERVICE", 10, Color.WHITE, true);
         eyebrow.setLetterSpacing(0.16f);
         TextView title = text("Your world.\nYour stream.", 29, Color.WHITE, true);
