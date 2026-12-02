@@ -1,6 +1,7 @@
 package com.jonstream.app;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.Intent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -69,15 +70,18 @@ public class MainActivity extends Activity {
             }
         }, 15000);
 
-        // Keep the Android process alive while the WebView radio is playing in background.
-        try {
-            Intent serviceIntent = new Intent(this, BackgroundPlaybackService.class);
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent);
-            } else {
-                startService(serviceIntent);
+        // Keep the legacy WebView audio fallback alive, but do not create a
+        // duplicate generic notification when a native Radio session survived.
+        if (!isNativeRadioServiceRunning()) {
+            try {
+                Intent serviceIntent = new Intent(this, BackgroundPlaybackService.class);
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent);
+                } else {
+                    startService(serviceIntent);
+                }
+            } catch (Exception ignored) {
             }
-        } catch (Exception ignored) {
         }
 
         IntentFilter radioEvents = new IntentFilter(RadioPlaybackService.ACTION_EVENT);
@@ -180,6 +184,21 @@ public class MainActivity extends Activity {
 
     private void loadHome() {
         webView.loadUrl(HOME);
+    }
+
+    private boolean isNativeRadioServiceRunning() {
+        try {
+            ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (manager == null) return false;
+            for (ActivityManager.RunningServiceInfo service : manager.getRunningServices(Integer.MAX_VALUE)) {
+                if (service.service != null
+                        && RadioPlaybackService.class.getName().equals(service.service.getClassName())) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     private boolean isOnline() {
