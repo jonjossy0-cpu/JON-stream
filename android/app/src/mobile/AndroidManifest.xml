@@ -3,8 +3,7 @@
     <application>
         <activity
             android:name=".MainActivity"
-            android:supportsPictureInPicture="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+            android:supportsPictureInPicture="true" />
         <!-- Mobile flavor only; Android TV manifest and launcher remain untouched. -->
         <activity
             android:name=".NativePlayerActivity"
