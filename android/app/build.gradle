@@ -127,7 +127,8 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         if (!html.contains('id="jonMobileTickerCompositor"')) html = html.replace("</head>", tickerPerfStyle + "</head>")
 
         def mobileLinks = ''
-        // The shared source HTML already owns the fullscreen ticker. Do not load a second Mobile copy.\n        if (!html.contains('id="jonFullscreenNewsTickerStyle"') && !html.contains('href="jon-news-ticker.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-news-ticker.css">\n'
+        // The shared source HTML already owns the fullscreen ticker. Do not load a second Mobile copy.
+        if (!html.contains('id="jonFullscreenNewsTickerStyle"') && !html.contains('href="jon-news-ticker.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-news-ticker.css">\n'
         if (!html.contains('href="jon-sponsor-carousel.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-sponsor-carousel.css">\n'
         if (mobileLinks) html = html.replace("</head>", mobileLinks + "</head>")
 
@@ -135,7 +136,8 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
             throw new GradleException("Expected one HTML closing tag before injecting the mobile news ticker.")
         }
         def mobileScripts = ''
-        // Avoid duplicate ticker DOM, listeners, and scrolling animation in Mobile APK.\n        if (!html.contains('id="jonFullscreenNewsTickerJS"') && !html.contains('src="jon-news-ticker.js"')) mobileScripts += ' <script src="jon-news-ticker.js"></script>\n'
+        // Avoid duplicate ticker DOM, listeners, and scrolling animation in Mobile APK.
+        if (!html.contains('id="jonFullscreenNewsTickerJS"') && !html.contains('src="jon-news-ticker.js"')) mobileScripts += ' <script src="jon-news-ticker.js"></script>\n'
         if (!html.contains('src="jon-sponsor-carousel.js"')) mobileScripts += ' <script src="jon-sponsor-carousel.js"></script>\n'
         if (!html.contains('src="jon-mobile-tv-performance.js"')) mobileScripts += ' <script src="jon-mobile-tv-performance.js"></script>\n'
         if (mobileScripts) html = html.replace("</html>", mobileScripts + "</html>")
