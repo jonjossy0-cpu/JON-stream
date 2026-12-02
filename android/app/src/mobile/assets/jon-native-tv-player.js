@@ -91,9 +91,9 @@
     var wasPaused=state.paused;
     Object.keys(state).forEach(function(k){ if(Object.prototype.hasOwnProperty.call(p,k))state[k]=p[k]; });
     if(p.event==="ready"){
-      state.readyState=4; state.paused=false; state.error=null;
-      emit("loadedmetadata"); emit("play"); emit("playing");
-      if(typeof window.setTVConnected==="function")window.setTVConnected();
+      state.readyState=4; state.paused=!!p.paused; state.error=null;
+      emit("loadedmetadata");
+      if(!state.paused){emit("play");emit("playing");if(typeof window.setTVConnected==="function")window.setTVConnected();}
       if(typeof window.populateTVQualitySelect==="function")window.populateTVQualitySelect();
     } else if(p.event==="playing"){
       state.paused=false; state.readyState=Math.max(2,state.readyState); state.error=null;
