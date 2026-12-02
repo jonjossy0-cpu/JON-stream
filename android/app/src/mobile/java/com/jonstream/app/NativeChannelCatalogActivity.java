@@ -176,13 +176,11 @@ public final class NativeChannelCatalogActivity extends Activity {
         return result;
     }
 
-    private void renderRows() {
-        if (list == null) return;
-        list.removeAllViews();
+    private List<JSONObject> getVisibleRows() {
+        List<JSONObject> visible = new ArrayList<>();
         String query = search == null ? "" : search.getText().toString().trim().toLowerCase();
         String country = countryFilter == null || countryFilter.getSelectedItem() == null
                 ? "All countries" : String.valueOf(countryFilter.getSelectedItem());
-        int shown = 0;
 
         for (JSONObject item : rows) {
             String name = item.optString("name", "").trim();
@@ -196,11 +194,23 @@ public final class NativeChannelCatalogActivity extends Activity {
             if (!query.isEmpty() && !(name + " " + meta).toLowerCase().contains(query)) continue;
             if (KIND_TV.equals(kind) && !"All countries".equals(country)
                     && !item.optString("country", "").toLowerCase().contains(country.toLowerCase())) continue;
-            list.addView(buildRow(item, key, meta));
-            shown++;
+            visible.add(item);
+        }
+        return visible;
+    }
+
+    private void renderRows() {
+        if (list == null) return;
+        list.removeAllViews();
+        List<JSONObject> visible = getVisibleRows();
+        for (JSONObject item : visible) {
+            String meta = KIND_TV.equals(kind)
+                    ? item.optString("country", "") + " • " + item.optString("group", "TV Channel")
+                    : "Live Radio";
+            list.addView(buildRow(item, favoriteKey(item), meta));
         }
 
-        if (shown == 0) {
+        if (visible.isEmpty()) {
             TextView empty = text(favoritesOnly ? "No saved favorites yet." : "No matching items found.", 13, MUTED, false);
             empty.setGravity(Gravity.CENTER);
             empty.setPadding(dp(16), dp(36), dp(16), dp(36));
@@ -269,7 +279,7 @@ public final class NativeChannelCatalogActivity extends Activity {
 
             // One logical channel/station is one queue item. Backup URLs stay
             // attached to that item and are never exposed as Previous/Next entries.
-            for (JSONObject row : rows) {
+            for (JSONObject row : getVisibleRows()) {
                 if (row == null || "premium".equalsIgnoreCase(row.optString("accessTier", "free"))) continue;
                 String name = row.optString("name", "").trim();
                 if (name.isEmpty()) continue;
