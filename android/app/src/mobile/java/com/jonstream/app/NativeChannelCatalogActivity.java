@@ -254,6 +254,13 @@ public final class NativeChannelCatalogActivity extends Activity {
     }
 
     private void openPlayer(JSONObject item) {
+        // Fail closed until native Firebase auth + Premium entitlement checks are wired.
+        if ("premium".equalsIgnoreCase(item.optString("accessTier", "free"))) {
+            android.widget.Toast.makeText(this,
+                    "Premium sign-in and entitlement checks are not connected in this Preview.",
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
         try {
             JSONArray sources = new JSONArray();
             addSource(sources, item.optString("url", ""));
