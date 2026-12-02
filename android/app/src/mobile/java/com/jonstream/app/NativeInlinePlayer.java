@@ -13,6 +13,11 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.TrackGroup;
+import androidx.media3.common.Format;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -22,6 +27,10 @@ import androidx.media3.ui.PlayerView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.TreeSet;
 
 /** Mobile-only inline Media3 surface. The WebView remains above it for JON UI controls. */
 final class NativeInlinePlayer {
@@ -157,6 +166,89 @@ final class NativeInlinePlayer {
         else if ("fill".equals(fit)) playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FILL);
         else playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
     }
+
+    String getTrackOptions(int trackType) {
+        JSONArray options = new JSONArray();
+        if (player == null) return options.toString();
+        int optionIndex = 0;
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != trackType) continue;
+            for (int i = 0; i < group.length; i++) {
+                if (!group.isTrackSupported(i)) continue;
+                Format format = group.getTrackFormat(i);
+                String label = format.label;
+                if (label == null || label.trim().isEmpty()) label = format.language;
+                if (label == null || label.trim().isEmpty()) {
+                    if (trackType == C.TRACK_TYPE_VIDEO && format.height > 0) label = format.height + "p";
+                    else label = "Track " + (optionIndex + 1);
+                }
+                JSONObject item = new JSONObject();
+                try { item.put("index", optionIndex); item.put("label", label); item.put("height", format.height); }
+                catch (Exception ignored) {}
+                options.put(item);
+                optionIndex++;
+            }
+        }
+        return options.toString();
+    }
+
+    void selectTrack(int trackType, int optionIndex) {
+        if (player == null) return;
+        if (optionIndex < 0) {
+            TrackSelectionParameters.Builder reset = player.getTrackSelectionParameters().buildUpon()
+                    .clearOverridesOfType(trackType);
+            if (trackType == C.TRACK_TYPE_TEXT) reset.setTrackTypeDisabled(trackType, true);
+            else reset.setTrackTypeDisabled(trackType, false);
+            player.setTrackSelectionParameters(reset.build());
+            return;
+        }
+        int current = 0;
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != trackType) continue;
+            for (int i = 0; i < group.length; i++) {
+                if (!group.isTrackSupported(i)) continue;
+                if (current++ == optionIndex) {
+                    TrackGroup mediaGroup = group.getMediaTrackGroup();
+                    TrackSelectionOverride override = new TrackSelectionOverride(mediaGroup, i);
+                    player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                            .clearOverridesOfType(trackType)
+                            .setTrackTypeDisabled(trackType, false)
+                            .addOverride(override).build());
+                    return;
+                }
+            }
+        }
+    }
+
+    String getVideoQualities() {
+        TreeSet<Integer> heights = new TreeSet<>();
+        if (player != null) {
+            for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+                if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
+                for (int i = 0; i < group.length; i++) {
+                    if (group.isTrackSupported(i) && group.getTrackFormat(i).height > 0) heights.add(group.getTrackFormat(i).height);
+                }
+            }
+        }
+        JSONArray result = new JSONArray();
+        for (Integer height : heights) {
+            JSONObject item = new JSONObject();
+            try { item.put("height", height); item.put("label", height + "p"); }
+            catch (Exception ignored) {}
+            result.put(item);
+        }
+        return result.toString();
+    }
+
+    void setVideoQualityHeight(int height) {
+        if (player == null) return;
+        int limit = height <= 0 ? Integer.MAX_VALUE : height;
+        TrackSelectionParameters parameters = player.getTrackSelectionParameters().buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                .setMaxVideoSize(Integer.MAX_VALUE, limit).build();
+        player.setTrackSelectionParameters(parameters);
+    }
+
     void release() { releasePlayer(); }
     private void releasePlayer() {
         if (playerView != null) playerView.setPlayer(null);
