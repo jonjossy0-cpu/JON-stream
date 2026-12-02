@@ -71,7 +71,7 @@
   if(typeof tvStatus==="function")tvStatus("🟢 Connected");
   if(typeof tvDiag==="function")tvDiag("diagSource","Native Media3");
   syncNativeTracks();
-  if(typeof updateTVDiagnostics==="function")updateTVDiagnostics();
+  syncNativeDiagnostics();
  };
  window.__jonNativePlayingChanged=function(playing){
   const b=document.getElementById("tvPlayPauseBtn"),f=document.getElementById("tvFullscreenPlay");
