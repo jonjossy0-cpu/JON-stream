@@ -7500,6 +7500,14 @@ body.jon-native-playing.jon-native-fullscreen{
   visibility:visible!important;
   z-index:100000!important;
 }
+/* Suppress unrelated centered dialogs and home panels while the native player owns the screen. */
+body.jon-native-playing.jon-native-fullscreen #jonAdvancedDialogRoot,
+body.jon-native-playing.jon-native-fullscreen #jonParentalModal,
+body.jon-native-playing.jon-native-fullscreen #jonFeaturePanel{
+  display:none!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
 </style>
 
 </body>
