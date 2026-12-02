@@ -237,6 +237,13 @@ public final class NativeMediaPlayerActivity extends Activity {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        // Video should not continue as audio when its native TV screen is backgrounded.
+        if (!radio && controller != null && controller.isPlaying()) controller.pause();
+    }
+
+    @Override
     public void onBackPressed() {
         if (!radio && controller != null) {
             controller.stop();
