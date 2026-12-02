@@ -2486,6 +2486,11 @@ let favorites=JSON.parse(localStorage.getItem("jonRadioFavorites")||"[]");
 
 function loadRadioCurrentSource(){
  if(radioPremiumHls){try{radioPremiumHls.destroy()}catch(_){}radioPremiumHls=null}
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.stopRadio==="function"){
+  try{window.JONNativePlayer.stopRadio()}catch(_){}
+ }
+ window.__jonNativeRadioActive=false;
+ window.__jonNativeRadioPlaying=false;
  radioPlayer.pause();
  radioPlayer.removeAttribute("src");
  radioPlayer.load();
@@ -2503,12 +2508,12 @@ function loadRadioCurrentSource(){
   else if(cleanUrl.endsWith(".aac")) mime="audio/aac";
   else if(cleanUrl.endsWith(".m4a") || cleanUrl.endsWith(".mp4")) mime="audio/mp4";
   else if(cleanUrl.endsWith(".ogg") || cleanUrl.endsWith(".opus")) mime="audio/ogg";
+  window.__jonNativeRadioActive=true;
   const accepted=window.JONNativePlayer.playRadio(
    String(url),String(currentStation.name||"JON Stream Radio"),mime,
    Number.isFinite(radioPlayer.volume)?radioPlayer.volume:0.8
   );
   if(accepted){
-   window.__jonNativeRadioActive=true;
    window.__jonNativeRadioPlaying=false;
    updateRadioTransportButton();
    return null;
@@ -4543,6 +4548,7 @@ window.__jonNativeRadioEvent=function(type,message){
   window.__jonNativeRadioPlaying=true;
   if(radioPerfStartedAt&&!radioPerfFirstPlayingAt)radioPerfFirstPlayingAt=Date.now();
   updateRadioPerformance();
+  startRadioAdvancedMonitoring();
   const box=document.querySelector(".radio-section .player");
   if(box)box.classList.add("jon-radio-playing");
   setRadioAdvancedStatus("🟢 Connected");
