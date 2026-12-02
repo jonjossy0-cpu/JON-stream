@@ -90,6 +90,8 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
     def sponsorCssFile = layout.projectDirectory.file("src/mobile/assets/jon-sponsor-carousel.css")
     def sponsorJsFile = layout.projectDirectory.file("src/mobile/assets/jon-sponsor-carousel.js")
     def frameSamplerJsFile = layout.projectDirectory.file("src/mobile/assets/jon-mobile-frame-sampler.js")
+    def nativeBridgeJsFile = layout.projectDirectory.file("src/mobile/assets/jon-mobile-native-bridge.js")
+    def nativeBridgeCssFile = layout.projectDirectory.file("src/mobile/assets/jon-mobile-native-bridge.css")
     inputs.file(sourceFile)
     inputs.file(sponsorCssFile)
     inputs.file(sponsorJsFile)
@@ -98,7 +100,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
 
     doLast {
         def html = sourceFile.asFile.getText("UTF-8")
-        if (!sponsorCssFile.asFile.isFile() || !sponsorJsFile.asFile.isFile() || !frameSamplerJsFile.asFile.isFile()) {
+        if (!sponsorCssFile.asFile.isFile() || !sponsorJsFile.asFile.isFile() || !frameSamplerJsFile.asFile.isFile() || !nativeBridgeJsFile.asFile.isFile() || !nativeBridgeCssFile.asFile.isFile()) {
             throw new GradleException("Missing Mobile APK sponsor carousel or frame sampler assets.")
         }
         if (html.contains("jon-sponsor-carousel.js") || html.contains("jon-sponsor-carousel.css")) {
@@ -132,6 +134,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         def mobileLinks = ''
         if (!html.contains('href="jon-news-ticker.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-news-ticker.css">\n'
         if (!html.contains('href="jon-sponsor-carousel.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-sponsor-carousel.css">\n'
+        if (!html.contains('href="jon-mobile-native-bridge.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-mobile-native-bridge.css">\\n'
         if (mobileLinks) html = html.replace("</head>", mobileLinks + "</head>")
 
         if (html.count("</html>") != 1) {
