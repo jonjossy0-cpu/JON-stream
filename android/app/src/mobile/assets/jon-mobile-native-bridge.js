@@ -117,6 +117,8 @@
   requestAnimationFrame(bounds);
   setTimeout(bounds,80);
  };
+ const originalLatencyMode=window.setTVLatencyMode;
+ window.setTVLatencyMode=function(mode){if(active)bridge.setLatencyMode(String(mode));return originalLatencyMode&&originalLatencyMode.apply(this,arguments);};
  const originalPopulateQuality=window.populateTVQualitySelect;
  window.populateTVQualitySelect=function(){if(active){syncNativeTracks();return;}return originalPopulateQuality&&originalPopulateQuality.apply(this,arguments);};
  const originalSetQuality=window.setTVManualQuality;
