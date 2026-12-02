@@ -38,6 +38,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.video.VideoFrameMetadataListener;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import android.media.MediaFormat;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -207,6 +208,10 @@ public class MainActivity extends Activity {
                     @Override public void onIsPlayingChanged(boolean playing){sendNativeEvent(playing?"playing":"paused",null);}
                     @Override public void onPlayerError(PlaybackException error){sendNativeEvent("error",error.getMessage());}
                     @Override public void onTracksChanged(Tracks tracks){publishNativeTracks(tracks);}
+                    @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize size){applyNativeFit();}
+                });
+                nativePlayer.addAnalyticsListener(new AnalyticsListener(){
+                    @Override public void onDroppedVideoFrames(AnalyticsListener.EventTime eventTime,int droppedFrames,long elapsedMs){nativeDroppedFrames+=droppedFrames;}
                 });
                 nativePlayer.setVideoFrameMetadataListener(new VideoFrameMetadataListener(){
                     @Override public void onVideoFrameAboutToBeRendered(long presentationTimeUs,long releaseTimeNs,androidx.media3.common.Format format,MediaFormat mediaFormat){nativeRenderedFrames++;}
