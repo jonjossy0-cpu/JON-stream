@@ -262,40 +262,67 @@ public final class NativeChannelCatalogActivity extends Activity {
             return;
         }
         try {
-            JSONArray sources = new JSONArray();
+            JSONArray queue = new JSONArray();
+            int selectedIndex = -1;
+            String selectedKey = favoriteKey(item);
             boolean[] cleartextSkipped = new boolean[]{false};
-            addSource(sources, item.optString("url", ""), cleartextSkipped);
-            if (KIND_TV.equals(kind)) {
-                // Match the existing web player's backup-source precedence:
-                // backupUrls, otherwise backupStreams, otherwise backupUrl.
-                JSONArray backups = item.optJSONArray("backupUrls");
-                if (backups == null) backups = item.optJSONArray("backupStreams");
-                if (backups != null) {
-                    addSources(sources, backups, cleartextSkipped);
-                } else {
-                    addSource(sources, item.optString("backupUrl", ""), cleartextSkipped);
+
+            // One logical channel/station is one queue item. Backup URLs stay
+            // attached to that item and are never exposed as Previous/Next entries.
+            for (JSONObject row : rows) {
+                if (row == null || "premium".equalsIgnoreCase(row.optString("accessTier", "free"))) continue;
+                String name = row.optString("name", "").trim();
+                if (name.isEmpty()) continue;
+
+                JSONArray sources = new JSONArray();
+                addSource(sources, row.optString("url", ""), cleartextSkipped);
+                if (KIND_TV.equals(kind)) {
+                    JSONArray backups = row.optJSONArray("backupUrls");
+                    if (backups == null) backups = row.optJSONArray("backupStreams");
+                    if (backups != null) {
+                        addSources(sources, backups, cleartextSkipped);
+                    } else {
+                        addSource(sources, row.optString("backupUrl", ""), cleartextSkipped);
+                    }
                 }
+
+                if (sources.length() == 0) continue;
+                JSONObject queueItem = new JSONObject();
+                queueItem.put("name", name);
+                queueItem.put("logo", row.optString("logo", ""));
+                queueItem.put("url", sources.getJSONObject(0).optString("url", ""));
+                JSONArray backups = new JSONArray();
+                for (int i = 1; i < sources.length(); i++) {
+                    backups.put(sources.getJSONObject(i).optString("url", ""));
+                }
+                queueItem.put("backups", backups);
+
+                if (favoriteKey(row).equals(selectedKey)) selectedIndex = queue.length();
+                queue.put(queueItem);
             }
-            if (sources.length() == 0) {
+
+            if (selectedIndex < 0) {
                 android.widget.Toast.makeText(this,
                         cleartextSkipped[0]
-                                ? "This channel only has HTTP sources. Native Preview requires HTTPS for secure playback."
+                                ? "This channel has no HTTPS source available in Native Preview."
                                 : "No valid stream source is available.",
                         android.widget.Toast.LENGTH_LONG).show();
                 return;
             }
+
             if (cleartextSkipped[0]) {
                 android.widget.Toast.makeText(this,
-                        "Some HTTP backup sources are unavailable under Android's network security policy.",
+                        "Some HTTP sources are unavailable under Android's network security policy.",
                         android.widget.Toast.LENGTH_LONG).show();
             }
+
             Intent intent = new Intent(this, NativeMediaPlayerActivity.class);
             intent.putExtra(NativeMediaPlayerActivity.EXTRA_KIND, kind);
-            intent.putExtra(NativeMediaPlayerActivity.EXTRA_TITLE, item.optString("name", "JON Stream"));
-            intent.putExtra(NativeMediaPlayerActivity.EXTRA_LOGO, item.optString("logo", ""));
-            intent.putExtra(NativeMediaPlayerActivity.EXTRA_SOURCES, sources.toString());
+            intent.putExtra(NativeMediaPlayerActivity.EXTRA_QUEUE, queue.toString());
+            intent.putExtra(NativeMediaPlayerActivity.EXTRA_QUEUE_INDEX, selectedIndex);
             startActivity(intent);
         } catch (Exception ignored) {
+            android.widget.Toast.makeText(this, "Could not prepare the channel queue.", android.widget.Toast.LENGTH_LONG).show();
         }
     }
 
