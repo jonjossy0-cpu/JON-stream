@@ -1,6 +1,7 @@
 package com.jonstream.app;
 
 import android.content.Context;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 
