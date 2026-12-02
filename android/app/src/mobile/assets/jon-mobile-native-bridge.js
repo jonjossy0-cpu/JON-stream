@@ -121,10 +121,11 @@
  window.toggleTVMute=function(){
   if(!active)return originalMute&&originalMute.apply(this,arguments);
   muted=!muted;bridge.setMuted(muted);
-  const b=document.getElementById("tvFullscreenMute");if(b)b.textContent=muted?"🔇 Muted":"🔊 Sound";
+  const b=document.getElementById("tvFullscreenMute"),m=document.querySelector(".jon-volume-icon");
+  if(b)b.textContent=muted?"🔇 Muted":"🔊 Sound";if(m)m.textContent=muted?"🔇":"🔊";
  };
  const originalVolume=window.setTVVolume;
- window.setTVVolume=function(value){if(active){const n=Math.max(0,Math.min(1,Number(value)||0));muted=n===0;bridge.setVolume(n);const m=document.getElementById("tvFullscreenMute");if(m)m.textContent=muted?"🔇 Muted":"🔊 Sound";return;}return originalVolume&&originalVolume.apply(this,arguments);};
+ window.setTVVolume=function(value){if(active){const n=Math.max(0,Math.min(1,Number(value)||0));muted=n===0;bridge.setVolume(n);const m=document.getElementById("tvFullscreenMute"),i=document.querySelector(".jon-volume-icon");if(m)m.textContent=muted?"🔇 Muted":"🔊 Sound";if(i)i.textContent=muted?"🔇":"🔊";return;}return originalVolume&&originalVolume.apply(this,arguments);};
  const originalSpeed=window.setTVSpeed;
  window.setTVSpeed=function(value){if(active){bridge.setSpeed(Number(value));return;}return originalSpeed&&originalSpeed.apply(this,arguments);};
  const originalFit=window.setTVFit;
