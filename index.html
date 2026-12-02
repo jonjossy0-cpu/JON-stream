@@ -4203,6 +4203,48 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
    if(gateway&&gateway!==source){/* gateway already applied */}
    else{tvStatus("⚠️ "+kind.toUpperCase()+" needs an HLS/HTTP gateway on Android/WebView");tvDiag("diagSource",kind.toUpperCase()+" — gateway required");return}
  }
+
+ // Native Media3 is used only for formats whose complete primary/backup chain
+ // can be represented safely. All existing entitlement/parental checks above
+ // remain authoritative; unsupported streams keep using the compatibility player.
+ const nativeBypassOnce=window.__jonNativeBypassOnce===true;
+ if(nativeBypassOnce)window.__jonNativeBypassOnce=false;
+ if(!nativeBypassOnce&&window.JONNativePlayer&&typeof window.JONNativePlayer.open==="function"){
+  const nativeCandidates=[{url:source,kind}];
+  tvSourceList.slice(tvSourceIndex+1).forEach(candidate=>nativeCandidates.push({url:candidate,kind:jonStreamKind(candidate)}));
+  const nativeSources=[];
+  let nativeEligible=nativeCandidates.length>0;
+  nativeCandidates.forEach(candidate=>{
+   const candidateUrl=jonNormalizeStreamUrl(candidate.url);
+   let mimeType="";
+   if(candidate.kind==="hls")mimeType="application/x-mpegURL";
+   else if(candidate.kind==="dash")mimeType="application/dash+xml";
+   else if(candidate.kind==="ts")mimeType="video/mp2t";
+   else if(candidate.kind==="media"&&/\\.mp4(?:$|[?#])/i.test(candidateUrl))mimeType="video/mp4";
+   else if(candidate.kind==="media"&&/\\.webm(?:$|[?#])/i.test(candidateUrl))mimeType="video/webm";
+   if(!candidateUrl||!/^https:\\/\\//i.test(candidateUrl)||!mimeType){nativeEligible=false;return}
+   nativeSources.push({url:candidateUrl,mimeType});
+  });
+  if(nativeEligible&&nativeSources.length===nativeCandidates.length){
+   cleanupPreviousTV();
+   const nativePayload=JSON.stringify({
+    title:String(name||currentTV.name||"JON Stream"),
+    sources:nativeSources,
+    fallbackUrl:String(currentTV.url||url||""),
+    fallbackName:String(currentTV.name||name||"TV Channel"),
+    fallbackIndex:Number.isInteger(currentTVIndex)?currentTVIndex:index,
+    fallbackSourceIndex:tvSourceIndex,
+    resetRetry:!!resetRetry,
+    navigationAttempt:!!navigationAttempt
+   });
+   if(window.JONNativePlayer.open(nativePayload)){
+    tvStatus("▶ Opening native player...");
+    tvDiag("diagSource","Native Media3");
+    return;
+   }
+  }
+ }
+
  tvStartupTimer=setTimeout(()=>{
   if(!currentTV||startupAttemptId!==tvPlayAttemptId||tvUserPaused)return;
   if(tvPlayer.paused&&tvPlayer.readyState>=2){tvNeedTapToPlay();return}
