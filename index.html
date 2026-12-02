@@ -6115,7 +6115,7 @@ if(authPanel){
   if(fsPlay)fsPlay.textContent=video.paused?"▶ Play":"⏸ Pause";
   if(fsMute)fsMute.textContent=(video.muted||video.volume===0)?"🔇 Muted":"🔊 Sound";
   if(fsFit&&fit)fsFit.value=fit.value||"contain";
-  const fullscreenActive=!!(frame&&(document.fullscreenElement===frame||document.webkitFullscreenElement===frame));
+  const fullscreenActive=!!(frame&&(document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen")));
   if(fsToggle)fsToggle.textContent=fullscreenActive?"⛶ Exit":"⛶ Fullscreen";
   const mainQuality=document.getElementById("tvQualitySelect");
   if(fsQuality&&mainQuality){
@@ -6140,7 +6140,7 @@ if(authPanel){
    else{clearTimeout(overlayTimer);frame.classList.add("tv-controls-hidden");}
   });
   frame.addEventListener("keydown",showOverlay);
-  function updateFullscreenMode(){const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame;video.controls=false;frame.classList.remove("tv-controls-hidden");syncFullscreenControls();clearTimeout(overlayTimer);showOverlay()}
+  function updateFullscreenMode(){const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen");video.controls=false;frame.classList.remove("tv-controls-hidden");syncFullscreenControls();clearTimeout(overlayTimer);showOverlay()}
   updateFullscreenMode();
   document.addEventListener("fullscreenchange",updateFullscreenMode);
   document.addEventListener("webkitfullscreenchange",updateFullscreenMode);
@@ -6294,7 +6294,7 @@ if(authPanel){
  let settings={enabled:false,text:"",logoUrl:"",speed:"5m"};
  function validUrl(value){try{const u=new URL(value);return u.protocol==="https:"||u.protocol==="http:"}catch(_){return false}}
  function render(){
-  const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame;
+  const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen");
   const text=String(settings.text||"").trim();
   const show=!!(active&&settings.enabled&&text);
   bar.classList.toggle("jon-ticker-visible",show);
@@ -6312,6 +6312,7 @@ if(authPanel){
  window.addEventListener("jon-firebase-data",event=>update(event.detail));
  document.addEventListener("fullscreenchange",render);
  document.addEventListener("webkitfullscreenchange",render);
+ document.addEventListener("jon-native-fullscreen-change",render);
  window.addEventListener("jon-tv-channel-changed",render);
  if(window.__JON_FIREBASE_DATA)update(window.__JON_FIREBASE_DATA);else render();
 })();
@@ -6348,7 +6349,7 @@ if(authPanel){
  frame.appendChild(box);
  const PHOTO_MS=10000,CYCLE_MS=600000;
  let settings={enabled:false,photos:[]},index=0,photoTimer=null,cycleTimer=null,active=false,token=0;
- const isFullscreen=()=>document.fullscreenElement===frame||document.webkitFullscreenElement===frame;
+ const isFullscreen=()=>document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen");
  function cleanPhotos(value){
   if(!Array.isArray(value))return [];
   const result=[];
@@ -6418,6 +6419,7 @@ if(authPanel){
  window.addEventListener("jon-firebase-data",event=>update(event.detail));
  document.addEventListener("fullscreenchange",()=>isFullscreen()?startCycle():stop());
  document.addEventListener("webkitfullscreenchange",()=>isFullscreen()?startCycle():stop());
+ document.addEventListener("jon-native-fullscreen-change",()=>isFullscreen()?startCycle():stop());
  if(window.__JON_FIREBASE_DATA)update(window.__JON_FIREBASE_DATA);
 })();
 </script>
@@ -7428,6 +7430,43 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 .jonMediaHeroFrame.jon-media-photo-fullscreen .jonMediaHeroShade{inset:0 !important}
 .jonMediaHeroFrame.jon-media-photo-fullscreen::before,
 .jonMediaHeroFrame.jon-media-photo-fullscreen::after{border:0 !important;box-shadow:none !important}
+</style>
+
+
+<style id="jonNativePlayerVisualParityFix">
+/* Mobile Native Media3 video cut-out: let the TextureView below WebView show through. */
+body.jon-native-playing{background:transparent!important}
+body.jon-native-playing #tvPlayerBox{
+ background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+}
+body.jon-native-playing #tvVideoFrame,
+body.jon-native-playing #tvPlayerBox .tv-video-frame{
+ background:transparent!important;
+}
+/* Treat native fullscreen exactly like the previous browser fullscreen layout. */
+#tvVideoFrame.jon-native-fullscreen{
+ position:fixed!important;inset:0!important;z-index:99999!important;
+ width:100vw!important;height:100vh!important;height:100dvh!important;
+ max-height:100vh!important;max-height:100dvh!important;min-height:100vh!important;min-height:100dvh!important;
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+ overflow:hidden!important;background:#000!important;isolation:isolate;
+}
+#tvVideoFrame.jon-native-fullscreen #tvPlayer{
+ width:100%!important;height:100%!important;max-height:100%!important;
+ object-fit:contain!important;background:transparent!important;opacity:0!important;
+}
+#tvVideoFrame.jon-native-fullscreen .tv-fullscreen-overlay{display:flex!important;opacity:1}
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-overlay{
+ opacity:1;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.42),transparent 32%);
+}
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-brand,
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-status,
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-bottom{
+ opacity:0;pointer-events:none;transition:opacity .25s;
+}
+#tvVideoFrame.jon-native-fullscreen .tv-fullscreen-brand{opacity:1;transition:opacity .25s}
 </style>
 
 </body>
