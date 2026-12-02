@@ -2,6 +2,7 @@ package com.jonstream.app;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.graphics.Color;
 import android.content.Intent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -30,6 +31,7 @@ import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private NativeInlinePlayer nativeInlinePlayer;
     private FrameLayout root;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
@@ -94,7 +96,10 @@ public class MainActivity extends Activity {
 
         root = new FrameLayout(this);
         root.setKeepScreenOn(true);
+        nativeInlinePlayer = new NativeInlinePlayer(this);
+        root.addView(nativeInlinePlayer.getView(), 0, new FrameLayout.LayoutParams(1, 1));
         webView = new WebView(this);
+        webView.setBackgroundColor(Color.TRANSPARENT);
         webView.setKeepScreenOn(true);
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
@@ -464,21 +469,13 @@ public class MainActivity extends Activity {
                 boolean resetRetry = data.optBoolean("resetRetry", true);
                 boolean navigation = data.optBoolean("navigationAttempt", false);
 
-                Intent intent = new Intent(MainActivity.this, NativePlayerActivity.class);
-                intent.putExtra(NativePlayerActivity.EXTRA_SOURCES_JSON, safeSources.toString());
-                intent.putExtra(NativePlayerActivity.EXTRA_TITLE, title);
-                intent.putExtra(NativePlayerActivity.EXTRA_FALLBACK_URL, fallbackUrl);
-                intent.putExtra(NativePlayerActivity.EXTRA_FALLBACK_NAME, fallbackName);
-                intent.putExtra(NativePlayerActivity.EXTRA_FALLBACK_INDEX, fallbackIndex);
-                intent.putExtra(NativePlayerActivity.EXTRA_FALLBACK_SOURCE_INDEX, fallbackSourceIndex);
-                intent.putExtra(NativePlayerActivity.EXTRA_FALLBACK_RESET_RETRY, resetRetry);
-                intent.putExtra(NativePlayerActivity.EXTRA_FALLBACK_NAVIGATION, navigation);
-
+                JSONObject inlinePayload = new JSONObject();
+                inlinePayload.put("title", title);
+                inlinePayload.put("sources", safeSources);
                 runOnUiThread(() -> {
                     try {
-                        startActivityForResult(intent, NATIVE_PLAYER_REQUEST);
+                        nativeInlinePlayer.open(inlinePayload.toString());
                     } catch (Exception ignored) {
-                        // If native launch is unavailable, the WebView caller continues with its existing player.
                     }
                 });
                 return true;
@@ -486,6 +483,29 @@ public class MainActivity extends Activity {
                 return false;
             }
         }
+
+        @JavascriptInterface public void setPlayerBounds(float left, float top, float width, float height) {
+            runOnUiThread(() -> {
+                if (nativeInlinePlayer == null || webView == null || root == null) return;
+                float density = getResources().getDisplayMetrics().density;
+                int[] web = new int[2], rootPos = new int[2];
+                webView.getLocationOnScreen(web);
+                root.getLocationOnScreen(rootPos);
+                int x = Math.round(web[0] - rootPos[0] + left * density);
+                int y = Math.round(web[1] - rootPos[1] + top * density);
+                nativeInlinePlayer.setBounds(x, y, Math.max(1, Math.round(width * density)), Math.max(1, Math.round(height * density)));
+            });
+        }
+        @JavascriptInterface public void setPlayerVisible(boolean visible) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setVisible(visible); }); }
+        @JavascriptInterface public void play() { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.play(); }); }
+        @JavascriptInterface public void pause() { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.pause(); }); }
+        @JavascriptInterface public void togglePlay() { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.togglePlay(); }); }
+        @JavascriptInterface public void stop() { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.stop(); }); }
+        @JavascriptInterface public void setMuted(boolean muted) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.mute(muted); }); }
+        @JavascriptInterface public void setVolume(float value) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setVolume(value); }); }
+        @JavascriptInterface public void setSpeed(float value) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setSpeed(value); }); }
+        @JavascriptInterface public void seekBy(float seconds) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.seekBy(Math.round(seconds)); }); }
+        @JavascriptInterface public void setFit(String fit) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setFit(fit); }); }
     }
 
     @Override public void onBackPressed() {
@@ -510,6 +530,7 @@ public class MainActivity extends Activity {
             radioReceiverRegistered = false;
         }
         handler.removeCallbacksAndMessages(null);
+        if (nativeInlinePlayer != null) nativeInlinePlayer.release();
         if(webView!=null){webView.stopLoading();webView.destroy();}
         super.onDestroy();
     }
