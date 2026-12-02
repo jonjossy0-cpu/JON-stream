@@ -29,6 +29,24 @@
   const v=video();if(v){v.style.opacity="";v.style.pointerEvents="";}
   bridge.setPlayerVisible(false);
  };
+ window.__jonNativePlaybackFailed=function(){
+  const cur=window.currentTV;
+  const idx=Number.isInteger(window.currentTVIndex)?window.currentTVIndex:0;
+  const url=cur&&cur.url,name=cur&&cur.name;
+  bridge.stop();
+  window.__jonNativePlaybackStopped();
+  if(url&&typeof window.playTVStream==="function"){
+   window.__jonNativeBypassOnce=true;
+   window.playTVStream(url,name||"TV Channel",idx,0,true,false);
+  }
+ };
+ const originalPlayTV=window.playTVStream;
+ if(typeof originalPlayTV==="function"){
+  window.playTVStream=function(){
+   if(active){bridge.stop();window.__jonNativePlaybackStopped();}
+   return originalPlayTV.apply(this,arguments);
+  };
+ }
  const originalToggle=window.toggleTVPlay;
  window.toggleTVPlay=function(){
   if(!active)return originalToggle&&originalToggle.apply(this,arguments);
