@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - mainv
+      - fix/mobile-7.4-video-performance
 
 permissions:
   contents: read
