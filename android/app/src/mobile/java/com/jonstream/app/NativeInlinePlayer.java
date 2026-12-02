@@ -44,6 +44,7 @@ final class NativeInlinePlayer {
     private int sourceIndex = -1;
     private boolean userPaused;
     private float volume = 1f;
+    private float lastAudibleVolume = 1f;
     private float speed = 1f;
     private boolean muted;
     private String latencyMode = "balanced";
@@ -179,9 +180,18 @@ final class NativeInlinePlayer {
     void pause() { userPaused = true; if (player != null) player.pause(); }
     void togglePlay() { if (player == null) return; if (player.isPlaying()) pause(); else play(); }
     void stop() { userPaused = true; releasePlayer(); container.setVisibility(View.GONE); }
-    void mute(boolean value) { muted = value; applyVolume(); }
+    void mute(boolean value) {
+        muted = value;
+        if (!muted && volume <= 0f) volume = lastAudibleVolume;
+        applyVolume();
+    }
     boolean isMuted() { return muted; }
-    void setVolume(float value) { volume = Math.max(0f, Math.min(1f, value)); muted = volume == 0f; applyVolume(); }
+    void setVolume(float value) {
+        volume = Math.max(0f, Math.min(1f, value));
+        if (volume > 0f) lastAudibleVolume = volume;
+        muted = volume == 0f;
+        applyVolume();
+    }
     private void applyVolume() { if (player != null) player.setVolume(muted ? 0f : volume); }
     void setSpeed(float value) { speed = Math.max(0.25f, Math.min(4f, value)); if (player != null) player.setPlaybackSpeed(speed); }
     void setLatencyMode(String mode) {
