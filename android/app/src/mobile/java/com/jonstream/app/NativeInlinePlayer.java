@@ -107,6 +107,8 @@ final class NativeInlinePlayer {
     private void playSource(int index) {
         if (index < 0 || index >= sources.length()) {
             releasePlayer();
+            container.setVisibility(View.GONE);
+            if (context instanceof MainActivity) ((MainActivity) context).onNativePlaybackFailed();
             return;
         }
         sourceIndex = index;
