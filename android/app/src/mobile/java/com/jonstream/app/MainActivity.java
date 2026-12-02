@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
     private String nativeFit = "contain";
     private float nativeVolume = 1f;
     private boolean nativeMuted = false;
+    private final Runnable nativeProgressRunnable = new Runnable(){@Override public void run(){if(nativePlayer!=null){sendNativeEvent("progress",null);handler.postDelayed(this,1000);}}};
     private FrameLayout root;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
@@ -223,12 +224,15 @@ public class MainActivity extends Activity {
             MediaItem.Builder item=new MediaItem.Builder().setUri(Uri.parse(url));
             if("hls".equals(kind))item.setMimeType(MimeTypes.APPLICATION_M3U8);
             else if("dash".equals(kind))item.setMimeType(MimeTypes.APPLICATION_MPD);
+            handler.removeCallbacks(nativeProgressRunnable);
             nativePlayer.setMediaItem(item.build());nativePlayer.prepare();nativePlayer.play();
+            handler.postDelayed(nativeProgressRunnable,1000);
             sendNativeEvent("buffering",null);
         } catch(Exception error){sendNativeEvent("error",error.getMessage());}
     }
 
     private void stopNativeTV(){
+        handler.removeCallbacks(nativeProgressRunnable);
         if(nativePlayer!=null)try{nativePlayer.stop();nativePlayer.clearMediaItems();}catch(Exception ignored){}
         if(nativeVideoView!=null)nativeVideoView.setVisibility(View.GONE);
         nativeVideoTracks.clear();
