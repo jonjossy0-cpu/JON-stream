@@ -495,6 +495,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String getTrackOptions(int trackType) {
             return nativeInlinePlayer == null ? "[]" : nativeInlinePlayer.getTrackOptions(trackType);
         }
+        @JavascriptInterface public String getDiagnostics() {
+            return nativeInlinePlayer == null ? "{}" : nativeInlinePlayer.getDiagnostics();
+        }
         @JavascriptInterface public String getVideoQualities() {
             return nativeInlinePlayer == null ? "[]" : nativeInlinePlayer.getVideoQualities();
         }
