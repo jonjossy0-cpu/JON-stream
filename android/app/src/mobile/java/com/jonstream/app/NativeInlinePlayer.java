@@ -141,6 +141,7 @@ final class NativeInlinePlayer {
         if (!userPaused) player.play();
     }
 
+    boolean isPlaying() { return player != null && player.isPlaying(); }
     void play() { userPaused = false; if (player != null) player.play(); }
     void pause() { userPaused = true; if (player != null) player.pause(); }
     void togglePlay() { if (player == null) return; if (player.isPlaying()) pause(); else play(); }
