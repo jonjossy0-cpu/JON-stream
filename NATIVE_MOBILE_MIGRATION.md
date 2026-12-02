@@ -1,0 +1,37 @@
+# JON Stream Mobile 7.4 — Native Android Migration
+
+## Safety boundary
+- This work is isolated to `preview/mobile-7.4-native-foundation`.
+- `mainv`, Production, Android TV APK 8.0, Firebase configuration/data, backend APIs, payment flows, and release signing are out of scope.
+- Existing WebView Mobile 7.4 remains the fallback until feature parity and device testing are complete.
+- Auto Quality behavior and stream-selection policy must not be changed during the player migration.
+
+## Source inventory (2026-12-02)
+- Mobile flavor currently launches `MainActivity.java`, a WebView shell loading the packaged `index.html`.
+- Mobile-only assets inject the news ticker, sponsor carousel, and frame sampler into the WebView page.
+- The shared manifest declares a foreground service, but the current `BackgroundPlaybackService` only posts a notification; it does not own an audio player or MediaSession.
+- Android TV has a separate source set and its own `MainActivity.java`.
+- The Kotlin `MainActivity.kt` found in the repository is nested under a non-standard `res/values/java` path and is not the active Mobile launcher.
+
+## Target architecture
+1. Native playback: AndroidX Media3 ExoPlayer for HLS and DASH video, with native PlayerView as the first isolated playback surface.
+2. Native radio: MediaSessionService-owned audio player, notification/media controls, audio focus, and lifecycle handling.
+3. Native app shell: Kotlin + Jetpack Compose for navigation, channel list, fullscreen controls, settings and overlays.
+4. Native overlays: news ticker, sponsor carousel and background-image presentation rendered independently of the video playback surface.
+5. WebView bridge: retained only for selected web-only surfaces (initially Inbox or other modules that need it), not for the TV video renderer.
+6. Existing backend contracts: preserve channel metadata, stream fallbacks, Premium entitlement checks, login/payment behavior and Firebase read patterns.
+
+## Migration stages
+- Stage A (this branch): add Mobile-only Media3 dependencies and an isolated native playback Activity. Do not route existing users into it yet.
+- Stage B: map the current channel/stream contract, including HLS/DASH MIME types, backup URLs, Auto Quality, Premium gating and error/fallback behavior.
+- Stage C: connect a Preview-only channel selection path to native playback; compare playback, rotation, controls and reconnect behavior against the existing APK.
+- Stage D: migrate radio to MediaSessionService and verify background/lock-screen behavior.
+- Stage E: migrate app shell and overlays in independent pieces, retaining WebView only where needed.
+- Stage F: feature-parity regression testing and real-device performance tests before any production decision.
+
+## Acceptance gates
+- Debug build must compile for Mobile and TV flavors.
+- TV source and APK behavior must remain unchanged.
+- Native playback must be tested on the user's Android device with multiple real channel URLs and network conditions.
+- No Firebase quota-consuming tests or production writes.
+- A successful build is not evidence that playback lag is fixed.
