@@ -43,3 +43,11 @@
 - The public API request is still not called by the shell. It performs one public app-data request only when a future native screen explicitly asks the repository to load; there is no timer or background polling.
 - `NativePlaybackService` and `NativePlaybackConnection` establish the shared Media3 session/controller foundation. They are registered but not yet connected to the current launcher or screens. The existing inline TV, separate full-screen TV and Radio paths remain untouched for rollback.
 - The first native shell + catalog repository build passed as a Mobile debug build. The later shared-player service/controller changes are undergoing their own Preview build and are not considered verified until that build succeeds.
+
+## Native catalogue and playback screen status
+- The Preview shell now opens dedicated native TV and Radio catalogue screens. They read only the packaged assets, support local search and favorites, and TV includes a country filter.
+- Selecting an HTTPS TV/Radio source opens the new native playback screen through `NativePlaybackConnection` and the shared `NativePlaybackService`. TV uses `PlayerView`; Radio uses the MediaSession-backed player and can continue after the screen closes. TV pauses when its player screen is backgrounded.
+- TV source ordering is passed as one playlist so the shared service can move to the next backup after a source error.
+- Premium rows fail closed until native Firebase authentication and entitlement verification exist.
+- The app-wide manifest continues to block cleartext traffic. Native playback therefore accepts HTTPS sources only; HTTP-only catalogue entries need a secure source before they can play natively.
+- The native catalogue screen currently shows the 50 bundled TV and 17 bundled Radio entries. The rest of the live admin-managed catalogue is not loaded in this Preview because that API read consumes Firebase quota. Online sync remains disconnected until a quota-safe test is approved.
