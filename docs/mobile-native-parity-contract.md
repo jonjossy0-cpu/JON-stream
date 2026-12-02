@@ -209,3 +209,6 @@ Source-level checks still required:
 - Validate interruption, reconnect, foreground/background, and service recreation behavior.
 
 This change does not activate the native launcher, alter Production or `mainv`, make Firebase/Vercel requests, or change the Android TV flavor. It is not yet approved as a user-facing APK.
+
+
+- Follow-up parity correction: the queue is now built from the same visible list used by the native catalog, so search, country selection, and Favorites filtering determine Previous/Next order. Premium rows remain excluded and fail-closed until native entitlement checks are implemented; exact legacy locked-channel navigation still needs to be restored with verified entitlement state.
