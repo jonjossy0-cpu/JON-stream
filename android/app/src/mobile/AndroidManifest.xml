@@ -10,6 +10,15 @@
             android:exported="false"
             android:screenOrientation="fullSensor"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" />
+        <activity
+            android:name=".NativeChannelCatalogActivity"
+            android:exported="false"
+            android:screenOrientation="fullSensor" />
+        <activity
+            android:name=".NativeMediaPlayerActivity"
+            android:exported="false"
+            android:screenOrientation="fullSensor"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" />
         <!-- Mobile flavor only; Android TV manifest and launcher remain untouched. -->
         <activity
             android:name=".NativePlayerActivity"
