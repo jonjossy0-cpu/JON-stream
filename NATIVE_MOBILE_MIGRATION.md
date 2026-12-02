@@ -14,7 +14,7 @@
 - The Kotlin `MainActivity.kt` found in the repository is nested under a non-standard `res/values/java` path and is not the active Mobile launcher.
 
 ## Target architecture
-1. Native playback: AndroidX Media3 ExoPlayer for HLS and DASH video, with native PlayerView as the first isolated playback surface.
+1. Native playback: AndroidX Media3 ExoPlayer 1.9.4 for HLS and DASH video, with native PlayerView as the first isolated playback surface.
 2. Native radio: MediaSessionService-owned audio player, notification/media controls, audio focus, and lifecycle handling.
 3. Native app shell: Kotlin + Jetpack Compose for navigation, channel list, fullscreen controls, settings and overlays.
 4. Native overlays: news ticker, sponsor carousel and background-image presentation rendered independently of the video playback surface.
@@ -35,3 +35,9 @@
 - Native playback must be tested on the user's Android device with multiple real channel URLs and network conditions.
 - No Firebase quota-consuming tests or production writes.
 - A successful build is not evidence that playback lag is fixed.
+
+
+## Build compatibility correction
+- The first CI build showed Media3 1.11.1 requires compileSdk 36, while this project intentionally remains on compileSdk 35 / AGP 8.7.3.
+- Downgraded the Preview-only Media3 dependency set to 1.9.4 rather than upgrading the Android build toolchain or changing the shared compileSdk/minSdk baseline.
+- Rebuild is required to confirm this dependency version compiles for both flavors.
