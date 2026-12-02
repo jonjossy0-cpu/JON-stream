@@ -53,6 +53,10 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Check Mobile APK performance JavaScript syntax
+        working-directory: android
+        run: node --check app/src/mobile/assets/jon-mobile-tv-performance.js
+
       - name: Build debug APKs
         working-directory: android
         run: gradle :app:assembleMobileDebug
