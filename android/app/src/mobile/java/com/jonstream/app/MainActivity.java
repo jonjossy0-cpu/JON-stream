@@ -2,6 +2,9 @@ package com.jonstream.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -31,6 +34,18 @@ public class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback customViewCallback;
     private WebChromeClient chromeClient;
     private static final int NATIVE_PLAYER_REQUEST = 7401;
+    private boolean radioReceiverRegistered = false;
+    private final BroadcastReceiver radioEventReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (webView == null || intent == null) return;
+            String event = intent.getStringExtra(RadioPlaybackService.EXTRA_EVENT);
+            String error = intent.getStringExtra(RadioPlaybackService.EXTRA_ERROR);
+            if (event == null) return;
+            String script = "if(typeof window.__jonNativeRadioEvent==='function')window.__jonNativeRadioEvent("
+                    + JSONObject.quote(event) + "," + JSONObject.quote(error == null ? "" : error) + ");";
+            webView.post(() -> webView.evaluateJavascript(script, null));
+        }
+    };
     private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";
     private WebViewAssetLoader assetLoader;
     private final StringBuilder numberBuffer = new StringBuilder();
@@ -64,6 +79,14 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) {
         }
+
+        IntentFilter radioEvents = new IntentFilter(RadioPlaybackService.ACTION_EVENT);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(radioEventReceiver, radioEvents, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(radioEventReceiver, radioEvents);
+        }
+        radioReceiverRegistered = true;
 
         root = new FrameLayout(this);
         root.setKeepScreenOn(true);
@@ -306,6 +329,75 @@ public class MainActivity extends Activity {
     }
 
     private final class NativePlayerBridge {
+        private boolean isSafeRadioUrl(String rawUrl) {
+            if (rawUrl == null || rawUrl.length() > 8192) return false;
+            Uri uri = Uri.parse(rawUrl.trim());
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    && uri.getHost() != null && uri.getUserInfo() == null;
+        }
+
+        @JavascriptInterface
+        public boolean playRadio(String url, String title, String mimeType, float volume) {
+            try {
+                if (!isSafeRadioUrl(url)) return false;
+                if (mimeType != null && !mimeType.isEmpty()
+                        && !("application/x-mpegURL".equalsIgnoreCase(mimeType)
+                        || "application/vnd.apple.mpegurl".equalsIgnoreCase(mimeType)
+                        || "audio/mpeg".equalsIgnoreCase(mimeType)
+                        || "audio/aac".equalsIgnoreCase(mimeType)
+                        || "audio/mp4".equalsIgnoreCase(mimeType)
+                        || "audio/ogg".equalsIgnoreCase(mimeType))) return false;
+                Intent intent = new Intent(MainActivity.this, RadioPlaybackService.class);
+                intent.setAction(RadioPlaybackService.ACTION_PLAY);
+                intent.putExtra(RadioPlaybackService.EXTRA_URL, url.trim());
+                intent.putExtra(RadioPlaybackService.EXTRA_TITLE, title == null ? "JON Stream Radio" : title);
+                intent.putExtra(RadioPlaybackService.EXTRA_MIME_TYPE, mimeType == null ? "" : mimeType);
+                intent.putExtra(RadioPlaybackService.EXTRA_VOLUME, Math.max(0f, Math.min(1f, volume)));
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    startForegroundService(intent);
+                } else {
+                    startService(intent);
+                }
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean resumeRadio() {
+            return sendRadioCommand(RadioPlaybackService.ACTION_RESUME, 1f);
+        }
+
+        @JavascriptInterface
+        public boolean pauseRadio() {
+            return sendRadioCommand(RadioPlaybackService.ACTION_PAUSE, 1f);
+        }
+
+        @JavascriptInterface
+        public boolean stopRadio() {
+            return sendRadioCommand(RadioPlaybackService.ACTION_STOP, 1f);
+        }
+
+        @JavascriptInterface
+        public boolean setRadioVolume(float volume) {
+            return sendRadioCommand(RadioPlaybackService.ACTION_SET_VOLUME, volume);
+        }
+
+        private boolean sendRadioCommand(String action, float value) {
+            try {
+                Intent intent = new Intent(MainActivity.this, RadioPlaybackService.class);
+                intent.setAction(action);
+                if (RadioPlaybackService.ACTION_SET_VOLUME.equals(action)) {
+                    intent.putExtra(RadioPlaybackService.EXTRA_VOLUME, Math.max(0f, Math.min(1f, value)));
+                }
+                startService(intent);
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
         @JavascriptInterface
         public boolean open(String payload) {
             try {
@@ -383,6 +475,10 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (radioReceiverRegistered) {
+            try { unregisterReceiver(radioEventReceiver); } catch (Exception ignored) {}
+            radioReceiverRegistered = false;
+        }
         handler.removeCallbacksAndMessages(null);
         if(webView!=null){webView.stopLoading();webView.destroy();}
         super.onDestroy();
