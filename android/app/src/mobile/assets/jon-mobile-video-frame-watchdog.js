@@ -22,7 +22,7 @@
  function isWatching(){
   return active && !video.paused && !video.ended && !video.seeking &&
    video.readyState>=2 && document.visibilityState!=="hidden" &&
-   !!window.currentTV;
+   (typeof currentTV!=="undefined" && !!currentTV);
  }
  function onFrame(_now,metadata){
   lastFrameAt=Date.now();
