@@ -96,6 +96,8 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
     inputs.file(sponsorCssFile)
     inputs.file(sponsorJsFile)
     inputs.file(frameSamplerJsFile)
+    inputs.file(nativeBridgeJsFile)
+    inputs.file(nativeBridgeCssFile)
     outputs.file(outputFile)
 
     doLast {
@@ -134,7 +136,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         def mobileLinks = ''
         if (!html.contains('href="jon-news-ticker.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-news-ticker.css">\n'
         if (!html.contains('href="jon-sponsor-carousel.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-sponsor-carousel.css">\n'
-        if (!html.contains('href="jon-mobile-native-bridge.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-mobile-native-bridge.css">\\n'
+        if (!html.contains('href="jon-mobile-native-bridge.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-mobile-native-bridge.css">\n'
         if (mobileLinks) html = html.replace("</head>", mobileLinks + "</head>")
 
         if (html.count("</html>") != 1) {
@@ -144,6 +146,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         if (!html.contains('src="jon-news-ticker.js"')) mobileScripts += ' <script src="jon-news-ticker.js"></script>\n'
         if (!html.contains('src="jon-sponsor-carousel.js"')) mobileScripts += ' <script src="jon-sponsor-carousel.js"></script>\n'
         if (!html.contains('src="jon-mobile-frame-sampler.js"')) mobileScripts += ' <script src="jon-mobile-frame-sampler.js"></script>\n'
+        if (!html.contains('src="jon-mobile-native-bridge.js"')) mobileScripts += ' <script src="jon-mobile-native-bridge.js"></script>\n'
         if (mobileScripts) html = html.replace("</html>", mobileScripts + "</html>")
 
         /* Mobile-only Firebase channel tier labels; keep shared HTML and TV APK unchanged. */
