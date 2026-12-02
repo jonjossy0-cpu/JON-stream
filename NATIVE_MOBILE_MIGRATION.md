@@ -41,3 +41,19 @@
 - The first CI build showed Media3 1.11.1 requires compileSdk 36, while this project intentionally remains on compileSdk 35 / AGP 8.7.3.
 - Downgraded the Preview-only Media3 dependency set to 1.9.4 rather than upgrading the Android build toolchain or changing the shared compileSdk/minSdk baseline.
 - Rebuild is required to confirm this dependency version compiles for both flavors.
+
+## Native TV player bridge — Preview implementation
+- The existing `playTVStream` path still performs the Premium entitlement and parental-lock checks before it can request native playback.
+- Mobile's WebView-to-native bridge validates the JSON source list and accepts HTTPS sources only.
+- Native routing is limited to HLS, DASH, MPEG-TS, MP4 and WebM source chains where every candidate is supported and HTTPS. Unsupported protocols/formats continue through the existing WebView player.
+- Native routing is skipped when the user has selected a manual quality level; that mode remains on the compatibility player. Media3's adaptive selection is used for Auto mode.
+- Ordered native source failover is implemented. If all native sources fail, the user can explicitly return to the existing compatibility player.
+- Media3 HTTP requests use the Android WebView default user agent to improve compatibility with existing stream providers. Cleartext HTTP is not enabled for the native player.
+- Radio is not migrated yet. The current background service still only holds a foreground notification; radio audio remains in the WebView until its separate MediaSessionService migration.
+- The app shell remains the current WebView; Kotlin/Compose migration is a later stage.
+
+## Preview validation
+- Media3 1.9.4 dependency baseline compiles against the existing compileSdk 35 / AGP 8.7.3 project setup.
+- Both Mobile Debug and Android TV Debug variants built successfully in GitHub Actions on the last validated revision.
+- Premium playback authorization tests and the inline JavaScript syntax check passed on that revision.
+- Native playback has not yet been verified on a physical Android device. Do not treat CI build success as proof that streams play or that lag is fixed.
