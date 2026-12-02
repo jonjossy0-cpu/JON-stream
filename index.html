@@ -6144,6 +6144,7 @@ if(authPanel){
   updateFullscreenMode();
   document.addEventListener("fullscreenchange",updateFullscreenMode);
   document.addEventListener("webkitfullscreenchange",updateFullscreenMode);
+  document.addEventListener("jon-native-fullscreen-change",updateFullscreenMode);
  }
  video.addEventListener("play",syncFullscreenControls);
  video.addEventListener("pause",syncFullscreenControls);
