@@ -189,3 +189,23 @@ Acceptance tests still required on physical Android devices:
 3. Use system Previous/Next and verify they change logical channels/stations in the correct order, never backup URLs.
 4. Switch TV to Radio and back; verify metadata/artwork update and only one intended session is active.
 5. Lock/unlock, background/foreground, interrupt audio focus, and test service recreation without duplicate notifications or playback.
+
+
+## Logical channel queue implementation — Preview source update, 2026-12-02
+
+Implemented on the isolated Preview branch:
+- The native catalog now builds one queue entry per eligible free logical TV channel or Radio station. Premium entries remain fail-closed until native identity and entitlement checks are connected.
+- A TV queue entry contains its primary HTTPS source and an ordered list of HTTPS backups as metadata. Radio entries remain one station per queue item and do not gain inferred backup behavior.
+- The MediaSession playlist now represents logical channels/stations, not individual backup URLs. System Previous/Next therefore traverse the queue of channels/stations instead of backup streams.
+- On a playback error, the shared Media3 service tries the next HTTPS backup attached to the current logical item. It retains the same queue index and title/artwork metadata. If all backups fail, it leaves the failed channel selected instead of silently skipping to another channel.
+- The player screen title updates when the active queue item changes.
+- Channel/station HTTPS artwork continues to be attached to MediaMetadata for system media presentation.
+
+Source-level checks still required:
+- Confirm the exact Media3 1.9.4 APIs compile in CI.
+- Test Previous/Next, backup failover, title/artwork transitions, and Play/Pause from Android notification shade and lock screen on physical devices.
+- Test queue ordering against the existing Web player's channel/station order, including search/filter/favorites expectations.
+- Verify that no competing legacy Radio session is active during native playback.
+- Validate interruption, reconnect, foreground/background, and service recreation behavior.
+
+This change does not activate the native launcher, alter Production or `mainv`, make Firebase/Vercel requests, or change the Android TV flavor. It is not yet approved as a user-facing APK.
