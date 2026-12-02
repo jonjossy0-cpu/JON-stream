@@ -489,6 +489,9 @@ public class MainActivity extends Activity {
             }
         }
 
+        @JavascriptInterface public void setLatencyMode(String mode) {
+            runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setLatencyMode(mode); });
+        }
         @JavascriptInterface public String getTrackOptions(int trackType) {
             return nativeInlinePlayer == null ? "[]" : nativeInlinePlayer.getTrackOptions(trackType);
         }
