@@ -103,6 +103,7 @@ public class MainActivity extends Activity {
         root.addView(nativeInlinePlayer.getView(), 0, new FrameLayout.LayoutParams(1, 1));
         webView = new WebView(this);
         webView.setBackgroundColor(Color.TRANSPARENT);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setKeepScreenOn(true);
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
@@ -519,6 +520,13 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) {
                 }
             });
+        }
+        @JavascriptInterface public void setRootBackgroundColor(String color) {
+            try {
+                final int parsed = Color.parseColor(color);
+                runOnUiThread(() -> { if (root != null) root.setBackgroundColor(parsed); });
+            } catch (Exception ignored) {
+            }
         }
         @JavascriptInterface public void setPlayerBounds(float left, float top, float width, float height) {
             runOnUiThread(() -> {
