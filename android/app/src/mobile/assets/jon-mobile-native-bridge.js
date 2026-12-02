@@ -58,7 +58,7 @@
  function activate(){
   active=true;
   pageBackground=getComputedStyle(document.body).backgroundColor||"rgb(7, 17, 31)";
-  bridge.setRootBackgroundColor(pageBg);
+  bridge.setRootBackgroundColor(pageBackground);
   document.documentElement.classList.add("jon-native-playing");
   document.body.classList.add("jon-native-playing");
   const v=video();if(v){v.pause();v.style.opacity="0";v.style.pointerEvents="none";}
