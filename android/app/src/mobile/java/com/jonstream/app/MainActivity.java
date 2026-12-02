@@ -1,7 +1,14 @@
 package com.jonstream.app;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.PictureInPictureParams;
+import android.graphics.Color;
 import android.content.Intent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.content.res.Configuration;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -12,21 +19,39 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.util.Rational;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import androidx.webkit.WebViewAssetLoader;
 import android.webkit.WebView;
+import android.webkit.JavascriptInterface;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private NativeInlinePlayer nativeInlinePlayer;
     private FrameLayout root;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private WebChromeClient chromeClient;
+    private static final int NATIVE_PLAYER_REQUEST = 7401;
+    private boolean radioReceiverRegistered = false;
+    private final BroadcastReceiver radioEventReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (webView == null || intent == null) return;
+            String event = intent.getStringExtra(RadioPlaybackService.EXTRA_EVENT);
+            String error = intent.getStringExtra(RadioPlaybackService.EXTRA_ERROR);
+            if (event == null) return;
+            String script = "if(typeof window.__jonNativeRadioEvent==='function')window.__jonNativeRadioEvent("
+                    + JSONObject.quote(event) + "," + JSONObject.quote(error == null ? "" : error) + ");";
+            webView.post(() -> webView.evaluateJavascript(script, null));
+        }
+    };
     private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";
     private WebViewAssetLoader assetLoader;
     private final StringBuilder numberBuffer = new StringBuilder();
@@ -50,20 +75,35 @@ public class MainActivity extends Activity {
             }
         }, 15000);
 
-        // Keep the Android process alive while the WebView radio is playing in background.
-        try {
-            Intent serviceIntent = new Intent(this, BackgroundPlaybackService.class);
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent);
-            } else {
-                startService(serviceIntent);
+        // Keep the legacy WebView audio fallback alive, but do not create a
+        // duplicate generic notification when a native Radio session survived.
+        if (!isNativeRadioServiceRunning()) {
+            try {
+                Intent serviceIntent = new Intent(this, BackgroundPlaybackService.class);
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent);
+                } else {
+                    startService(serviceIntent);
+                }
+            } catch (Exception ignored) {
             }
-        } catch (Exception ignored) {
         }
+
+        IntentFilter radioEvents = new IntentFilter(RadioPlaybackService.ACTION_EVENT);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(radioEventReceiver, radioEvents, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(radioEventReceiver, radioEvents);
+        }
+        radioReceiverRegistered = true;
 
         root = new FrameLayout(this);
         root.setKeepScreenOn(true);
+        nativeInlinePlayer = new NativeInlinePlayer(this);
+        root.addView(nativeInlinePlayer.getView(), 0, new FrameLayout.LayoutParams(1, 1));
         webView = new WebView(this);
+        webView.setBackgroundColor(Color.TRANSPARENT);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setKeepScreenOn(true);
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
@@ -71,6 +111,7 @@ public class MainActivity extends Activity {
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
 
         WebView.setWebContentsDebuggingEnabled(false);
+        webView.addJavascriptInterface(new NativePlayerBridge(), "JONNativePlayer");
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -152,6 +193,21 @@ public class MainActivity extends Activity {
 
     private void loadHome() {
         webView.loadUrl(HOME);
+    }
+
+    private boolean isNativeRadioServiceRunning() {
+        try {
+            ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (manager == null) return false;
+            for (ActivityManager.RunningServiceInfo service : manager.getRunningServices(Integer.MAX_VALUE)) {
+                if (service.service != null
+                        && RadioPlaybackService.class.getName().equals(service.service.getClassName())) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     private boolean isOnline() {
@@ -280,6 +336,271 @@ public class MainActivity extends Activity {
         if (customView != null) customView.setKeepScreenOn(true);
     }
 
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != NATIVE_PLAYER_REQUEST || resultCode != RESULT_FIRST_USER || data == null || webView == null) return;
+
+        String url = data.getStringExtra(NativePlayerActivity.EXTRA_FALLBACK_URL);
+        String name = data.getStringExtra(NativePlayerActivity.EXTRA_FALLBACK_NAME);
+        int index = data.getIntExtra(NativePlayerActivity.EXTRA_FALLBACK_INDEX, 0);
+        int sourceIndex = data.getIntExtra(NativePlayerActivity.EXTRA_FALLBACK_SOURCE_INDEX, 0);
+        boolean resetRetry = data.getBooleanExtra(NativePlayerActivity.EXTRA_FALLBACK_RESET_RETRY, true);
+        boolean navigation = data.getBooleanExtra(NativePlayerActivity.EXTRA_FALLBACK_NAVIGATION, false);
+        if (url == null || url.trim().isEmpty()) return;
+
+        String script = "window.__jonNativeBypassOnce=true;" +
+                "if(typeof playTVStream==='function')playTVStream(" +
+                JSONObject.quote(url) + "," + JSONObject.quote(name == null ? "TV Channel" : name) + "," +
+                index + "," + sourceIndex + "," + resetRetry + "," + navigation + ");";
+        webView.evaluateJavascript(script, null);
+    }
+
+    private final class NativePlayerBridge {
+        private boolean isSafeRadioUrl(String rawUrl) {
+            if (rawUrl == null || rawUrl.length() > 8192) return false;
+            Uri uri = Uri.parse(rawUrl.trim());
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    && uri.getHost() != null && uri.getUserInfo() == null;
+        }
+
+        @JavascriptInterface
+        public boolean playRadio(String url, String title, String mimeType, float volume) {
+            try {
+                if (!isSafeRadioUrl(url)) return false;
+                if (mimeType != null && !mimeType.isEmpty()
+                        && !("application/x-mpegURL".equalsIgnoreCase(mimeType)
+                        || "application/vnd.apple.mpegurl".equalsIgnoreCase(mimeType)
+                        || "audio/mpeg".equalsIgnoreCase(mimeType)
+                        || "audio/aac".equalsIgnoreCase(mimeType)
+                        || "audio/mp4".equalsIgnoreCase(mimeType)
+                        || "audio/ogg".equalsIgnoreCase(mimeType))) return false;
+                Intent intent = new Intent(MainActivity.this, RadioPlaybackService.class);
+                intent.setAction(RadioPlaybackService.ACTION_PLAY);
+                intent.putExtra(RadioPlaybackService.EXTRA_URL, url.trim());
+                intent.putExtra(RadioPlaybackService.EXTRA_TITLE, title == null ? "JON Stream Radio" : title);
+                intent.putExtra(RadioPlaybackService.EXTRA_MIME_TYPE, mimeType == null ? "" : mimeType);
+                intent.putExtra(RadioPlaybackService.EXTRA_VOLUME, Math.max(0f, Math.min(1f, volume)));
+                // The legacy generic notification service is not an audio player.
+                // Replace it while the MediaSessionService owns native Radio playback.
+                stopService(new Intent(MainActivity.this, BackgroundPlaybackService.class));
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    startForegroundService(intent);
+                } else {
+                    startService(intent);
+                }
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean resumeRadio() {
+            return sendRadioCommand(RadioPlaybackService.ACTION_RESUME, 1f);
+        }
+
+        @JavascriptInterface
+        public boolean pauseRadio() {
+            return sendRadioCommand(RadioPlaybackService.ACTION_PAUSE, 1f);
+        }
+
+        @JavascriptInterface
+        public boolean stopRadio() {
+            return sendRadioCommand(RadioPlaybackService.ACTION_STOP, 1f);
+        }
+
+        @JavascriptInterface
+        public boolean setRadioVolume(float volume) {
+            return sendRadioCommand(RadioPlaybackService.ACTION_SET_VOLUME, volume);
+        }
+
+        private boolean sendRadioCommand(String action, float value) {
+            try {
+                Intent intent = new Intent(MainActivity.this, RadioPlaybackService.class);
+                intent.setAction(action);
+                if (RadioPlaybackService.ACTION_SET_VOLUME.equals(action)) {
+                    intent.putExtra(RadioPlaybackService.EXTRA_VOLUME, Math.max(0f, Math.min(1f, value)));
+                }
+                startService(intent);
+                if (RadioPlaybackService.ACTION_STOP.equals(action)) {
+                    Intent background = new Intent(MainActivity.this, BackgroundPlaybackService.class);
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        startForegroundService(background);
+                    } else {
+                        startService(background);
+                    }
+                }
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean open(String payload) {
+            try {
+                if (payload == null || payload.length() > 65536) return false;
+                JSONObject data = new JSONObject(payload);
+                JSONArray incoming = data.optJSONArray("sources");
+                if (incoming == null || incoming.length() == 0 || incoming.length() > 20) return false;
+
+                JSONArray safeSources = new JSONArray();
+                for (int i = 0; i < incoming.length(); i++) {
+                    JSONObject item = incoming.optJSONObject(i);
+                    if (item == null) return false;
+                    String url = item.optString("url", "").trim();
+                    String mime = item.optString("mimeType", "").trim();
+                    Uri uri = Uri.parse(url);
+                    if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) return false;
+                    if (!("application/x-mpegURL".equalsIgnoreCase(mime)
+                            || "application/vnd.apple.mpegurl".equalsIgnoreCase(mime)
+                            || "application/dash+xml".equalsIgnoreCase(mime)
+                            || "video/mp4".equalsIgnoreCase(mime)
+                            || "video/webm".equalsIgnoreCase(mime)
+                            || "video/mp2t".equalsIgnoreCase(mime))) return false;
+                    JSONObject safeItem = new JSONObject();
+                    safeItem.put("url", url);
+                    safeItem.put("mimeType", mime);
+                    safeSources.put(safeItem);
+                }
+
+                String title = data.optString("title", "JON Stream");
+                String fallbackUrl = data.optString("fallbackUrl", "");
+                String fallbackName = data.optString("fallbackName", title);
+                int fallbackIndex = data.optInt("fallbackIndex", 0);
+                int fallbackSourceIndex = data.optInt("fallbackSourceIndex", 0);
+                boolean resetRetry = data.optBoolean("resetRetry", true);
+                boolean navigation = data.optBoolean("navigationAttempt", false);
+
+                JSONObject inlinePayload = new JSONObject();
+                inlinePayload.put("title", title);
+                inlinePayload.put("sources", safeSources);
+                runOnUiThread(() -> {
+                    try {
+                        if (nativeInlinePlayer.open(inlinePayload.toString()) && webView != null) {
+                            webView.evaluateJavascript("if(window.__jonNativePlaybackStarted)window.__jonNativePlaybackStarted();", null);
+                        }
+                    } catch (Exception ignored) {
+                    }
+                });
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface public void setLatencyMode(String mode) {
+            runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setLatencyMode(mode); });
+        }
+        @JavascriptInterface public String getTrackOptions(int trackType) {
+            return nativeInlinePlayer == null ? "[]" : nativeInlinePlayer.getTrackOptions(trackType);
+        }
+        @JavascriptInterface public String getDiagnostics() {
+            return nativeInlinePlayer == null ? "{}" : nativeInlinePlayer.getDiagnostics();
+        }
+        @JavascriptInterface public String getVideoQualities() {
+            return nativeInlinePlayer == null ? "[]" : nativeInlinePlayer.getVideoQualities();
+        }
+        @JavascriptInterface public void selectTrack(int trackType, int index) {
+            runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.selectTrack(trackType, index); });
+        }
+        @JavascriptInterface public void setVideoQualityHeight(int height) {
+            runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setVideoQualityHeight(height); });
+        }
+        @JavascriptInterface public void enterPiP() {
+            if (android.os.Build.VERSION.SDK_INT < 26) return;
+            runOnUiThread(() -> {
+                try {
+                    if (nativeInlinePlayer != null && nativeInlinePlayer.isPlaying()) {
+                        PictureInPictureParams params = new PictureInPictureParams.Builder()
+                                .setAspectRatio(new Rational(16, 9)).build();
+                        enterPictureInPictureMode(params);
+                    }
+                } catch (Exception ignored) {
+                }
+            });
+        }
+        @JavascriptInterface public void setRootBackgroundColor(String color) {
+            try {
+                String value = color == null ? "" : color.trim();
+                final int parsed;
+                if (value.startsWith("rgb")) {
+                    String[] channels = value.replaceAll("[^0-9.,]", "").split(",");
+                    int red = Math.max(0, Math.min(255, Integer.parseInt(channels[0].trim())));
+                    int green = Math.max(0, Math.min(255, Integer.parseInt(channels[1].trim())));
+                    int blue = Math.max(0, Math.min(255, Integer.parseInt(channels[2].trim())));
+                    int alpha = 255;
+                    if (channels.length > 3) {
+                        float a = Float.parseFloat(channels[3].trim());
+                        alpha = Math.max(0, Math.min(255, Math.round(a <= 1f ? a * 255f : a)));
+                    }
+                    parsed = Color.argb(alpha, red, green, blue);
+                } else {
+                    parsed = Color.parseColor(value);
+                }
+                runOnUiThread(() -> { if (root != null) root.setBackgroundColor(parsed); });
+            } catch (Exception ignored) {
+            }
+        }
+        @JavascriptInterface public void setPlayerBounds(float left, float top, float width, float height) {
+            runOnUiThread(() -> {
+                if (nativeInlinePlayer == null || webView == null || root == null) return;
+                float density = getResources().getDisplayMetrics().density;
+                int[] web = new int[2], rootPos = new int[2];
+                webView.getLocationOnScreen(web);
+                root.getLocationOnScreen(rootPos);
+                int x = Math.round(web[0] - rootPos[0] + left * density);
+                int y = Math.round(web[1] - rootPos[1] + top * density);
+                nativeInlinePlayer.setBounds(x, y, Math.max(1, Math.round(width * density)), Math.max(1, Math.round(height * density)));
+            });
+        }
+        @JavascriptInterface public void setPlayerVisible(boolean visible) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setVisible(visible); }); }
+        @JavascriptInterface public void play() { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.play(); }); }
+        @JavascriptInterface public void pause() { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.pause(); }); }
+        @JavascriptInterface public void togglePlay() { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.togglePlay(); }); }
+        @JavascriptInterface public void stop() { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.stop(); }); }
+        @JavascriptInterface public void setMuted(boolean muted) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.mute(muted); }); }
+        @JavascriptInterface public void setVolume(float value) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setVolume(value); }); }
+        @JavascriptInterface public void setSpeed(float value) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setSpeed(value); }); }
+        @JavascriptInterface public void seekBy(float seconds) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.seekBy(Math.round(seconds)); }); }
+        @JavascriptInterface public void setFit(String fit) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setFit(fit); }); }
+    }
+
+    void onNativeTracksChanged() {
+        runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(
+                "if(window.__jonNativeTracksChanged)window.__jonNativeTracksChanged();", null); });
+    }
+    void onNativePlaybackReady() {
+        runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(
+                "if(window.__jonNativePlaybackReady)window.__jonNativePlaybackReady();", null); });
+    }
+    void onNativePlayingChanged(boolean playing) {
+        runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(
+                "if(window.__jonNativePlayingChanged)window.__jonNativePlayingChanged(" + playing + ");", null); });
+    }
+
+    void onNativePlaybackFailed() {
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(
+                "if(window.__jonNativePlaybackFailed)window.__jonNativePlaybackFailed();", null);
+        });
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean inPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(inPictureInPictureMode, newConfig);
+        if (webView == null || root == null || nativeInlinePlayer == null) return;
+        if (inPictureInPictureMode) {
+            webView.setVisibility(View.GONE);
+            nativeInlinePlayer.setBounds(0, 0, root.getWidth(), root.getHeight());
+        } else {
+            webView.setVisibility(View.VISIBLE);
+            webView.post(() -> webView.evaluateJavascript(
+                    "if(window.__jonNativeUpdateBounds)window.__jonNativeUpdateBounds();", null));
+        }
+    }
+
     @Override public void onBackPressed() {
         if(customView != null) {
             if(chromeClient != null) chromeClient.onHideCustomView();
@@ -297,7 +618,12 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (radioReceiverRegistered) {
+            try { unregisterReceiver(radioEventReceiver); } catch (Exception ignored) {}
+            radioReceiverRegistered = false;
+        }
         handler.removeCallbacksAndMessages(null);
+        if (nativeInlinePlayer != null) nativeInlinePlayer.release();
         if(webView!=null){webView.stopLoading();webView.destroy();}
         super.onDestroy();
     }

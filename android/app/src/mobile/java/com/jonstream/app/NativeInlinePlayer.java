@@ -1,0 +1,339 @@
+package com.jonstream.app;
+
+import android.content.Context;
+import android.graphics.Color;
+import android.net.Uri;
+import android.view.TextureView;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.webkit.WebSettings;
+
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.VideoSize;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.TrackGroup;
+import androidx.media3.common.Format;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.ui.AspectRatioFrameLayout;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.TreeSet;
+
+/** Mobile-only inline Media3 surface. The WebView remains above it for JON UI controls. */
+final class NativeInlinePlayer {
+    private final Context context;
+    private final FrameLayout container;
+    private final AspectRatioFrameLayout videoFrame;
+    private final TextureView textureView;
+    private ExoPlayer player;
+    private JSONArray sources = new JSONArray();
+    private int sourceIndex = -1;
+    private boolean userPaused;
+    private float volume = 1f;
+    private float lastAudibleVolume = 1f;
+    private float speed = 1f;
+    private boolean muted;
+    private String latencyMode = "balanced";
+
+    NativeInlinePlayer(Context context) {
+        this.context = context;
+        container = new FrameLayout(context);
+        container.setBackgroundColor(Color.BLACK);
+        container.setVisibility(View.GONE);
+        videoFrame = new AspectRatioFrameLayout(context);
+        videoFrame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+        textureView = new TextureView(context);
+        textureView.setKeepScreenOn(true);
+        videoFrame.addView(textureView, new FrameLayout.LayoutParams(-1, -1));
+        container.addView(videoFrame, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    View getView() { return container; }
+
+    void setBounds(int left, int top, int width, int height) {
+        if (width <= 0 || height <= 0) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) container.getLayoutParams();
+        if (lp == null) lp = new FrameLayout.LayoutParams(width, height);
+        lp.width = width;
+        lp.height = height;
+        lp.leftMargin = left;
+        lp.topMargin = top;
+        lp.gravity = android.view.Gravity.TOP | android.view.Gravity.LEFT;
+        container.setLayoutParams(lp);
+    }
+
+    void setVisible(boolean visible) {
+        container.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) pause();
+    }
+
+    boolean open(String payload) {
+        try {
+            JSONObject data = new JSONObject(payload);
+            JSONArray incoming = data.optJSONArray("sources");
+            if (incoming == null || incoming.length() == 0 || incoming.length() > 20) return false;
+            JSONArray checked = new JSONArray();
+            for (int i = 0; i < incoming.length(); i++) {
+                JSONObject item = incoming.optJSONObject(i);
+                if (item == null) return false;
+                String url = item.optString("url", "").trim();
+                String mime = item.optString("mimeType", "").trim();
+                Uri uri = Uri.parse(url);
+                if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) return false;
+                if (!("application/x-mpegURL".equalsIgnoreCase(mime)
+                        || "application/vnd.apple.mpegurl".equalsIgnoreCase(mime)
+                        || "application/dash+xml".equalsIgnoreCase(mime)
+                        || "video/mp4".equalsIgnoreCase(mime)
+                        || "video/webm".equalsIgnoreCase(mime)
+                        || "video/mp2t".equalsIgnoreCase(mime))) return false;
+                JSONObject safe = new JSONObject();
+                safe.put("url", url);
+                safe.put("mimeType", mime);
+                checked.put(safe);
+            }
+            sources = checked;
+            userPaused = false;
+            sourceIndex = -1;
+            container.setVisibility(View.VISIBLE);
+            playSource(0);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void playSource(int index) {
+        if (index < 0 || index >= sources.length()) {
+            releasePlayer();
+            container.setVisibility(View.GONE);
+            if (context instanceof MainActivity) ((MainActivity) context).onNativePlaybackFailed();
+            return;
+        }
+        sourceIndex = index;
+        JSONObject item = sources.optJSONObject(index);
+        Uri uri = Uri.parse(item == null ? "" : item.optString("url", ""));
+        String mime = item == null ? "" : item.optString("mimeType", "");
+        releasePlayer();
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                .setUserAgent(WebSettings.getDefaultUserAgent(context))
+                .setConnectTimeoutMs(15000).setReadTimeoutMs(20000)
+                .setAllowCrossProtocolRedirects(false);
+        DefaultDataSource.Factory data = new DefaultDataSource.Factory(context, http);
+        DefaultLoadControl loadControl;
+        DefaultLoadControl.Builder loadBuilder = new DefaultLoadControl.Builder();
+        if ("low".equals(latencyMode)) loadBuilder.setBufferDurationsMs(1000, 5000, 500, 1000);
+        else if ("data".equals(latencyMode)) loadBuilder.setBufferDurationsMs(20000, 60000, 3000, 5000);
+        else loadBuilder.setBufferDurationsMs(15000, 50000, 2500, 5000);
+        loadControl = loadBuilder.build();
+        player = new ExoPlayer.Builder(context)
+                .setLoadControl(loadControl)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(data)).build();
+        player.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true);
+        player.setVolume(muted ? 0f : volume);
+        player.setPlaybackSpeed(speed);
+        final ExoPlayer attempt = player;
+        player.addListener(new Player.Listener() {
+            @Override public void onPlayerError(PlaybackException error) {
+                if (player == attempt) playSource(sourceIndex + 1);
+            }
+            @Override public void onVideoSizeChanged(VideoSize videoSize) {
+                if (videoSize.height > 0) videoFrame.setAspectRatio(videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height);
+            }
+            @Override public void onTracksChanged(Tracks tracks) {
+                if (context instanceof MainActivity) ((MainActivity) context).onNativeTracksChanged();
+            }
+            @Override public void onPlaybackStateChanged(int state) {
+                if (state == Player.STATE_READY && context instanceof MainActivity) {
+                    ((MainActivity) context).onNativePlaybackReady();
+                }
+            }
+            @Override public void onIsPlayingChanged(boolean isPlaying) {
+                if (context instanceof MainActivity) ((MainActivity) context).onNativePlayingChanged(isPlaying);
+            }
+        });
+        player.setVideoTextureView(textureView);
+        MediaItem.Builder media = new MediaItem.Builder().setUri(uri);
+        if (!mime.isEmpty()) media.setMimeType(mime);
+        player.setMediaItem(media.build());
+        player.prepare();
+        if ("data".equals(latencyMode)) setVideoQualityHeight(480);
+        if (!userPaused) player.play();
+    }
+
+    boolean isPlaying() { return player != null && player.isPlaying(); }
+    void play() { userPaused = false; if (player != null) player.play(); }
+    void pause() { userPaused = true; if (player != null) player.pause(); }
+    void togglePlay() { if (player == null) return; if (player.isPlaying()) pause(); else play(); }
+    void stop() { userPaused = true; releasePlayer(); container.setVisibility(View.GONE); }
+    void mute(boolean value) {
+        muted = value;
+        if (!muted && volume <= 0f) volume = lastAudibleVolume;
+        applyVolume();
+    }
+    boolean isMuted() { return muted; }
+    void setVolume(float value) {
+        volume = Math.max(0f, Math.min(1f, value));
+        if (volume > 0f) lastAudibleVolume = volume;
+        muted = volume == 0f;
+        applyVolume();
+    }
+    private void applyVolume() { if (player != null) player.setVolume(muted ? 0f : volume); }
+    void setSpeed(float value) { speed = Math.max(0.25f, Math.min(4f, value)); if (player != null) player.setPlaybackSpeed(speed); }
+    void setLatencyMode(String mode) {
+        latencyMode = ("low".equals(mode) || "data".equals(mode)) ? mode : "balanced";
+    }
+    void seekBy(long seconds) { if (player != null && player.isCurrentMediaItemSeekable()) player.seekTo(Math.max(0L, player.getCurrentPosition() + seconds * 1000L)); }
+    void setFit(String fit) {
+        if ("cover".equals(fit)) videoFrame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+        else if ("fill".equals(fit)) videoFrame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FILL);
+        else videoFrame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+    }
+
+    String getTrackOptions(int trackType) {
+        JSONArray options = new JSONArray();
+        if (player == null) return options.toString();
+        int optionIndex = 0;
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != trackType) continue;
+            for (int i = 0; i < group.length; i++) {
+                if (!group.isTrackSupported(i)) continue;
+                Format format = group.getTrackFormat(i);
+                String label = format.label;
+                if (label == null || label.trim().isEmpty()) label = format.language;
+                if (label == null || label.trim().isEmpty()) {
+                    if (trackType == C.TRACK_TYPE_VIDEO && format.height > 0) label = format.height + "p";
+                    else label = "Track " + (optionIndex + 1);
+                }
+                JSONObject item = new JSONObject();
+                try { item.put("index", optionIndex); item.put("label", label); item.put("height", format.height); }
+                catch (Exception ignored) {}
+                options.put(item);
+                optionIndex++;
+            }
+        }
+        return options.toString();
+    }
+
+    void selectTrack(int trackType, int optionIndex) {
+        if (player == null) return;
+        if (optionIndex < 0) {
+            TrackSelectionParameters.Builder reset = player.getTrackSelectionParameters().buildUpon()
+                    .clearOverridesOfType(trackType);
+            if (trackType == C.TRACK_TYPE_TEXT) reset.setTrackTypeDisabled(trackType, true);
+            else reset.setTrackTypeDisabled(trackType, false);
+            player.setTrackSelectionParameters(reset.build());
+            return;
+        }
+        int current = 0;
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != trackType) continue;
+            for (int i = 0; i < group.length; i++) {
+                if (!group.isTrackSupported(i)) continue;
+                if (current++ == optionIndex) {
+                    TrackGroup mediaGroup = group.getMediaTrackGroup();
+                    TrackSelectionOverride override = new TrackSelectionOverride(mediaGroup, i);
+                    player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                            .clearOverridesOfType(trackType)
+                            .setTrackTypeDisabled(trackType, false)
+                            .addOverride(override).build());
+                    return;
+                }
+            }
+        }
+    }
+
+
+    String getDiagnostics() {
+        JSONObject result = new JSONObject();
+        double bufferSeconds = 0d;
+        double bitrateMbps = 0d;
+        int height = 0;
+        TreeSet<Integer> profiles = new TreeSet<>();
+        int state = Player.STATE_IDLE;
+        if (player != null) {
+            state = player.getPlaybackState();
+            bufferSeconds = Math.max(0L, player.getBufferedPosition() - player.getCurrentPosition()) / 1000d;
+            for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+                if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
+                for (int i = 0; i < group.length; i++) {
+                    if (!group.isTrackSupported(i)) continue;
+                    Format format = group.getTrackFormat(i);
+                    if (format.height > 0) profiles.add(format.height);
+                    if (group.isTrackSelected(i)) {
+                        height = format.height;
+                        if (format.bitrate > 0) bitrateMbps = format.bitrate / 1000000d;
+                    }
+                }
+            }
+        }
+        StringBuilder profileText = new StringBuilder();
+        for (Integer profile : profiles) {
+            if (profileText.length() > 0) profileText.append(", ");
+            profileText.append(profile).append("p");
+        }
+        try {
+            result.put("bufferSeconds", bufferSeconds);
+            result.put("bitrateMbps", bitrateMbps);
+            result.put("height", height);
+            result.put("profiles", profileText.length() == 0 ? "—" : profileText.toString());
+            result.put("sourceIndex", Math.max(0, sourceIndex));
+            result.put("sourceCount", sources == null ? 0 : sources.length());
+            result.put("playbackState", state);
+            result.put("latency", "—");
+        } catch (Exception ignored) {}
+        return result.toString();
+    }
+
+    String getVideoQualities() {
+        TreeSet<Integer> heights = new TreeSet<>();
+        if (player != null) {
+            for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+                if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
+                for (int i = 0; i < group.length; i++) {
+                    if (group.isTrackSupported(i) && group.getTrackFormat(i).height > 0) heights.add(group.getTrackFormat(i).height);
+                }
+            }
+        }
+        JSONArray result = new JSONArray();
+        for (Integer height : heights) {
+            JSONObject item = new JSONObject();
+            try { item.put("height", height); item.put("label", height + "p"); }
+            catch (Exception ignored) {}
+            result.put(item);
+        }
+        return result.toString();
+    }
+
+    void setVideoQualityHeight(int height) {
+        if (player == null) return;
+        int limit = height <= 0 ? Integer.MAX_VALUE : height;
+        TrackSelectionParameters parameters = player.getTrackSelectionParameters().buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                .setMaxVideoSize(Integer.MAX_VALUE, limit).build();
+        player.setTrackSelectionParameters(parameters);
+    }
+
+    void release() { releasePlayer(); }
+    private void releasePlayer() {
+        if (player != null) {
+            try { player.clearVideoTextureView(textureView); } catch (Exception ignored) {}
+            player.release();
+            player = null;
+        }
+    }
+}

@@ -1,3 +1,4 @@
+# Mobile 7.4 Preview build workflow
 name: Build JON Stream APK
 
 on:
@@ -5,6 +6,7 @@ on:
   push:
     branches:
       - mainv
+      - preview/mobile-7.4-native-jon-ui
   pull_request:
     branches:
       - mainv
@@ -31,8 +33,8 @@ jobs:
           fi
 
   build-debug:
-    name: Build debug APKs (pull requests only)
-    if: github.event_name == 'pull_request'
+    name: Build Mobile 7.4 debug APK (Preview only)
+    if: github.event_name == 'pull_request' || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/preview/mobile-7.4-native-jon-ui')
     needs: security-check
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -55,20 +57,13 @@ jobs:
 
       - name: Build debug APKs
         working-directory: android
-        run: gradle :app:assembleMobileDebug :app:assembleTvDebug
+        run: gradle :app:assembleMobileDebug
 
       - name: Upload Mobile debug APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: JON-Stream-Mobile-Debug-APK
           path: android/app/build/outputs/apk/mobile/debug/*.apk
-          if-no-files-found: error
-
-      - name: Upload Android TV debug APK
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: JON-Stream-Android-TV-Debug-APK
-          path: android/app/build/outputs/apk/tv/debug/*.apk
           if-no-files-found: error
 
   build-release:
@@ -138,3 +133,4 @@ jobs:
           name: JON-Stream-Android-TV-Release-APK
           path: android/app/build/outputs/apk/tv/release/*.apk
           if-no-files-found: error
+# Preview-only build trigger refresh for Mobile 7.4 native fullscreen fixes

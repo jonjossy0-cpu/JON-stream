@@ -2467,6 +2467,10 @@ let stations=[
 /* =====================================================
                          RADIO
 ===================================================== */
+/* Mobile Native Radio bridge is enabled only when the Android app exposes it. */
+window.__jonNativeRadioActive=window.__jonNativeRadioActive||false;
+window.__jonNativeRadioPlaying=window.__jonNativeRadioPlaying||false;
+window.__jonNativeRadioFallback=window.__jonNativeRadioFallback||false;
 const radioPlayer=document.getElementById("radioPlayer");
 const nowPlaying=document.getElementById("nowPlaying");
 const radioStatus=document.getElementById("radioStatus");
@@ -2482,11 +2486,41 @@ let favorites=JSON.parse(localStorage.getItem("jonRadioFavorites")||"[]");
 
 function loadRadioCurrentSource(){
  if(radioPremiumHls){try{radioPremiumHls.destroy()}catch(_){}radioPremiumHls=null}
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.stopRadio==="function"){
+  try{window.JONNativePlayer.stopRadio()}catch(_){}
+ }
+ window.__jonNativeRadioActive=false;
+ window.__jonNativeRadioPlaying=false;
  radioPlayer.pause();
  radioPlayer.removeAttribute("src");
  radioPlayer.load();
  if(!currentStation||!currentStation.url)return null;
  const url=currentStation.url;
+
+ // Prefer the Mobile-only MediaSessionService when the native bridge is present.
+ // Unsupported/non-HTTPS URLs transparently retain the original WebView path.
+ if(!window.__jonNativeRadioFallback && window.JONNativePlayer
+    && typeof window.JONNativePlayer.playRadio==="function"){
+  const cleanUrl=String(url).toLowerCase().split("?")[0];
+  let mime="";
+  if(currentStation.premiumHls || cleanUrl.endsWith(".m3u8") || cleanUrl.endsWith(".m3u")) mime="application/x-mpegURL";
+  else if(cleanUrl.endsWith(".mp3")) mime="audio/mpeg";
+  else if(cleanUrl.endsWith(".aac")) mime="audio/aac";
+  else if(cleanUrl.endsWith(".m4a") || cleanUrl.endsWith(".mp4")) mime="audio/mp4";
+  else if(cleanUrl.endsWith(".ogg") || cleanUrl.endsWith(".opus")) mime="audio/ogg";
+  window.__jonNativeRadioActive=true;
+  const accepted=window.JONNativePlayer.playRadio(
+   String(url),String(currentStation.name||"JON Stream Radio"),mime,
+   Number.isFinite(radioPlayer.volume)?radioPlayer.volume:0.8
+  );
+  if(accepted){
+   window.__jonNativeRadioPlaying=false;
+   updateRadioTransportButton();
+   return null;
+  }
+ }
+ window.__jonNativeRadioActive=false;
+ window.__jonNativeRadioPlaying=false;
  if(currentStation.premiumHls&&window.Hls&&Hls.isSupported()){
   try{
    const player=new Hls({enableWorker:true,lowLatencyMode:false,maxBufferLength:30,maxMaxBufferLength:60});
@@ -2568,6 +2602,9 @@ function playCurrent(){
   selectStation(0);
   return;
  }
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.resumeRadio==="function"){
+  if(window.JONNativePlayer.resumeRadio())return;
+ }
  radioPlayer.play().then(()=>{
   radioStatus.innerHTML="🟢 Connected";
  }).catch(()=>{
@@ -2576,7 +2613,11 @@ function playCurrent(){
 }
 
 function pauseRadio(){
- radioPlayer.pause();
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.pauseRadio==="function"){
+  window.JONNativePlayer.pauseRadio();
+  window.__jonNativeRadioPlaying=false;
+  updateRadioTransportButton();
+ }else radioPlayer.pause();
  const radioBox=document.querySelector(".radio-section .player");
  if(radioBox)radioBox.classList.remove("jon-radio-playing");
  radioStatus.innerHTML="⏸ Paused";
@@ -2585,6 +2626,11 @@ function pauseRadio(){
 function stopRadio(){
  clearTimeout(reconnectTimer);
  if(radioPremiumHls){try{radioPremiumHls.destroy()}catch(_){}radioPremiumHls=null}
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.stopRadio==="function"){
+  window.JONNativePlayer.stopRadio();
+ }
+ window.__jonNativeRadioActive=false;
+ window.__jonNativeRadioPlaying=false;
  radioPlayer.pause();
  const radioBox=document.querySelector(".radio-section .player");
  if(radioBox)radioBox.classList.remove("jon-radio-playing");
@@ -2601,7 +2647,9 @@ function updateRadioTransportButton(){
  const icon=document.getElementById("radioPlayToggleIcon");
  const label=document.getElementById("radioPlayToggleLabel");
  if(!button||!icon||!label)return;
- const isPlaying=!radioPlayer.paused&&!radioPlayer.ended;
+ const isPlaying=window.__jonNativeRadioActive
+  ?!!window.__jonNativeRadioPlaying
+  :(!radioPlayer.paused&&!radioPlayer.ended);
  icon.textContent=isPlaying?"Ⅱ":"▶";
  label.textContent=isPlaying?"PAUSE":"PLAY";
  button.setAttribute("aria-label",isPlaying?"Pause radio":"Play radio");
@@ -2609,7 +2657,10 @@ function updateRadioTransportButton(){
 }
 
 function toggleRadioPlayback(){
- if(radioPlayer.paused||radioPlayer.ended)playCurrent();
+ if(window.__jonNativeRadioActive){
+  if(window.__jonNativeRadioPlaying)pauseRadio();
+  else playCurrent();
+ }else if(radioPlayer.paused||radioPlayer.ended)playCurrent();
  else pauseRadio();
  updateRadioTransportButton();
 }
@@ -2709,6 +2760,15 @@ function radioBufferHealth(){
 }
 function updateRadioDiagnostics(){
  if(!currentStation)return;
+ if(window.__jonNativeRadioActive){
+  radioDiag("radioDiagBuffer","Native");
+  radioDiag("radioDiagNetwork",radioNetworkInfo());
+  radioDiag("radioDiagReconnects",radioAdvancedRetryAttempts);
+  radioDiag("radioDiagStream",currentStation.name||"—");
+  radioDiag("radioDiagHealth",Math.max(0,100-radioAdvancedRetryAttempts*8)+"%");
+  updateRadioPerformance();
+  return;
+ }
  const buffer=radioBufferHealth();
  radioDiag("radioDiagBuffer",buffer.toFixed(1)+"s");
  radioDiag("radioDiagNetwork",radioNetworkInfo());
@@ -2738,6 +2798,7 @@ function startRadioAdvancedMonitoring(){
  radioAdvancedLastTime=radioPlayer.currentTime||0;
  radioAdvancedLastTimeAt=Date.now();
  radioAdvancedDiagnosticsTimer=setInterval(updateRadioDiagnostics,1000);
+ if(window.__jonNativeRadioActive)return;
  radioAdvancedStallTimer=setInterval(()=>{
   if(!currentStation||radioPlayer.paused)return;
   const now=radioPlayer.currentTime||0;
@@ -2884,6 +2945,9 @@ volume.value=savedVolume;
 function changeVolume(){
  const value=parseFloat(volume.value);
  radioPlayer.volume=value;
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.setRadioVolume==="function"){
+  window.JONNativePlayer.setRadioVolume(value);
+ }
 
  localStorage.setItem("jonVolume",value);
 
@@ -4150,6 +4214,8 @@ function showTVAccessBlocked(channel,index,message){
  tvDiag("diagBuffer","0s");
 }
 async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigationAttempt=false){
+ const nativeBypassOnce=window.__jonNativeBypassOnce===true;
+ if(nativeBypassOnce)window.__jonNativeBypassOnce=false;
  // Prefer the exact visible-list index before URL lookup. Different channels
  // can legitimately share one stream URL (for example FIFA TV / FIFA+ English).
  const indexedChannel=Array.isArray(filteredTV)?filteredTV[index]:null;
@@ -4203,6 +4269,46 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
    if(gateway&&gateway!==source){/* gateway already applied */}
    else{tvStatus("⚠️ "+kind.toUpperCase()+" needs an HLS/HTTP gateway on Android/WebView");tvDiag("diagSource",kind.toUpperCase()+" — gateway required");return}
  }
+
+ // Native Media3 is used only for formats whose complete primary/backup chain
+ // can be represented safely. All existing entitlement/parental checks above
+ // remain authoritative; unsupported streams keep using the compatibility player.
+ if(!nativeBypassOnce&&window.JONNativePlayer&&typeof window.JONNativePlayer.open==="function"){
+  const nativeCandidates=[{url:source,kind}];
+  tvSourceList.slice(tvSourceIndex+1).forEach(candidate=>nativeCandidates.push({url:candidate,kind:jonStreamKind(candidate)}));
+  const nativeSources=[];
+  let nativeEligible=nativeCandidates.length>0&&(typeof tvManualQuality==="undefined"||Number(tvManualQuality)<0);
+  nativeCandidates.forEach(candidate=>{
+   const candidateUrl=jonNormalizeStreamUrl(candidate.url);
+   let mimeType="";
+   if(candidate.kind==="hls")mimeType="application/x-mpegURL";
+   else if(candidate.kind==="dash")mimeType="application/dash+xml";
+   else if(candidate.kind==="ts")mimeType="video/mp2t";
+   else if(candidate.kind==="media"&&/\.mp4(?:$|[?#])/i.test(candidateUrl))mimeType="video/mp4";
+   else if(candidate.kind==="media"&&/\.webm(?:$|[?#])/i.test(candidateUrl))mimeType="video/webm";
+   if(!candidateUrl||!candidateUrl.toLowerCase().startsWith("https://")||!mimeType){nativeEligible=false;return}
+   nativeSources.push({url:candidateUrl,mimeType});
+  });
+  if(nativeEligible&&nativeSources.length===nativeCandidates.length){
+   cleanupPreviousTV();
+   const nativePayload=JSON.stringify({
+    title:String(name||currentTV.name||"JON Stream"),
+    sources:nativeSources,
+    fallbackUrl:String(currentTV.url||url||""),
+    fallbackName:String(currentTV.name||name||"TV Channel"),
+    fallbackIndex:Number.isInteger(currentTVIndex)?currentTVIndex:index,
+    fallbackSourceIndex:tvSourceIndex,
+    resetRetry:!!resetRetry,
+    navigationAttempt:!!navigationAttempt
+   });
+   if(window.JONNativePlayer.open(nativePayload)){
+    tvStatus("▶ Opening native player...");
+    tvDiag("diagSource","Native Media3");
+    return;
+   }
+  }
+ }
+
  tvStartupTimer=setTimeout(()=>{
   if(!currentTV||startupAttemptId!==tvPlayAttemptId||tvUserPaused)return;
   if(tvPlayer.paused&&tvPlayer.readyState>=2){tvNeedTapToPlay();return}
@@ -4433,6 +4539,61 @@ const tvNetworkConnection=navigator.connection||navigator.mozConnection||navigat
 if(tvNetworkConnection&&tvNetworkConnection.addEventListener)tvNetworkConnection.addEventListener("change",()=>{if(currentTV){/* Let the existing player/ABR adapt; a connection-info change alone must not restart playback. */updateTVFullscreenNetwork();updateTVDiagnostics()}});
 window.addEventListener("online",()=>{if(currentTV){/* Do not interrupt a stream that has already recovered. The stall/error recovery path handles genuine failures. */if(tvPlayer&&tvPlayer.error)recoverTVStream();else{updateTVFullscreenNetwork();updateTVDiagnostics()}}});
 window.addEventListener("offline",()=>{if(currentTV)tvStatus("🔴 Network offline — waiting...")});
+
+/* Native MediaSessionService callbacks; WebView audio remains the fallback. */
+window.__jonNativeRadioEvent=function(type,message){
+ if(type==="buffering"){
+  if(window.__jonNativeRadioActive)setRadioAdvancedStatus("⏳ Buffering...");
+  return;
+ }
+ if(type==="playing"){
+  window.__jonNativeRadioActive=true;
+  window.__jonNativeRadioPlaying=true;
+  if(radioPerfStartedAt&&!radioPerfFirstPlayingAt)radioPerfFirstPlayingAt=Date.now();
+  updateRadioPerformance();
+  startRadioAdvancedMonitoring();
+  const box=document.querySelector(".radio-section .player");
+  if(box)box.classList.add("jon-radio-playing");
+  setRadioAdvancedStatus("🟢 Connected");
+  updateRadioTransportButton();
+  return;
+ }
+ if(type==="paused"){
+  window.__jonNativeRadioActive=true;
+  window.__jonNativeRadioPlaying=false;
+  setRadioAdvancedStatus("⏸ Paused");
+  updateRadioTransportButton();
+  return;
+ }
+ if(type==="stopped"){
+  window.__jonNativeRadioPlaying=false;
+  updateRadioTransportButton();
+  return;
+ }
+ if(type==="error"&&window.__jonNativeRadioActive){
+  // One-way fallback for this attempt: avoid retrying the failing native URL.
+  window.__jonNativeRadioActive=false;
+  window.__jonNativeRadioPlaying=false;
+  window.__jonNativeRadioFallback=true;
+  try{if(window.JONNativePlayer&&window.JONNativePlayer.stopRadio)window.JONNativePlayer.stopRadio()}catch(_){}
+  const box=document.querySelector(".radio-section .player");
+  if(box)box.classList.remove("jon-radio-playing");
+  setRadioAdvancedStatus("🔄 Native playback unavailable — switching player...");
+  let fallback=null;
+  try{fallback=loadRadioCurrentSource()}catch(_){}
+  window.__jonNativeRadioFallback=false;
+  if(fallback&&fallback.then)fallback.then(()=>{
+   setRadioAdvancedStatus("🟢 Connected");
+  }).catch(()=>{
+   setRadioAdvancedStatus("▶ Tap PLAY");
+   recoverRadioAdvanced();
+  });
+  else if(fallback===null){
+   // HLS.js attaches asynchronously and will report its own playback/error events.
+  }
+  updateRadioTransportButton();
+ }
+};
 
 /* Advanced Radio Media Session metadata */
 function updateRadioMediaSession(){
@@ -5954,7 +6115,7 @@ if(authPanel){
   if(fsPlay)fsPlay.textContent=video.paused?"▶ Play":"⏸ Pause";
   if(fsMute)fsMute.textContent=(video.muted||video.volume===0)?"🔇 Muted":"🔊 Sound";
   if(fsFit&&fit)fsFit.value=fit.value||"contain";
-  const fullscreenActive=!!(frame&&(document.fullscreenElement===frame||document.webkitFullscreenElement===frame));
+  const fullscreenActive=!!(frame&&(document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen")));
   if(fsToggle)fsToggle.textContent=fullscreenActive?"⛶ Exit":"⛶ Fullscreen";
   const mainQuality=document.getElementById("tvQualitySelect");
   if(fsQuality&&mainQuality){
@@ -5979,10 +6140,11 @@ if(authPanel){
    else{clearTimeout(overlayTimer);frame.classList.add("tv-controls-hidden");}
   });
   frame.addEventListener("keydown",showOverlay);
-  function updateFullscreenMode(){const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame;video.controls=false;frame.classList.remove("tv-controls-hidden");syncFullscreenControls();clearTimeout(overlayTimer);showOverlay()}
+  function updateFullscreenMode(){const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen");video.controls=false;frame.classList.remove("tv-controls-hidden");syncFullscreenControls();clearTimeout(overlayTimer);showOverlay()}
   updateFullscreenMode();
   document.addEventListener("fullscreenchange",updateFullscreenMode);
   document.addEventListener("webkitfullscreenchange",updateFullscreenMode);
+  document.addEventListener("jon-native-fullscreen-change",updateFullscreenMode);
  }
  video.addEventListener("play",syncFullscreenControls);
  video.addEventListener("pause",syncFullscreenControls);
@@ -6133,9 +6295,9 @@ if(authPanel){
  let settings={enabled:false,text:"",logoUrl:"",speed:"5m"};
  function validUrl(value){try{const u=new URL(value);return u.protocol==="https:"||u.protocol==="http:"}catch(_){return false}}
  function render(){
-  const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame;
+  const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen");
   const text=String(settings.text||"").trim();
-  const show=!!(active&&settings.enabled&&text);
+  const show=!!(active&&!frame.classList.contains("jon-native-fullscreen")&&settings.enabled&&text);
   bar.classList.toggle("jon-ticker-visible",show);
   if(!show)return;
   track.textContent=text+"   •   "+text+"   •   ";
@@ -6151,6 +6313,7 @@ if(authPanel){
  window.addEventListener("jon-firebase-data",event=>update(event.detail));
  document.addEventListener("fullscreenchange",render);
  document.addEventListener("webkitfullscreenchange",render);
+ document.addEventListener("jon-native-fullscreen-change",render);
  window.addEventListener("jon-tv-channel-changed",render);
  if(window.__JON_FIREBASE_DATA)update(window.__JON_FIREBASE_DATA);else render();
 })();
@@ -6187,7 +6350,7 @@ if(authPanel){
  frame.appendChild(box);
  const PHOTO_MS=10000,CYCLE_MS=600000;
  let settings={enabled:false,photos:[]},index=0,photoTimer=null,cycleTimer=null,active=false,token=0;
- const isFullscreen=()=>document.fullscreenElement===frame||document.webkitFullscreenElement===frame;
+ const isFullscreen=()=>!frame.classList.contains("jon-native-fullscreen")&&(document.fullscreenElement===frame||document.webkitFullscreenElement===frame);
  function cleanPhotos(value){
   if(!Array.isArray(value))return [];
   const result=[];
@@ -6257,6 +6420,7 @@ if(authPanel){
  window.addEventListener("jon-firebase-data",event=>update(event.detail));
  document.addEventListener("fullscreenchange",()=>isFullscreen()?startCycle():stop());
  document.addEventListener("webkitfullscreenchange",()=>isFullscreen()?startCycle():stop());
+ document.addEventListener("jon-native-fullscreen-change",()=>isFullscreen()?startCycle():stop());
  if(window.__JON_FIREBASE_DATA)update(window.__JON_FIREBASE_DATA);
 })();
 </script>
@@ -7267,6 +7431,83 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 .jonMediaHeroFrame.jon-media-photo-fullscreen .jonMediaHeroShade{inset:0 !important}
 .jonMediaHeroFrame.jon-media-photo-fullscreen::before,
 .jonMediaHeroFrame.jon-media-photo-fullscreen::after{border:0 !important;box-shadow:none !important}
+</style>
+
+
+<style id="jonNativePlayerVisualParityFix">
+/* Mobile Native Media3 video cut-out: let the TextureView below WebView show through. */
+body.jon-native-playing{background:transparent!important}
+body.jon-native-playing #tvPlayerBox{
+ background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+}
+body.jon-native-playing #tvVideoFrame,
+body.jon-native-playing #tvPlayerBox .tv-video-frame{
+ background:transparent!important;
+}
+/* Treat native fullscreen exactly like the previous browser fullscreen layout. */
+#tvVideoFrame.jon-native-fullscreen{
+ position:fixed!important;inset:0!important;z-index:99999!important;
+ width:100vw!important;height:100vh!important;height:100dvh!important;
+ max-height:100vh!important;max-height:100dvh!important;min-height:100vh!important;min-height:100dvh!important;
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+ overflow:hidden!important;background:#000!important;isolation:isolate;
+}
+#tvVideoFrame.jon-native-fullscreen #tvPlayer{
+ width:100%!important;height:100%!important;max-height:100%!important;
+ object-fit:contain!important;background:transparent!important;opacity:0!important;
+}
+#tvVideoFrame.jon-native-fullscreen .tv-fullscreen-overlay{display:flex!important;opacity:1}
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-overlay{
+ opacity:1;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.42),transparent 32%);
+}
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-brand,
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-status,
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-bottom{
+ opacity:0;pointer-events:none;transition:opacity .25s;
+}
+#tvVideoFrame.jon-native-fullscreen .tv-fullscreen-brand{opacity:1;transition:opacity .25s}
+</style>
+
+
+<style id="jonNativeFullscreenCleanSurface">
+/* Native fullscreen must be a clean cinema surface: no Home background or secondary overlays. */
+html.jon-native-fullscreen,
+body.jon-native-playing.jon-native-fullscreen{
+  background:#000!important;
+  background-image:none!important;
+}
+body.jon-native-playing.jon-native-fullscreen{
+  background-color:#000!important;
+}
+#tvVideoFrame.jon-native-fullscreen{
+  background:#000!important;
+}
+#tvVideoFrame.jon-native-fullscreen #jonFullscreenNewsTicker,
+#tvVideoFrame.jon-native-fullscreen #jonSponsorLogoCarousel{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+#tvVideoFrame.jon-native-fullscreen #tvPlayer{
+  visibility:hidden!important;
+}
+/* Keep the existing JON Stream fullscreen controls above the native video. */
+#tvVideoFrame.jon-native-fullscreen #tvFullscreenOverlay{
+  display:flex!important;
+  visibility:visible!important;
+  z-index:100000!important;
+}
+/* Suppress unrelated centered dialogs and home panels while the native player owns the screen. */
+body.jon-native-playing.jon-native-fullscreen #jonAdvancedDialogRoot,
+body.jon-native-playing.jon-native-fullscreen #jonParentalModal,
+body.jon-native-playing.jon-native-fullscreen #jonFeaturePanel{
+  display:none!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
 </style>
 
 </body>
