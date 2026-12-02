@@ -2,7 +2,7 @@
  "use strict";
  const bridge=window.JONNativePlayer;
  if(!bridge)return;
- let active=false,fullscreen=false,muted=false,fit="contain",diagnosticsTimer=null;
+ let active=false,fullscreen=false,muted=false,fit="contain",diagnosticsTimer=null,pageBackground="rgba(0, 0, 0, 0)";
  const frame=()=>document.getElementById("tvVideoFrame");
  const video=()=>document.getElementById("tvPlayer");
  function bounds(){
@@ -57,7 +57,7 @@
  }
  function activate(){
   active=true;
-  const pageBg=getComputedStyle(document.body).backgroundColor||"rgb(7, 17, 31)";
+  pageBackground=getComputedStyle(document.body).backgroundColor||"rgb(7, 17, 31)";
   bridge.setRootBackgroundColor(pageBg);
   document.documentElement.classList.add("jon-native-playing");
   document.body.classList.add("jon-native-playing");
@@ -142,6 +142,8 @@
   el.classList.toggle("jon-native-fullscreen",fullscreen);
   document.documentElement.classList.toggle("jon-native-fullscreen",fullscreen);
   document.body.classList.toggle("jon-native-fullscreen",fullscreen);
+  /* Keep the Android surface behind the WebView black in cinema mode, then restore the page color on exit. */
+  bridge.setRootBackgroundColor(fullscreen?"#000000":pageBackground);
   if(fullscreen)bridge.setFit(fit);
   document.dispatchEvent(new Event("jon-native-fullscreen-change"));
   if(typeof window.jonShowTVFullscreenOverlay==="function")window.jonShowTVFullscreenOverlay();
