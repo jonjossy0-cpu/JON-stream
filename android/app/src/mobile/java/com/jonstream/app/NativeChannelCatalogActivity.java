@@ -263,11 +263,32 @@ public final class NativeChannelCatalogActivity extends Activity {
         }
         try {
             JSONArray sources = new JSONArray();
-            addSource(sources, item.optString("url", ""));
-            addSource(sources, item.optString("backupUrl", ""));
-            addSources(sources, item.optJSONArray("backupUrls"));
-            addSources(sources, item.optJSONArray("backupStreams"));
-            if (sources.length() == 0) return;
+            boolean[] cleartextSkipped = new boolean[]{false};
+            addSource(sources, item.optString("url", ""), cleartextSkipped);
+            if (KIND_TV.equals(kind)) {
+                // Match the existing web player's backup-source precedence:
+                // backupUrls, otherwise backupStreams, otherwise backupUrl.
+                JSONArray backups = item.optJSONArray("backupUrls");
+                if (backups == null) backups = item.optJSONArray("backupStreams");
+                if (backups != null) {
+                    addSources(sources, backups, cleartextSkipped);
+                } else {
+                    addSource(sources, item.optString("backupUrl", ""), cleartextSkipped);
+                }
+            }
+            if (sources.length() == 0) {
+                android.widget.Toast.makeText(this,
+                        cleartextSkipped[0]
+                                ? "This channel only has HTTP sources. Native Preview requires HTTPS for secure playback."
+                                : "No valid stream source is available.",
+                        android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (cleartextSkipped[0]) {
+                android.widget.Toast.makeText(this,
+                        "Some HTTP backup sources are unavailable under Android's network security policy.",
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
             Intent intent = new Intent(this, NativeMediaPlayerActivity.class);
             intent.putExtra(NativeMediaPlayerActivity.EXTRA_KIND, kind);
             intent.putExtra(NativeMediaPlayerActivity.EXTRA_TITLE, item.optString("name", "JON Stream"));
@@ -278,16 +299,22 @@ public final class NativeChannelCatalogActivity extends Activity {
         }
     }
 
-    private void addSources(JSONArray target, JSONArray values) {
+    private void addSources(JSONArray target, JSONArray values, boolean[] cleartextSkipped) {
         if (values == null) return;
-        for (int i = 0; i < values.length(); i++) addSource(target, values.optString(i, ""));
+        for (int i = 0; i < values.length(); i++) {
+            addSource(target, values.optString(i, ""), cleartextSkipped);
+        }
     }
 
-    private void addSource(JSONArray target, String raw) {
+    private void addSource(JSONArray target, String raw, boolean[] cleartextSkipped) {
         String url = raw == null ? "" : raw.trim();
-        // The app manifest intentionally blocks cleartext traffic. Keep native
-        // playback HTTPS-only rather than weakening the app-wide network policy.
-        if (url.isEmpty() || !url.startsWith("https://")) return;
+        if (url.isEmpty()) return;
+        if (url.regionMatches(true, 0, "http://", 0, 7)) {
+            cleartextSkipped[0] = true;
+            return;
+        }
+        // Do not weaken the app-wide Android cleartext policy.
+        if (!url.regionMatches(true, 0, "https://", 0, 8)) return;
         try {
             for (int i = 0; i < target.length(); i++) {
                 if (url.equals(target.getJSONObject(i).optString("url", ""))) return;
