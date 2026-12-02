@@ -411,3 +411,52 @@ Native equivalents must be explicitly mapped for foreground/background, network 
 ### Acceptance rule
 
 No item is considered complete because its label, button, class, or function exists. For each feature, document: (1) original trigger and UI, (2) state and persistence, (3) data/backend contract, (4) entitlement/role rules, (5) loading/empty/error/offline behavior, (6) navigation/back behavior, (7) accessibility and remote/keyboard support, (8) native implementation file, (9) automated/source test, (10) Preview test, and (11) physical-device test. Keep the migration blocked from launcher cutover until all applicable rows are verified. Preserve all existing features; do not redesign or remove a feature merely because the native implementation is inconvenient.
+
+
+## Native Preview source-to-source audit — 2026-12-02
+
+This audit reads the actual Mobile flavor source files on `preview/mobile-full-native-rebuild`. It is a source inspection only; it does not establish a successful build, runtime behavior, or physical-device acceptance.
+
+### Confirmed source locations
+
+- Mobile launcher remains `android/app/src/mobile/java/com/jonstream/app/MainActivity.java`, a WebView host that loads the packaged legacy `index.html`.
+- The native shell is `android/app/src/mobile/java/com/jonstream/app/NativeAppShellActivity.java`.
+- The native catalog is `android/app/src/mobile/java/com/jonstream/app/NativeChannelCatalogActivity.java`.
+- The shared Media3 player UI/service are `NativeMediaPlayerActivity.java` and `NativePlaybackService.java` in the same Mobile source directory.
+- The Mobile manifest overlay is `android/app/src/mobile/AndroidManifest.xml`; the shared manifest remains `android/app/src/main/AndroidManifest.xml`.
+
+### Parity findings and status
+
+| Feature area | Source evidence | Current status |
+|---|---|---|
+| Launcher / migration safety | Main manifest and Mobile manifest still declare `.MainActivity` as launcher; Native shell is non-exported and explicitly described as not the launcher | Existing WebView remains active; native cutover not started |
+| Home / brand | Native shell renders a text-only JON STREAM header and generic gradient hero; it does not yet render the exact official JON MEDIA SERVICE logo asset or reproduce the full legacy Home | Partial placeholder; brand parity not met |
+| TV / Radio catalog | Native catalog reads only `native-tv-channels.json` and `native-radio-stations.json`; it does not call `NativeCatalogRepository.loadMerged()` | Local bundled fallback only; Admin/Firebase catalog sync not integrated |
+| Search / filters / favorites | Native catalog has text search, TV country spinner, Favorites toggle, and SharedPreferences favorites | Source implemented for local list; not Preview/runtime tested; persistence parity and remote updates unverified |
+| Premium / account / Inbox | Native shell displays status cards saying auth/Premium and Inbox sign-in integration are pending; catalog currently fails closed for Premium rows | Not implemented; no access granted by local flags |
+| Native shared playback | Native Media3 service has a shared ExoPlayer/MediaSession; player activity sets a logical queue and displays Play/Pause and Stop | Source foundation present; not yet proven to be used by native shell navigation or device |
+| Media notification / lock screen | NativePlaybackService registers MediaSessionService and MediaMetadata title/artist/artwork URI; queue items include artwork URI when supplied | Source foundation present; Previous/Next notification, artwork fetch, permission behavior and lock-screen rendering require device verification |
+| TV vs Radio session model | A separate legacy-compatible RadioPlaybackService is also declared and invoked by MainActivity's JS bridge; NativePlaybackService is a second, separate session implementation | Two service paths exist; do not claim one unified session across the active legacy WebView and new native shell |
+| PiP | Existing MainActivity exposes a JavaScript bridge `enterPiP()` for its inline player and Mobile manifest enables PiP on MainActivity | Existing WebView/inline-player path only; native Media3 TV and Radio PiP parity not implemented |
+| Inbox navigation | Native shell Inbox tab only shows a secure sign-in placeholder; no in-app Inbox WebView/native integration is present in this shell | Not implemented; no external browser behavior should be added |
+| Welcome / splash | No native branded 2-second welcome/splash implementation was found in the inspected shell; shell currently builds directly in `onCreate` | Not implemented / not verified |
+| Android TV isolation | Native source files are under Mobile flavor; shared Android TV manifest and TV dependencies were not modified in this audit | Source boundary preserved; no TV build performed |
+
+### Important implementation risks to resolve before expanding the native shell
+
+1. **The current native shell is not yet the full app.** Its Home, Inbox and Account screens are explicit placeholders. TV/Radio launch separate native activities, but the app shell itself is not the launcher.
+2. **The new shared Media3 session is not the same as the existing WebView Radio session.** MainActivity still calls `RadioPlaybackService` through the JavaScript bridge, while the native shell/player uses `NativePlaybackService`. A future integration must prevent duplicate media sessions/notifications and preserve current WebView rollback behavior.
+3. **The catalog currently shown by NativeChannelCatalogActivity is bundled-only.** Although NativeCatalogRepository contains a guarded Preview-origin client and merge logic, the catalog Activity does not invoke it. No live request was made during this audit.
+4. **PiP parity is incomplete.** The legacy MainActivity bridge enters PiP for the inline player, but the separate NativeMediaPlayerActivity does not declare or implement PiP behavior in the inspected source.
+5. **Official brand assets must be reused.** The shell's text/gradient hero is not an acceptable substitute for the supplied official logo and branded assets.
+6. **No authentication or Inbox shortcut is acceptable.** Firebase identity, verified-email state, Vercel entitlement/session checks and existing Inbox gating must be integrated before those screens can become functional.
+
+### Acceptance state vocabulary
+
+- `Source inspected`: exact code was read; this is not proof it works.
+- `Implemented`: code exists but still needs static/build/runtime checks.
+- `Preview tested`: behavior was exercised in the isolated Preview environment.
+- `Physical-device tested`: tested on named Android device(s), OS versions and relevant form factors.
+- `Blocked`: a dependency, credential, API origin or safety prerequisite prevents implementation/testing.
+
+No feature in this audit is marked Preview-tested or physical-device-tested. No APK build success is asserted.
