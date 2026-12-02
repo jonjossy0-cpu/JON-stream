@@ -510,6 +510,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setFit(String fit) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setFit(fit); }); }
     }
 
+    void onNativePlaybackFailed() {
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(
+                "if(window.__jonNativePlaybackFailed)window.__jonNativePlaybackFailed();", null);
+        });
+    }
+
     @Override public void onBackPressed() {
         if(customView != null) {
             if(chromeClient != null) chromeClient.onHideCustomView();
