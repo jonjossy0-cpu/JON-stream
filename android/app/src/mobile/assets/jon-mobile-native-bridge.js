@@ -124,11 +124,11 @@
   const b=document.getElementById("tvFullscreenMute");if(b)b.textContent=muted?"🔇 Muted":"🔊 Sound";
  };
  const originalVolume=window.setTVVolume;
- window.setTVVolume=function(value){if(active){bridge.setVolume(Number(value));return;}return originalVolume&&originalVolume.apply(this,arguments);};
+ window.setTVVolume=function(value){if(active){const n=Math.max(0,Math.min(1,Number(value)||0));muted=n===0;bridge.setVolume(n);const m=document.getElementById("tvFullscreenMute");if(m)m.textContent=muted?"🔇 Muted":"🔊 Sound";return;}return originalVolume&&originalVolume.apply(this,arguments);};
  const originalSpeed=window.setTVSpeed;
  window.setTVSpeed=function(value){if(active){bridge.setSpeed(Number(value));return;}return originalSpeed&&originalSpeed.apply(this,arguments);};
  const originalFit=window.setTVFit;
- window.setTVFit=function(value){fit=value;if(active){bridge.setFit(value);return;}return originalFit&&originalFit.apply(this,arguments);};
+ window.setTVFit=function(value){fit=["contain","cover","fill"].includes(value)?value:"contain";if(active){bridge.setFit(fit);const a=document.getElementById("tvFitSelect"),b=document.getElementById("tvFullscreenFit");if(a)a.value=fit;if(b)b.value=fit;return;}return originalFit&&originalFit.apply(this,arguments);};
  const originalSeek=window.seekTV;
  window.seekTV=function(seconds){if(active){bridge.seekBy(Number(seconds));return;}return originalSeek&&originalSeek.apply(this,arguments);};
  const originalStop=window.stopTV;
@@ -152,7 +152,7 @@
  const originalPopulateQuality=window.populateTVQualitySelect;
  window.populateTVQualitySelect=function(){if(active){syncNativeTracks();return;}return originalPopulateQuality&&originalPopulateQuality.apply(this,arguments);};
  const originalSetQuality=window.setTVManualQuality;
- window.setTVManualQuality=function(value){if(active){bridge.setVideoQualityHeight(Number(value));return;}return originalSetQuality&&originalSetQuality.apply(this,arguments);};
+ window.setTVManualQuality=function(value){if(active){const h=Number(value);bridge.setVideoQualityHeight(Number.isFinite(h)?h:-1);const a=document.getElementById("tvQualitySelect"),b=document.getElementById("tvFullscreenQuality");if(a)a.value=String(Number.isFinite(h)?h:-1);if(b)b.value=String(Number.isFinite(h)?h:-1);return;}return originalSetQuality&&originalSetQuality.apply(this,arguments);};
  const originalRefreshTracks=window.refreshTVExtraTracks;
  window.refreshTVExtraTracks=function(){if(active){syncNativeTracks();return;}return originalRefreshTracks&&originalRefreshTracks.apply(this,arguments);};
  const originalSetAudio=window.setTVAudioTrack;
