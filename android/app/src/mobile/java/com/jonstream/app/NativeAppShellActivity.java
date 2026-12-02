@@ -6,8 +6,15 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
+import android.view.animation.AlphaAnimation;
+import android.view.animation.AnimationSet;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.ScaleAnimation;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -46,8 +53,60 @@ public final class NativeAppShellActivity extends Activity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(0);
-        buildShell();
-        showScreen(selected);
+        showWelcome();
+    }
+
+    /**
+     * Lightweight, native-only welcome transition. It runs only when this
+     * isolated Preview shell is opened; the existing launcher is untouched.
+     * The short delay is asynchronous and does not block the UI thread.
+     */
+    private void showWelcome() {
+        FrameLayout splash = new FrameLayout(this);
+        splash.setBackgroundColor(BG);
+
+        LinearLayout brand = new LinearLayout(this);
+        brand.setOrientation(LinearLayout.VERTICAL);
+        brand.setGravity(Gravity.CENTER);
+        brand.setPadding(dp(28), dp(24), dp(28), dp(24));
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.jon_logo);
+        logo.setAdjustViewBounds(true);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        logo.setContentDescription("Official JON MEDIA SERVICE logo");
+        brand.addView(logo, new LinearLayout.LayoutParams(dp(230), dp(210)));
+
+        TextView title = text("JON STREAM", 25, Color.WHITE, true);
+        title.setGravity(Gravity.CENTER);
+        title.setLetterSpacing(0.16f);
+        title.setPadding(0, dp(12), 0, dp(5));
+        brand.addView(title);
+
+        TextView motto = text("FOR ADVANCED GROWTH", 10, CYAN, true);
+        motto.setGravity(Gravity.CENTER);
+        motto.setLetterSpacing(0.18f);
+        brand.addView(motto);
+
+        FrameLayout.LayoutParams brandParams = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        splash.addView(brand, brandParams);
+        setContentView(splash);
+
+        AnimationSet entrance = new AnimationSet(true);
+        entrance.setInterpolator(new DecelerateInterpolator());
+        entrance.addAnimation(new AlphaAnimation(0f, 1f));
+        entrance.addAnimation(new ScaleAnimation(
+                0.94f, 1f, 0.94f, 1f,
+                ScaleAnimation.RELATIVE_TO_SELF, 0.5f,
+                ScaleAnimation.RELATIVE_TO_SELF, 0.5f));
+        entrance.setDuration(650);
+        brand.startAnimation(entrance);
+
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            buildShell();
+            showScreen(selected);
+        }, 2000);
     }
 
     private void buildShell() {
