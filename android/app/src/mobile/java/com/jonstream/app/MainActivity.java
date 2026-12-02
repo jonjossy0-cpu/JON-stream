@@ -208,7 +208,7 @@ public class MainActivity extends Activity {
                         else if(state==Player.STATE_READY)sendNativeEvent(nativePlayer.getPlayWhenReady()?"playing":"ready",null);
                         else if(state==Player.STATE_ENDED)sendNativeEvent("ended",null);
                     }
-                    @Override public void onIsPlayingChanged(boolean playing){sendNativeEvent(playing?"playing":"paused",null);}
+                    @Override public void onIsPlayingChanged(boolean playing){sendNativeEvent(playing?"playing":(nativePlayer.getPlayWhenReady()?"buffering":"paused"),null);}
                     @Override public void onPlayerError(PlaybackException error){sendNativeEvent("error",error.getMessage());}
                     @Override public void onTracksChanged(Tracks tracks){publishNativeTracks(tracks);}
                     @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize size){applyNativeFit();}
@@ -287,7 +287,7 @@ public class MainActivity extends Activity {
     private void sendNativeEvent(String event,String message){
         if(nativePlayer==null)return;
         try{
-            JSONObject p=new JSONObject();p.put("event",event);p.put("paused",!nativePlayer.getPlayWhenReady()||!nativePlayer.isPlaying());
+            JSONObject p=new JSONObject();p.put("event",event);p.put("paused",!nativePlayer.getPlayWhenReady());
             p.put("ended",nativePlayer.getPlaybackState()==Player.STATE_ENDED);p.put("currentTime",nativePlayer.getCurrentPosition()/1000d);
             p.put("duration",nativePlayer.getDuration()==C.TIME_UNSET?JSONObject.NULL:nativePlayer.getDuration()/1000d);
             p.put("buffered",Math.max(0,(nativePlayer.getBufferedPosition()-nativePlayer.getCurrentPosition())/1000d));
