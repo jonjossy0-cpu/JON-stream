@@ -474,7 +474,9 @@ public class MainActivity extends Activity {
                 inlinePayload.put("sources", safeSources);
                 runOnUiThread(() -> {
                     try {
-                        nativeInlinePlayer.open(inlinePayload.toString());
+                        if (nativeInlinePlayer.open(inlinePayload.toString()) && webView != null) {
+                            webView.evaluateJavascript("if(window.__jonNativePlaybackStarted)window.__jonNativePlaybackStarted();", null);
+                        }
                     } catch (Exception ignored) {
                     }
                 });
