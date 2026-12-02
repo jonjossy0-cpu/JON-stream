@@ -141,6 +141,17 @@ final class NativeInlinePlayer {
             @Override public void onPlayerError(PlaybackException error) {
                 if (player == attempt) playSource(sourceIndex + 1);
             }
+            @Override public void onTracksChanged(Tracks tracks) {
+                if (context instanceof MainActivity) ((MainActivity) context).onNativeTracksChanged();
+            }
+            @Override public void onPlaybackStateChanged(int state) {
+                if (state == Player.STATE_READY && context instanceof MainActivity) {
+                    ((MainActivity) context).onNativePlaybackReady();
+                }
+            }
+            @Override public void onIsPlayingChanged(boolean isPlaying) {
+                if (context instanceof MainActivity) ((MainActivity) context).onNativePlayingChanged(isPlaying);
+            }
         });
         playerView.setPlayer(player);
         MediaItem.Builder media = new MediaItem.Builder().setUri(uri);
