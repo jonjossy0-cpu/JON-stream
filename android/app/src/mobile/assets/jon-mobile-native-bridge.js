@@ -57,6 +57,8 @@
  }
  function activate(){
   active=true;
+  const pageBg=getComputedStyle(document.body).backgroundColor||"rgb(7, 17, 31)";
+  bridge.setRootBackgroundColor(pageBg);
   document.documentElement.classList.add("jon-native-playing");
   document.body.classList.add("jon-native-playing");
   const v=video();if(v){v.pause();v.style.opacity="0";v.style.pointerEvents="none";}
@@ -84,6 +86,7 @@
   if(diagnosticsTimer!==null){clearInterval(diagnosticsTimer);diagnosticsTimer=null;}
   document.documentElement.classList.remove("jon-native-playing","jon-native-fullscreen");
   document.body.classList.remove("jon-native-playing","jon-native-fullscreen");
+  bridge.setRootBackgroundColor("#00000000");
   const el=frame();if(el){el.classList.remove("jon-native-fullscreen");el.style.background="";}
   const v=video();if(v){v.style.opacity="";v.style.pointerEvents="";}
   bridge.setPlayerVisible(false);
@@ -139,6 +142,8 @@
   document.documentElement.classList.toggle("jon-native-fullscreen",fullscreen);
   document.body.classList.toggle("jon-native-fullscreen",fullscreen);
   if(fullscreen)bridge.setFit(fit);
+  document.dispatchEvent(new Event("jon-native-fullscreen-change"));
+  if(typeof window.jonShowTVFullscreenOverlay==="function")window.jonShowTVFullscreenOverlay();
   requestAnimationFrame(bounds);
   setTimeout(bounds,80);
  };
