@@ -11,6 +11,7 @@
   const r=el.getBoundingClientRect();
   if(r.width>0&&r.height>0)bridge.setPlayerBounds(r.left,r.top,r.width,r.height);
  }
+ window.__jonNativeUpdateBounds=bounds;
  function activate(){
   active=true;
   document.documentElement.classList.add("jon-native-playing");
@@ -84,7 +85,7 @@
   setTimeout(bounds,80);
  };
  const originalPiP=window.pictureInPictureTV;
- window.pictureInPictureTV=function(){if(active){return;}return originalPiP&&originalPiP.apply(this,arguments);};
+ window.pictureInPictureTV=function(){if(active){bridge.enterPiP();return;}return originalPiP&&originalPiP.apply(this,arguments);};
  const ro=window.ResizeObserver?new ResizeObserver(bounds):null;
  function observe(){
   const el=frame();if(el&&ro)ro.observe(el);
