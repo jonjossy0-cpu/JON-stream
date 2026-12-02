@@ -31,6 +31,23 @@ The native catalog repository contains a lazy Vercel API client and a 60-second 
 
 The current web client uses the existing Firebase Authentication client flow to establish the user's identity and obtain a Firebase ID token. Protected account, subscription, and device-session operations are then sent to the existing Vercel API with that token in the Authorization Bearer header; Vercel verifies it with Firebase Admin before accessing protected Firestore records. The native migration must preserve this same Firebase project, user identity, email-verification requirement, and Vercel trust boundary. It must not add direct Firestore reads/writes from the Android app or invent a separate account system.
 
+### Exact sign-in and account lifecycle to preserve
+
+The existing `mainv` account module uses Firebase Auth client SDK methods, not Vercel endpoints, for identity operations:
+
+- Email registration: `createUserWithEmailAndPassword` followed by `sendEmailVerification`. Registration must not grant Premium before the email is verified.
+- Email login: `signInWithEmailAndPassword` followed by `reload(user)` so the current `emailVerified` value is refreshed before account/entitlement UI is updated.
+- Google login: `GoogleAuthProvider` with popup sign-in, falling back to redirect for popup-blocked or unsupported browser environments; complete the return with `getRedirectResult` and reload the returned user.
+- Account recovery: `sendPasswordResetEmail`; verification resend: `sendEmailVerification` for the signed-in user.
+- `onAuthStateChanged` is the lifecycle source for signed-in/signed-out UI, Premium status refresh, Inbox gating, and device-session claim/release.
+- For protected API calls, obtain the current user's Firebase ID token using `getIdToken()` and send it as `Authorization: Bearer <token>`. Vercel validates the token using Firebase Admin.
+- The current web client refreshes subscription status after auth changes, on focus/visibility return, and on a 15-second interval while signed in. The native implementation must not accidentally multiply these calls (for example, one request per tab or list row). The status endpoint can create the 3-day trial on the first verified check, so it must be invoked only by the account/entitlement lifecycle, not by catalog rendering.
+
+### Native authentication prerequisites and current blocker
+
+The current native Preview branch does not yet include a Firebase Authentication Android dependency or a native sign-in implementation. The repository's existing web client contains the Firebase web app configuration and Google provider flow, but the native source currently has no Android Firebase app registration file or Google OAuth client ID. Do not guess an OAuth client ID, use an unrelated client, or silently substitute a browser sign-in that changes the intended native experience. Before implementing native Google sign-in, the correct OAuth client configuration for this Firebase project must be confirmed. Email/password auth can be designed against the same Firebase project, but must still be integrated with the existing Vercel token-protected status/session APIs and tested only against an approved Preview environment.
+
+
 - Preserve the existing Firebase identity and verified-email rules. Native UI must not invent a new account system or bypass email verification.
 - Protected Vercel API requests must use the existing verified Firebase identity token in the Authorization Bearer header, as required by the server API.
 - `GET /api/subscription/status` reads entitlement and trial-profile records. A first verified status check can create the 3-day trial profile. Never call it on every screen render, channel-row bind, or navigation event.
