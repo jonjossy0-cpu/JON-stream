@@ -4,8 +4,6 @@
     <application>
         <activity
             android:name=".MainActivity"
-            tools:replace="android:configChanges"
-            android:supportsPictureInPicture="true"
-            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode|pictureInPicture" />
+            android:supportsPictureInPicture="true" />
     </application>
 </manifest>
