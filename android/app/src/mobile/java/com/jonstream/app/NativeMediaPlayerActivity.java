@@ -157,6 +157,16 @@ public final class NativeMediaPlayerActivity extends Activity {
             JSONArray sources = new JSONArray(raw == null ? "[]" : raw);
             List<MediaItem> items = new ArrayList<>();
             String mediaTitle = getIntent().getStringExtra(EXTRA_TITLE);
+            String logo = getIntent().getStringExtra(EXTRA_LOGO);
+            Uri artworkUri = null;
+            if (logo != null && logo.regionMatches(true, 0, "https://", 0, 8)) {
+                try {
+                    Uri candidate = Uri.parse(logo.trim());
+                    if (candidate.getHost() != null) artworkUri = candidate;
+                } catch (Exception ignored) {
+                    artworkUri = null;
+                }
+            }
             for (int i = 0; i < sources.length(); i++) {
                 JSONObject source = sources.optJSONObject(i);
                 if (source == null) continue;
@@ -166,10 +176,13 @@ public final class NativeMediaPlayerActivity extends Activity {
                 MediaItem.Builder builder = new MediaItem.Builder().setUri(uri);
                 String mime = inferMimeType(uri);
                 if (!mime.isEmpty()) builder.setMimeType(mime);
-                builder.setMediaMetadata(new MediaMetadata.Builder()
+                MediaMetadata.Builder metadata = new MediaMetadata.Builder()
                         .setTitle(mediaTitle == null ? "JON Stream" : mediaTitle)
-                        .setArtist("JON MEDIA SERVICE")
-                        .build());
+                        .setArtist("JON MEDIA SERVICE");
+                // Carry the selected channel/station artwork into the system media card
+                // and lock-screen metadata. Only HTTPS artwork is accepted.
+                if (artworkUri != null) metadata.setArtworkUri(artworkUri);
+                builder.setMediaMetadata(metadata.build());
                 items.add(builder.build());
             }
             if (items.isEmpty()) {
