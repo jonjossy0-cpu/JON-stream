@@ -27,7 +27,8 @@ import java.util.concurrent.Executors;
  * one in-flight request. It never writes Firebase data.
  */
 public final class NativeCatalogRepository {
-    private static final String ENDPOINT = "https://jon-stream.vercel.app/api/public/app-data";
+    // Deliberately unset by default: Preview must never read Production Firestore.
+    private String apiOrigin = "";
     private static final long CACHE_TTL_MS = 60_000L;
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 15_000;
@@ -46,6 +47,36 @@ public final class NativeCatalogRepository {
     private long cachedAt;
     private boolean requestInFlight;
     private boolean closed;
+
+    /**
+     * Configure an explicitly approved Vercel Preview origin. There is no
+     * Production fallback and no request is possible until this is configured.
+     * Pass an origin only (scheme + host), not an API path.
+     */
+    public synchronized void configureApiOrigin(String rawOrigin) {
+        String value = rawOrigin == null ? "" : rawOrigin.trim();
+        if (value.isEmpty()) {
+            apiOrigin = "";
+            return;
+        }
+        Uri parsed = Uri.parse(value);
+        String scheme = parsed.getScheme();
+        String host = parsed.getHost();
+        if (!"https".equalsIgnoreCase(scheme) || host == null
+                || parsed.getUserInfo() != null
+                || (parsed.getPort() != -1 && parsed.getPort() != 443)
+                || (parsed.getPath() != null && !parsed.getPath().isEmpty() && !"/".equals(parsed.getPath()))
+                || parsed.getQuery() != null || parsed.getFragment() != null) {
+            throw new IllegalArgumentException("A valid HTTPS Vercel Preview origin is required.");
+        }
+        String normalizedHost = host.toLowerCase(java.util.Locale.ROOT);
+        if (!normalizedHost.endsWith(".vercel.app")
+                || "jon-stream.vercel.app".equals(normalizedHost)
+                || normalizedHost.contains("git-mainv")) {
+            throw new IllegalArgumentException("Production and non-Vercel API origins are blocked in this Preview build.");
+        }
+        apiOrigin = "https://" + normalizedHost;
+    }
 
     /**
      * Loads the public catalog only when called by an explicit app lifecycle
@@ -277,7 +308,14 @@ public final class NativeCatalogRepository {
         JSONObject result = null;
         String error = null;
         try {
-            connection = (HttpURLConnection) new URL(ENDPOINT).openConnection();
+            String configuredOrigin;
+            synchronized (this) {
+                configuredOrigin = apiOrigin;
+            }
+            if (configuredOrigin.isEmpty()) {
+                throw new IllegalStateException("Vercel Preview API origin is not configured; no network request was sent.");
+            }
+            connection = (HttpURLConnection) new URL(configuredOrigin + "/api/public/app-data").openConnection();
             connection.setRequestMethod("GET");
             connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
             connection.setReadTimeout(READ_TIMEOUT_MS);
