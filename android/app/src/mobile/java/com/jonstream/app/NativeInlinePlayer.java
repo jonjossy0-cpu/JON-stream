@@ -13,6 +13,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.VideoSize;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.TrackSelectionParameters;
@@ -24,7 +25,6 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
-import androidx.media3.ui.PlayerView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -37,7 +37,8 @@ import java.util.TreeSet;
 final class NativeInlinePlayer {
     private final Context context;
     private final FrameLayout container;
-    private final PlayerView playerView;
+    private final AspectRatioFrameLayout videoFrame;
+    private final TextureView textureView;
     private ExoPlayer player;
     private JSONArray sources = new JSONArray();
     private int sourceIndex = -1;
@@ -52,13 +53,12 @@ final class NativeInlinePlayer {
         container = new FrameLayout(context);
         container.setBackgroundColor(Color.BLACK);
         container.setVisibility(View.GONE);
-        playerView = new PlayerView(context);
-        playerView.setUseController(false);
-        playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
-        playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
-        playerView.setKeepScreenOn(true);
-        playerView.setVideoTextureView(new TextureView(context));
-        container.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
+        videoFrame = new AspectRatioFrameLayout(context);
+        videoFrame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+        textureView = new TextureView(context);
+        textureView.setKeepScreenOn(true);
+        videoFrame.addView(textureView, new FrameLayout.LayoutParams(-1, -1));
+        container.addView(videoFrame, new FrameLayout.LayoutParams(-1, -1));
     }
 
     View getView() { return container; }
@@ -150,6 +150,9 @@ final class NativeInlinePlayer {
             @Override public void onPlayerError(PlaybackException error) {
                 if (player == attempt) playSource(sourceIndex + 1);
             }
+            @Override public void onVideoSizeChanged(VideoSize videoSize) {
+                if (videoSize.height > 0) videoFrame.setAspectRatio(videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height);
+            }
             @Override public void onTracksChanged(Tracks tracks) {
                 if (context instanceof MainActivity) ((MainActivity) context).onNativeTracksChanged();
             }
@@ -162,7 +165,7 @@ final class NativeInlinePlayer {
                 if (context instanceof MainActivity) ((MainActivity) context).onNativePlayingChanged(isPlaying);
             }
         });
-        playerView.setPlayer(player);
+        player.setVideoTextureView(textureView);
         MediaItem.Builder media = new MediaItem.Builder().setUri(uri);
         if (!mime.isEmpty()) media.setMimeType(mime);
         player.setMediaItem(media.build());
@@ -186,9 +189,9 @@ final class NativeInlinePlayer {
     }
     void seekBy(long seconds) { if (player != null && player.isCurrentMediaItemSeekable()) player.seekTo(Math.max(0L, player.getCurrentPosition() + seconds * 1000L)); }
     void setFit(String fit) {
-        if ("cover".equals(fit)) playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
-        else if ("fill".equals(fit)) playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FILL);
-        else playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+        if ("cover".equals(fit)) videoFrame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+        else if ("fill".equals(fit)) videoFrame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FILL);
+        else videoFrame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
     }
 
     String getTrackOptions(int trackType) {
@@ -275,7 +278,10 @@ final class NativeInlinePlayer {
 
     void release() { releasePlayer(); }
     private void releasePlayer() {
-        if (playerView != null) playerView.setPlayer(null);
-        if (player != null) { player.release(); player = null; }
+        if (player != null) {
+            try { player.clearVideoTextureView(textureView); } catch (Exception ignored) {}
+            player.release();
+            player = null;
+        }
     }
 }
