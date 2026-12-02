@@ -67,6 +67,9 @@ tasks.named("preBuild").configure {
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
+    mobileImplementation 'androidx.media3:media3-exoplayer:1.5.1'
+    mobileImplementation 'androidx.media3:media3-exoplayer-hls:1.5.1'
+    mobileImplementation 'androidx.media3:media3-exoplayer-dash:1.5.1'
     tvImplementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
     tvImplementation 'androidx.browser:browser:1.8.0'
 }
@@ -83,15 +86,17 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
     def sponsorCssFile = layout.projectDirectory.file("src/mobile/assets/jon-sponsor-carousel.css")
     def sponsorJsFile = layout.projectDirectory.file("src/mobile/assets/jon-sponsor-carousel.js")
     def performanceJsFile = layout.projectDirectory.file("src/mobile/assets/jon-mobile-tv-performance.js")
+    def nativePlayerJsFile = layout.projectDirectory.file("src/mobile/assets/jon-native-tv-player.js")
     inputs.file(sourceFile)
     inputs.file(sponsorCssFile)
     inputs.file(sponsorJsFile)
     inputs.file(performanceJsFile)
+    inputs.file(nativePlayerJsFile)
     outputs.file(outputFile)
 
     doLast {
         def html = sourceFile.asFile.getText("UTF-8")
-        if (!sponsorCssFile.asFile.isFile() || !sponsorJsFile.asFile.isFile() || !performanceJsFile.asFile.isFile()) {
+        if (!sponsorCssFile.asFile.isFile() || !sponsorJsFile.asFile.isFile() || !performanceJsFile.asFile.isFile() || !nativePlayerJsFile.asFile.isFile()) {
             throw new GradleException("Missing Mobile APK performance or sponsor assets.")
         }
         if (html.contains("jon-sponsor-carousel.js") || html.contains("jon-sponsor-carousel.css")) {
@@ -140,6 +145,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         if (!html.contains('id="jonFullscreenNewsTickerJS"') && !html.contains('src="jon-news-ticker.js"')) mobileScripts += ' <script src="jon-news-ticker.js"></script>\n'
         if (!html.contains('src="jon-sponsor-carousel.js"')) mobileScripts += ' <script src="jon-sponsor-carousel.js"></script>\n'
         if (!html.contains('src="jon-mobile-tv-performance.js"')) mobileScripts += ' <script src="jon-mobile-tv-performance.js"></script>\n'
+        if (!html.contains('src="jon-native-tv-player.js"')) mobileScripts += ' <script src="jon-native-tv-player.js"></script>\n'
         if (mobileScripts) html = html.replace("</html>", mobileScripts + "</html>")
 
         /* Mobile-only Firebase channel tier labels; keep shared HTML and TV APK unchanged. */
@@ -170,6 +176,21 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         }
         def tierCss = '\n<style id="jonMobileAccessTier">.jon-access-tier{display:inline-block;margin-top:4px;padding:3px 7px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.25px;line-height:1.2}.jon-access-tier.free{color:#86efac;background:#14532d;border:1px solid #166534}.jon-access-tier.premium{color:#fde68a;background:#78350f;border:1px solid #92400e}</style>\n'
         if (!html.contains('id="jonMobileAccessTier"')) html = html.replace("</head>", tierCss + "</head>")
+
+        /* Mobile-only native Media3 player: route HLS, DASH and progressive streams to ExoPlayer. */
+        def nativeRouteAnchor = ' tvStartupTimer=setTimeout(()=>{'
+        def nativeRoute = ''' /* Native player is used only on Mobile APK 7.4; unsupported stream transports keep the WebView fallback. */
+ if(window.JONNativeTV&&window.__jonNativeTVSupported&&window.__jonNativeTVSupported(kind)){
+  window.__jonNativeTVStart(source,kind);
+  startTVDiagnostics();
+  return;
+ }
+'''
+        if (html.count(nativeRouteAnchor) != 1) throw new GradleException("Native TV player: expected one playback startup anchor.")
+        if (!html.contains("window.__jonNativeTVStart(source,kind)")) html = html.replace(nativeRouteAnchor, nativeRouteAnchor + nativeRoute)
+
+        def nativePlayerStyle = '\n<style id="jonMobileNativePlayer">#tvVideoFrame{background:transparent!important}#tvVideoFrame video#tvPlayer{opacity:0!important;background:transparent!important}</style>\n'
+        if (!html.contains('id="jonMobileNativePlayer"')) html = html.replace("</head>", nativePlayerStyle + "</head>")
 
         def clockTimer = "setInterval(updateClock,1000);"
         if (html.count(clockTimer) == 1) {
