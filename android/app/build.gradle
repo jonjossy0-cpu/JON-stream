@@ -122,8 +122,8 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         if (!html.contains('id="jonMobileFullscreenChannelNav"')) {
             html = html.replace("</head>", style + "</head>")
         }
-        def mobileLinks = ''
-        if (!html.contains('href="jon-news-ticker.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-news-ticker.css">\n'
+        // Keep the single fullscreen ticker on the compositor instead of repainting its text layer.\n        def tickerPerfStyle = '\\n<style id="jonMobileTickerCompositor">#jonFullscreenNewsTicker{contain:layout paint}#jonFullscreenNewsTicker .jon-ticker-track{transform:translate3d(0,0,0);backface-visibility:hidden;will-change:transform}@keyframes jonTickerScroll{from{transform:translate3d(0,0,0)}to{transform:translate3d(-100%,0,0)}}</style>\\n'\n        if (!html.contains('id="jonMobileTickerCompositor"')) html = html.replace("</head>", tickerPerfStyle + "</head>")\n\n        def mobileLinks = ''
+        // The shared source HTML already owns the fullscreen ticker. Do not load a second Mobile copy.\n        if (!html.contains('id="jonFullscreenNewsTickerStyle"') && !html.contains('href="jon-news-ticker.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-news-ticker.css">\n'
         if (!html.contains('href="jon-sponsor-carousel.css"')) mobileLinks += ' <link rel="stylesheet" href="jon-sponsor-carousel.css">\n'
         if (mobileLinks) html = html.replace("</head>", mobileLinks + "</head>")
 
@@ -131,7 +131,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
             throw new GradleException("Expected one HTML closing tag before injecting the mobile news ticker.")
         }
         def mobileScripts = ''
-        if (!html.contains('src="jon-news-ticker.js"')) mobileScripts += ' <script src="jon-news-ticker.js"></script>\n'
+        // Avoid duplicate ticker DOM, listeners, and scrolling animation in Mobile APK.\n        if (!html.contains('id="jonFullscreenNewsTickerJS"') && !html.contains('src="jon-news-ticker.js"')) mobileScripts += ' <script src="jon-news-ticker.js"></script>\n'
         if (!html.contains('src="jon-sponsor-carousel.js"')) mobileScripts += ' <script src="jon-sponsor-carousel.js"></script>\n'
         if (!html.contains('src="jon-mobile-tv-performance.js"')) mobileScripts += ' <script src="jon-mobile-tv-performance.js"></script>\n'
         if (mobileScripts) html = html.replace("</html>", mobileScripts + "</html>")
