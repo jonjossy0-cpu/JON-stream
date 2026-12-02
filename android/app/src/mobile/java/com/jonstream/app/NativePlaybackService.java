@@ -45,7 +45,6 @@ public final class NativePlaybackService extends MediaSessionService {
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build(), true);
         player.setHandleAudioBecomingNoisy(true);
-        player.setHandleAudioBecomingNoisy(true);
 
         Intent launch = new Intent(this, NativeAppShellActivity.class);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
