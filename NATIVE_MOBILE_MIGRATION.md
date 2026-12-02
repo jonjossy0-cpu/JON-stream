@@ -26,8 +26,8 @@
 - Stage B: map the current channel/stream contract, including HLS/DASH MIME types, backup URLs, Auto Quality, Premium gating and error/fallback behavior.
 - Stage C: connect a Preview-only channel selection path to native playback; compare playback, rotation, controls and reconnect behavior against the existing APK.
 - Stage D1 (this Preview increment): add a Mobile-only Media3 MediaSessionService foundation and manifest registration. Keep the current WebView Radio playback path active.
-- Stage D2: add the guarded JavaScript/native bridge and map station metadata, Premium gating, HLS handling, retry/reconnect, volume and transport controls without duplicating playback.
-- Stage D3: test background, lock-screen, headset, audio-focus and network-recovery behavior on a physical Android device before enabling native Radio by default.
+- Stage D2 (this Preview increment): add a JavaScript/native bridge for station selection, Premium-gated station requests, supported HTTPS HLS/audio MIME types, play/pause/stop/volume, native playback state callbacks and WebView fallback on native playback errors.
+- Stage D3: test background, lock-screen, headset, audio-focus, media notification, station switching, network recovery and native-to-WebView fallback on a physical Android device before considering the migration validated.
 - Stage E: migrate app shell and overlays in independent pieces, retaining WebView only where needed.
 - Stage F: feature-parity regression testing and real-device performance tests before any production decision.
 
@@ -65,5 +65,8 @@
 - Added `RadioPlaybackService` only under `src/mobile/java`, using the already pinned Media3 1.9.4 session/exoplayer dependencies.
 - Registered the service only in `src/mobile/AndroidManifest.xml`; Android TV manifest and the shared notification-only service remain unchanged.
 - The service accepts HTTPS station URLs, supports an optional MIME type, owns an ExoPlayer audio session, handles play/pause/stop/volume intents, audio focus, noisy-route handling and ongoing background playback.
-- This is not yet wired to the Radio UI. The next stage must bridge current station metadata and preserve Premium checks, HLS behavior, retries, diagnostics, station navigation and volume before switching playback paths.
-- No physical-device behavior is claimed from the CI build.
+- The Mobile WebView bridge now sends current station name/URL/MIME type and volume to the service, and receives buffering/playing/paused/stopped/error callbacks.
+- Existing Premium checks remain in `selectStation` before the native bridge is called. Only HTTPS sources are accepted by the native bridge; supported HLS and audio MIME types are whitelisted. Unsupported URLs remain on the existing WebView audio/HLS.js path.
+- Native play/pause/stop/volume controls are routed through the bridge. Native playback errors stop the native session and attempt a one-way fallback to the existing WebView player for that station.
+- The old generic background notification service is stopped while the native MediaSessionService owns playback, then restored when native Radio is stopped or falls back, avoiding duplicate foreground notifications.
+- Existing WebView Radio source-selection, station list, favorites, diagnostics and retry code are retained. Native playback has not yet been verified on a physical device; verify notification controls, buffering/error callbacks, network recovery and fallback before considering this stage complete.
