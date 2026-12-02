@@ -57,6 +57,10 @@ jobs:
         working-directory: android
         run: node --check app/src/mobile/assets/jon-mobile-tv-performance.js
 
+      - name: Check Mobile native player JavaScript syntax
+        working-directory: android
+        run: node --check app/src/mobile/assets/jon-native-tv-player.js
+
       - name: Build debug APKs
         working-directory: android
         run: gradle :app:assembleMobileDebug
