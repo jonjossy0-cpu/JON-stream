@@ -16,7 +16,6 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -96,7 +95,14 @@ public final class NativeCatalogRepository {
             }
 
             @Override public void onError(String message) {
-                callback.onError(message);
+                // Preserve the bundled channel experience when the public API is offline.
+                try {
+                    JSONObject bundled = loadBundledCatalog(appContext);
+                    bundled.put("_nativeRemoteCatalogUnavailable", true);
+                    callback.onSuccess(bundled, false);
+                } catch (Exception localError) {
+                    callback.onError(message);
+                }
             }
         });
     }
@@ -170,7 +176,7 @@ public final class NativeCatalogRepository {
                 item.put("backupUrls", cleanHttpArray(row.optJSONArray("backupUrls")));
                 item.put("backupStreams", cleanHttpArray(row.optJSONArray("backupStreams")));
                 String key = tvKey(item);
-                if (!key.isEmpty()) target.put(key, item);
+                if (!key.isEmpty() && !target.containsKey(key)) target.put(key, item);
             } catch (Exception ignored) {
             }
         }
