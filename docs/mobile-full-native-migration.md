@@ -23,3 +23,16 @@
 
 ## Native shell status
 `NativeAppShellActivity` is an isolated visual/navigation foundation. It is deliberately not the launcher and its content is not yet connected to live account, channel, Premium or Inbox data. It must not be described as a completed native app.
+
+## Backend and quota-sensitive contracts (audited)
+- **Public channel/app data:** `GET https://jon-stream.vercel.app/api/public/app-data` returns the public projection of the existing Firestore document `jonStream/appData`. The API currently performs a server-side document read for each uncached request. The current web client uses a 60-second in-memory cache. Native code must use a single shared repository/cache and must not poll or refetch on every screen redraw.
+- **Firebase Auth:** the current web client uses the existing `jon-stream` Firebase project with Email/Password, Google sign-in, email verification and password reset. The public Firebase client configuration may be used by the native SDK; service-account credentials must never be shipped in the APK. Native App Check is a separate integration task (Play Integrity / supported provider), not a reason to weaken or disable the existing protection.
+- **Premium status:** `GET /api/subscription/status` requires a Firebase ID token. It reads UID entitlement, email entitlement and subscription profile. For a verified account with no trial profile, the endpoint creates the existing three-day trial profile on first status check. Therefore, do not call it during build, preview rendering, sign-up before email verification, or repeated screen navigation. Preserve the existing first-verified-login trial semantics and explicitly test the resulting quota impact before rollout.
+- **Single-device session:** `POST /api/session/active` supports `claim`, `check` and `release`; the server hashes the 256-bit client session ID and transactionally stores the active session. Existing web behavior checks every 15 seconds while active and on focus/return. Native migration must keep the one-device rule and confirmation flow, but only heartbeat while the app is foreground/active and release only the session it owns.
+- **Premium fullscreen preferences:** `GET/POST /api/subscription/fullscreen-preferences` requires verified Premium/trial access and reads/writes the existing `subscriptionProfiles/{uid}` preferences map. Keep it on explicit user interaction or controlled refresh, not frequent polling.
+- **Radio/TV:** do not create duplicate ExoPlayer instances for the same active item. Current TV inline, separate full-screen TV activity and Radio service are separate Media3 paths; the migration should consolidate ownership and define lifecycle/session behavior before wiring screens.
+
+## Firebase quota guardrails
+- No Firebase API was called as part of creating this shell or running the Gradle build.
+- Never call app-data, subscription-status, session, or preference APIs from a preview-only UI render.
+- Add explicit request tracing and bounded caching before native integration tests. Any test that logs in or requests Premium status can read/write Firestore and must be treated as a real quota-consuming test.
