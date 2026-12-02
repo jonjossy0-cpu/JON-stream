@@ -23,7 +23,7 @@ Verified in `mainv/android/app/src/main/assets/index.html` and `mainv/api/public
 5. On success, the existing client publishes the complete payload as `window.__JON_FIREBASE_DATA` and dispatches `jon-firebase-data`. Existing UI modules consume this event for catalog and settings updates.
 6. This endpoint is a Firestore read. Native code must not poll it or fetch it repeatedly during navigation. Any future native refresh policy must retain the 60-second cache/coalescing behavior and be verified without calling Production.
 
-The native catalog repository contains a lazy Vercel API client and a 60-second in-memory cache. Its API origin is deliberately empty by default: no request can be made until an approved HTTPS Vercel Preview origin is explicitly configured. The canonical Production host and `mainv` deployment hosts are rejected by the Preview client. It must remain dormant until explicitly invoked by the native lifecycle; bundled JSON is a fallback, not a replacement source of truth.
+The native catalog repository contains a lazy Vercel API client and a 60-second in-memory cache. Its API origin is deliberately empty by default: no request can be made until an approved HTTPS Vercel Preview origin is explicitly configured. The canonical Production host and `mainv` deployment hosts are rejected by the Preview client. It must remain dormant until explicitly invoked by the native lifecycle; bundled JSON is a fallback, not a replacement source of truth. Remote TV and Radio rows must be retained as complete JSON objects: the public API allowlist explicitly preserves every channel field, including all primary/backup source metadata and stable IDs. The native mapper must not project a reduced set of fields.
 
 ## Existing account and entitlement behavior
 
@@ -49,7 +49,7 @@ Verified in `mainv/api/session/active.js` and `mainv/api/_lib/deviceSession.js`:
 - AndroidX Media3/ExoPlayer and MediaSession may replace the old playback implementation.
 - Media3 must not redefine channel ordering, IDs, Premium classification, trial rules, session ownership, or account state.
 - Preserve existing channel metadata identifiers, primary/backup source order, Radio background behavior, TV foreground behavior, favorites semantics, and user-facing playback states.
-- Do not silently drop HTTP-only sources or change the app-wide cleartext policy. Report unsupported sources and design a safe, channel-specific compatibility solution only after source review.
+- Do not silently drop HTTP-only sources or change the app-wide cleartext policy. Native ExoPlayer must be tested against the actual stream schemes; where Android network security blocks an HTTP source, report it and design a safe, channel-specific compatibility solution only after source review. Do not globally enable cleartext traffic as a shortcut.
 - Rebuild the existing navigation, Inbox, backgrounds, settings, account, and other user-facing features in native UI before switching the launcher. The current native shell/catalog/player are foundation code only, not feature parity.
 
 ## Acceptance gates before launcher cutover
