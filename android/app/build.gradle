@@ -66,6 +66,10 @@ tasks.named("preBuild").configure {
 }
 
 dependencies {
+    // Local JVM tests exercise catalog merge rules without Firebase or network access.
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+
     implementation 'androidx.webkit:webkit:1.14.0'
 
     // Native Mobile 7.4 playback foundation only. TV flavor remains WebView-only.
