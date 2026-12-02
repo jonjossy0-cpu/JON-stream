@@ -4213,7 +4213,7 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
   const nativeCandidates=[{url:source,kind}];
   tvSourceList.slice(tvSourceIndex+1).forEach(candidate=>nativeCandidates.push({url:candidate,kind:jonStreamKind(candidate)}));
   const nativeSources=[];
-  let nativeEligible=nativeCandidates.length>0;
+  let nativeEligible=nativeCandidates.length>0&&(typeof tvManualQuality==="undefined"||Number(tvManualQuality)<0);
   nativeCandidates.forEach(candidate=>{
    const candidateUrl=jonNormalizeStreamUrl(candidate.url);
    let mimeType="";
@@ -4222,7 +4222,7 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
    else if(candidate.kind==="ts")mimeType="video/mp2t";
    else if(candidate.kind==="media"&&/\.mp4(?:$|[?#])/i.test(candidateUrl))mimeType="video/mp4";
    else if(candidate.kind==="media"&&/\.webm(?:$|[?#])/i.test(candidateUrl))mimeType="video/webm";
-   if(!candidateUrl||!/^https:\/\/\//i.test(candidateUrl)||!mimeType){nativeEligible=false;return}
+   if(!candidateUrl||!candidateUrl.toLowerCase().startsWith("https://")||!mimeType){nativeEligible=false;return}
    nativeSources.push({url:candidateUrl,mimeType});
   });
   if(nativeEligible&&nativeSources.length===nativeCandidates.length){
