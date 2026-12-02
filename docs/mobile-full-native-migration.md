@@ -51,3 +51,17 @@
 - Premium rows fail closed until native Firebase authentication and entitlement verification exist.
 - The app-wide manifest continues to block cleartext traffic. Native playback therefore accepts HTTPS sources only; HTTP-only catalogue entries need a secure source before they can play natively.
 - The native catalogue screen currently shows the 50 bundled TV and 17 bundled Radio entries. The rest of the live admin-managed catalogue is not loaded in this Preview because that API read consumes Firebase quota. Online sync remains disconnected until a quota-safe test is approved.
+
+
+## Additional required deliverables (user-confirmed)
+
+The complete source parity audit must cover every feature in the existing `mainv` app, not only the examples in this document. No existing feature may be dropped. The following additions are mandatory acceptance items:
+
+- **System media card and lock screen:** active TV/Radio logo/artwork and title, Previous, Play/Pause, Next, backed by one Media3 session. This is playback control UI, not message notifications. Respect Android lock-screen visibility/privacy settings and test actual devices.
+- **Welcome:** a polished, official-brand JON Stream welcome screen for about two seconds, without slowing startup or causing jank.
+- **Inbox:** remain inside JON Stream (no Chrome/external browser launch); Back returns to the originating JON Stream screen; preserve the current Inbox backend, access gates, data, media, and calls.
+- **PiP:** professional Android Picture-in-Picture where supported, with correct Media3 controls, sizing/aspect ratio, lifecycle, and return-to-app behavior. Validate TV and Radio separately.
+- **Play Store and updates:** meet applicable Play policy and target SDK requirements, prepare privacy/Data Safety and permissions declarations, signed AAB workflow, versioning, and safe upgrades that preserve user data/settings. Preview work must not publish or alter signing credentials.
+- **Complete parity inventory:** audit every current `mainv` screen, setting, control, account/access rule, playback feature, Inbox behavior, ad behavior, error state, and platform integration. Mark each item implemented and tested or blocked with evidence. The list above is not exhaustive.
+
+These are required future deliverables; they are not represented as implemented by the current native foundation. Keep the WebView Mobile app as rollback until parity and physical-device tests pass. Continue Preview-only; do not touch `mainv`, Production, Firebase, Vercel environment configuration, existing APKs, or Android TV, and do not consume Firestore quota for build/UI checks.
