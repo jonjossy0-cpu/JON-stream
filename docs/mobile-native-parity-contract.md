@@ -27,6 +27,10 @@ The native catalog repository contains a lazy Vercel API client and a 60-second 
 
 ## Existing account and entitlement behavior
 
+## Existing authentication boundary
+
+The current web client uses the existing Firebase Authentication client flow to establish the user's identity and obtain a Firebase ID token. Protected account, subscription, and device-session operations are then sent to the existing Vercel API with that token in the Authorization Bearer header; Vercel verifies it with Firebase Admin before accessing protected Firestore records. The native migration must preserve this same Firebase project, user identity, email-verification requirement, and Vercel trust boundary. It must not add direct Firestore reads/writes from the Android app or invent a separate account system.
+
 - Preserve the existing Firebase identity and verified-email rules. Native UI must not invent a new account system or bypass email verification.
 - Protected Vercel API requests must use the existing verified Firebase identity token in the Authorization Bearer header, as required by the server API.
 - `GET /api/subscription/status` reads entitlement and trial-profile records. A first verified status check can create the 3-day trial profile. Never call it on every screen render, channel-row bind, or navigation event.
