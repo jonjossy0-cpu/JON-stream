@@ -732,23 +732,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setVideoQualityHeight(height); });
         }
         @JavascriptInterface public void enterPiP() {
-            if (android.os.Build.VERSION.SDK_INT < 26) return;
-            runOnUiThread(() -> {
-                try {
-                    if (nativeInlinePlayer != null && nativeInlinePlayer.isPlaying()) {
-                        float videoRatio = nativeInlinePlayer.getVideoAspectRatio();
-                        /* Android PiP accepts aspect ratios from 1:2.39 through 2.39:1.
-                           Preserve the active stream's actual video ratio within that range. */
-                        videoRatio = Math.max(1f / 2.39f, Math.min(2.39f, videoRatio));
-                        int ratioScale = 1000;
-                        Rational pipRatio = new Rational(Math.max(1, Math.round(videoRatio * ratioScale)), ratioScale);
-                        PictureInPictureParams params = new PictureInPictureParams.Builder()
-                                .setAspectRatio(pipRatio).build();
-                        enterPictureInPictureMode(params);
-                    }
-                } catch (Exception ignored) {
-                }
-            });
+            runOnUiThread(() -> enterNativePictureInPicture());
         }
         @JavascriptInterface public void setRootBackgroundColor(String color) {
             try {
@@ -834,6 +818,26 @@ public class MainActivity extends Activity {
             if (webView != null) webView.evaluateJavascript(
                 "if(window.__jonNativePlaybackFailed)window.__jonNativePlaybackFailed();", null);
         });
+    }
+
+    private void enterNativePictureInPicture() {
+        if (Build.VERSION.SDK_INT < 26 || nativeInlinePlayer == null || !nativeInlinePlayer.isPlaying()) return;
+        try {
+            float videoRatio = nativeInlinePlayer.getVideoAspectRatio();
+            videoRatio = Math.max(1f / 2.39f, Math.min(2.39f, videoRatio));
+            Rational pipRatio = new Rational(Math.max(1, Math.round(videoRatio * 1000f)), 1000);
+            PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
+                    .setAspectRatio(pipRatio);
+            if (Build.VERSION.SDK_INT >= 31) builder.setAutoEnterEnabled(true);
+            enterPictureInPictureMode(builder.build());
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        enterNativePictureInPicture();
     }
 
     @Override
