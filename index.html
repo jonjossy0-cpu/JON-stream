@@ -3995,6 +3995,25 @@ function tvFullscreenLevelLabel(level){
 }
 function updateTVFullscreenNetwork(){
  if(navigator.onLine===false){tvFullscreenPlaybackLevel="bad";paintTVFullscreenNetwork("bad","— Mbps • Offline","Device is offline; no stream data is being transferred");return}
+ /* Native Media3 owns playback during Mobile 7.4 fullscreen. The hidden HTML
+    video is intentionally paused, so its state/fragments cannot measure network. */
+ if(document.body.classList.contains("jon-native-playing")&&window.JONNativePlayer&&typeof window.JONNativePlayer.getDiagnostics==="function"){
+  let native={};try{native=JSON.parse(window.JONNativePlayer.getDiagnostics()||"{}")}catch(_){}
+  const mbps=Number(native.networkMbps||0),buffer=Math.max(0,Number(native.bufferSeconds||0)),state=Number(native.playbackState);
+  if(Number.isFinite(mbps)&&mbps>0){
+   let level=mbps<1.5?"bad":mbps<3?"weak":mbps<6?"good":"very-good";
+   level=stabilizeTVFullscreenLevel(level,buffer);
+   tvFullscreenPlaybackLevel=level;
+   paintTVFullscreenNetworkAlternating(level,mbps.toFixed(1)+" Mbps",tvFullscreenLevelLabel(level),"Native Media3 bandwidth-meter estimate • "+buffer.toFixed(1)+"s buffer");
+  }else if(state===2){
+   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Buffering • checking","Native Media3 is buffering; bandwidth measurement is pending");
+  }else if(state===3){
+   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Measuring Mbps","Native Media3 is connected; measuring active stream throughput");
+  }else{
+   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Connecting…","Native Media3 is connecting to the active TV stream");
+  }
+  return;
+ }
  if(!currentTV||!tvPlayer||tvPlayer.ended){
   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","— Mbps • Waiting","Start a TV channel to measure its active stream");return;
  }
@@ -7555,8 +7574,7 @@ body.jon-native-fullscreen > .container > .sections-grid > .section:not(.tv-sect
   opacity:0!important;
   pointer-events:none!important;
 }
-/* No page-level ticker or floating homepage widgets over native video. */
-body.jon-native-fullscreen #jonFullscreenNewsTicker,
+/* Keep the dedicated fullscreen News ticker visible; hide only unrelated homepage widgets. */
 body.jon-native-fullscreen #jonLiveUpdates,
 body.jon-native-fullscreen #jonNotificationBell,
 body.jon-native-fullscreen #jonNotificationPanel,
@@ -7579,13 +7597,7 @@ body.jon-native-fullscreen .jonMediaHero *{
   opacity:0!important;
   pointer-events:none!important;
 }
-/* The sponsor logo carousel is injected inside the video frame, so hide it separately. */
-body.jon-native-fullscreen #tvVideoFrame #jonSponsorLogoCarousel{
-  display:none!important;
-  visibility:hidden!important;
-  opacity:0!important;
-  pointer-events:none!important;
-}
+/* Keep the dedicated Sponsored carousel visible inside the fullscreen video frame. */
 /* Exact IDs for the floating TV-page controls. */
 body.jon-native-fullscreen #jonTVFavControl,
 body.jon-native-fullscreen #jonTVFavoriteIcon,
