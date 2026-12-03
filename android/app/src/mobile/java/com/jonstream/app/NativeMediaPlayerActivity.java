@@ -4,9 +4,20 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -37,6 +48,7 @@ public final class NativeMediaPlayerActivity extends Activity {
     public static final String EXTRA_BACKUPS = "com.jonstream.app.player.BACKUPS";
     public static final String EXTRA_BACKUP_INDEX = "com.jonstream.app.player.BACKUP_INDEX";
     public static final String EXTRA_RESULT_QUEUE_INDEX = "com.jonstream.app.player.RESULT_QUEUE_INDEX";
+    public static final String EXTRA_PROMO_JSON = "com.jonstream.app.player.PROMO_JSON";
     private static final int BG = Color.rgb(7, 17, 31);
     private static final int PANEL = Color.rgb(17, 29, 46);
     private static final int TEXT = Color.WHITE;
@@ -53,6 +65,20 @@ public final class NativeMediaPlayerActivity extends Activity {
     private TextView title;
     private Button previousButton;
     private Button nextButton;
+    private LinearLayout sponsorCard;
+    private ImageView sponsorImage;
+    private ImageView newsLogo;
+    private TextView newsTicker;
+    private final Handler promoHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService imageExecutor = Executors.newSingleThreadExecutor();
+    private final ArrayList<String> sponsorPhotos = new ArrayList<>();
+    private boolean sponsorEnabled;
+    private boolean newsEnabled;
+    private String newsText = "";
+    private String newsLogoUrl = "";
+    private int sponsorIndex;
+    private String currentSponsorUrl = "";
+    private final Runnable sponsorStep = this::showNextSponsor;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -64,7 +90,9 @@ public final class NativeMediaPlayerActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         radio = NativeChannelCatalogActivity.KIND_RADIO.equals(getIntent().getStringExtra(EXTRA_KIND));
+        readPromoSettings();
         buildScreen();
+        if (!radio) startSponsorRotation();
         connection = new NativePlaybackConnection();
         connection.connect(this, new NativePlaybackConnection.Callback() {
             @Override public void onConnected(MediaController connected) {
@@ -136,9 +164,29 @@ public final class NativeMediaPlayerActivity extends Activity {
             playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
             playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
             playerView.setBackgroundColor(Color.BLACK);
+            FrameLayout videoStage = new FrameLayout(this);
+            videoStage.setBackgroundColor(Color.BLACK);
+            videoStage.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
+            sponsorCard = new LinearLayout(this);
+            sponsorCard.setOrientation(LinearLayout.VERTICAL);
+            sponsorCard.setGravity(Gravity.CENTER);
+            sponsorCard.setPadding(dp(7), dp(7), dp(7), dp(6));
+            sponsorCard.setBackground(round(Color.rgb(10, 42, 67), 13));
+            sponsorCard.setVisibility(View.GONE);
+            sponsorImage = new ImageView(this);
+            sponsorImage.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            sponsorCard.addView(sponsorImage, new LinearLayout.LayoutParams(-1, 0, 1f));
+            TextView sponsoredLabel = text("SPONSORED", 9, Color.WHITE, true);
+            sponsoredLabel.setGravity(Gravity.CENTER);
+            sponsoredLabel.setPadding(dp(8), dp(4), dp(8), dp(4));
+            sponsoredLabel.setBackground(round(RED, 20));
+            sponsorCard.addView(sponsoredLabel);
+            FrameLayout.LayoutParams sponsorParams = new FrameLayout.LayoutParams(dp(112), dp(142), Gravity.RIGHT | Gravity.BOTTOM);
+            sponsorParams.setMargins(0, 0, dp(12), dp(12));
+            videoStage.addView(sponsorCard, sponsorParams);
             LinearLayout.LayoutParams playerParams = new LinearLayout.LayoutParams(-1, 0, 1f);
             playerParams.topMargin = dp(16);
-            root.addView(playerView, playerParams);
+            root.addView(videoStage, playerParams);
         }
 
         status = text("Connecting to Media3…", 12, MUTED, false);
@@ -186,7 +234,121 @@ public final class NativeMediaPlayerActivity extends Activity {
         stopParams.leftMargin = dp(8);
         controls.addView(stop, stopParams);
         root.addView(controls);
+        if (!radio && newsEnabled && !newsText.trim().isEmpty()) {
+            LinearLayout ticker = new LinearLayout(this);
+            ticker.setGravity(Gravity.CENTER_VERTICAL);
+            ticker.setPadding(dp(9), dp(5), dp(9), dp(5));
+            ticker.setBackground(round(Color.rgb(5, 18, 42), 9));
+            ticker.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(5, 18, 42)));
+            newsLogo = new ImageView(this);
+            newsLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            ticker.addView(newsLogo, new LinearLayout.LayoutParams(dp(25), dp(25)));
+            TextView newsLabel = text("NEWS", 10, Color.WHITE, true);
+            newsLabel.setGravity(Gravity.CENTER);
+            newsLabel.setPadding(dp(7), dp(4), dp(7), dp(4));
+            newsLabel.setBackground(round(RED, 3));
+            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-2, -2);
+            labelParams.leftMargin = dp(7);
+            ticker.addView(newsLabel, labelParams);
+            newsTicker = text(newsText + "   •   " + newsText, 13, Color.WHITE, true);
+            newsTicker.setSingleLine(true);
+            newsTicker.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+            newsTicker.setMarqueeRepeatLimit(-1);
+            newsTicker.setSelected(true);
+            LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0, -2, 1f);
+            textParams.leftMargin = dp(8);
+            ticker.addView(newsTicker, textParams);
+            LinearLayout.LayoutParams tickerParams = new LinearLayout.LayoutParams(-1, dp(38));
+            tickerParams.topMargin = dp(10);
+            root.addView(ticker, tickerParams);
+            loadRemoteImage(newsLogoUrl, newsLogo);
+        }
         setContentView(root);
+    }
+
+    private void readPromoSettings() {
+        try {
+            JSONObject promo = new JSONObject(getIntent().getStringExtra(EXTRA_PROMO_JSON) == null ? "{}" : getIntent().getStringExtra(EXTRA_PROMO_JSON));
+            newsEnabled = promo.optBoolean("newsEnabled", false);
+            newsText = promo.optString("newsText", "").trim();
+            newsLogoUrl = safeHttps(promo.optString("newsLogoUrl", ""));
+            sponsorEnabled = promo.optBoolean("sponsorEnabled", false);
+            JSONArray photos = promo.optJSONArray("sponsorPhotos");
+            if (photos != null) {
+                for (int i = 0; i < Math.min(20, photos.length()); i++) {
+                    String url = safeHttps(photos.optString(i, ""));
+                    if (!url.isEmpty() && !sponsorPhotos.contains(url)) sponsorPhotos.add(url);
+                }
+            }
+        } catch (Exception ignored) {
+            newsEnabled = false;
+            sponsorEnabled = false;
+            sponsorPhotos.clear();
+        }
+    }
+
+    private String safeHttps(String value) {
+        try {
+            Uri uri = Uri.parse(value == null ? "" : value.trim());
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null
+                    ? uri.toString() : "";
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private void startSponsorRotation() {
+        if (!sponsorEnabled || sponsorPhotos.isEmpty() || sponsorCard == null) return;
+        sponsorIndex = 0;
+        promoHandler.removeCallbacks(sponsorStep);
+        showNextSponsor();
+    }
+
+    private void showNextSponsor() {
+        if (isFinishing() || sponsorCard == null) return;
+        if (!sponsorEnabled || sponsorPhotos.isEmpty()) {
+            sponsorCard.setVisibility(View.GONE);
+            return;
+        }
+        if (sponsorIndex >= sponsorPhotos.size()) {
+            sponsorCard.setVisibility(View.GONE);
+            promoHandler.postDelayed(() -> { sponsorIndex = 0; showNextSponsor(); }, 600_000L);
+            return;
+        }
+        currentSponsorUrl = sponsorPhotos.get(sponsorIndex++);
+        sponsorCard.setVisibility(View.VISIBLE);
+        sponsorImage.setTag(currentSponsorUrl);
+        sponsorImage.setImageDrawable(null);
+        loadRemoteImage(currentSponsorUrl, sponsorImage);
+        promoHandler.postDelayed(sponsorStep, 10_000L);
+    }
+
+    private void loadRemoteImage(String rawUrl, ImageView target) {
+        String safe = safeHttps(rawUrl);
+        if (safe.isEmpty() || target == null) return;
+        target.setTag(safe);
+        imageExecutor.execute(() -> {
+            HttpURLConnection connection = null;
+            Bitmap bitmap = null;
+            try {
+                URL url = new URL(safe);
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setConnectTimeout(7000);
+                connection.setReadTimeout(7000);
+                connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("User-Agent", "JON Stream Android");
+                if (connection.getResponseCode() == HttpURLConnection.HTTP_OK) {
+                    bitmap = BitmapFactory.decodeStream(connection.getInputStream());
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+            final Bitmap result = bitmap;
+            if (result != null) runOnUiThread(() -> {
+                if (!isFinishing() && safe.equals(target.getTag())) target.setImageBitmap(result);
+            });
+        });
     }
 
     private void startRequestedMedia() {
@@ -361,6 +523,8 @@ public final class NativeMediaPlayerActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        promoHandler.removeCallbacksAndMessages(null);
+        try { imageExecutor.shutdownNow(); } catch (Exception ignored) {}
         if (connection != null) connection.release();
         super.onDestroy();
     }
