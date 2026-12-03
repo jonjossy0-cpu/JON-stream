@@ -5,7 +5,7 @@
  // Native Media3 is deliberately disabled during ordinary embedded playback.
  // It is enabled only by the JON Stream Full Screen control below.
  window.__jonForceWebViewTV=true;
- let active=false,fullscreen=false,nativePlaying=false,muted=false,fit="contain",diagnosticsTimer=null,pageBackground="rgba(0, 0, 0, 0)";
+ let active=false,fullscreen=false,nativePlaying=false,nativeUserPaused=false,muted=false,fit="contain",diagnosticsTimer=null,pageBackground="rgba(0, 0, 0, 0)";
  const frame=()=>document.getElementById("tvVideoFrame");
  const video=()=>document.getElementById("tvPlayer");
  function bounds(){
@@ -59,7 +59,7 @@
   }catch(_){}
  }
  function activate(){
-  active=true;
+  active=true;nativeUserPaused=false;
   document.documentElement.classList.remove("jon-native-webview-fallback");
   document.body.classList.remove("jon-native-webview-fallback");
   pageBackground=getComputedStyle(document.body).backgroundColor||"rgb(7, 17, 31)";
@@ -85,6 +85,7 @@
  };
  window.__jonNativePlayingChanged=function(playing){
   nativePlaying=!!playing;
+  if(nativePlaying)nativeUserPaused=false;
   const b=document.getElementById("tvPlayPauseBtn"),f=document.getElementById("tvFullscreenPlay");
   if(b)b.innerHTML=playing?"⏸<small>PAUSE</small>":"▶<small>PLAY</small>";
   if(f)f.textContent=playing?"⏸ Pause":"▶ Play";
@@ -92,7 +93,7 @@
  window.__jonNativePlaybackStarted=activate;
  window.__jonNativePlaybackStopped=function(preserveFullscreen){
   const keepFullscreen=!!preserveFullscreen&&fullscreen;
-  active=false;nativePlaying=false;fullscreen=keepFullscreen;
+  active=false;nativePlaying=false;nativeUserPaused=false;fullscreen=keepFullscreen;
   document.documentElement.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   document.body.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   if(diagnosticsTimer!==null){clearInterval(diagnosticsTimer);diagnosticsTimer=null;}
@@ -132,9 +133,9 @@
  }
  window.__jonNativeMediaKey=function(action){
   if(!active)return false;
-  if(action==="playpause")bridge.togglePlay();
-  else if(action==="play")bridge.play();
-  else if(action==="pause")bridge.pause();
+  if(action==="playpause"){nativeUserPaused=nativePlaying;bridge.togglePlay();}
+  else if(action==="play"){nativeUserPaused=false;bridge.play();}
+  else if(action==="pause"){nativeUserPaused=true;bridge.pause();}
   else if(action==="stop"){if(typeof window.stopTV==="function")window.stopTV();else{bridge.stop();window.__jonNativePlaybackStopped(false);}}
   else return false;
   return true;
@@ -147,6 +148,7 @@
  const originalToggle=window.toggleTVPlay;
  window.toggleTVPlay=function(){
   if(!active)return originalToggle&&originalToggle.apply(this,arguments);
+  nativeUserPaused=nativePlaying;
   bridge.togglePlay();
   const b=document.getElementById("tvPlayPauseBtn"),f=document.getElementById("tvFullscreenPlay");
   if(b)b.innerHTML="⏯<small>PLAY / PAUSE</small>";
@@ -204,7 +206,7 @@
 
   // Exit fullscreen: stop Media3 and restore the regular embedded WebView player.
   const wasNative=active;
-  const wasPlaying=nativePlaying;
+  const wasUserPaused=nativeUserPaused;
   const channel=(typeof currentTV!=="undefined")?currentTV:null;
   const index=(typeof currentTVIndex==="number")?currentTVIndex:0;
   const sourceIndex=typeof tvSourceIndex==="number"?tvSourceIndex:0;
@@ -222,12 +224,12 @@
   }
   if(wasNative&&channel&&originalPlayTV){
    const result=originalPlayTV(channel.url,channel.name||"TV Channel",index,sourceIndex,false,false);
-   if(!wasPlaying){
+   if(wasUserPaused){
     const v=video();
     if(v){
-     const pauseWhenPlaying=()=>{v.pause();v.removeEventListener("playing",pauseWhenPlaying);};
+     const pauseWhenPlaying=()=>{if(typeof tvUserPaused!=="undefined")tvUserPaused=true;v.pause();v.removeEventListener("playing",pauseWhenPlaying);};
      v.addEventListener("playing",pauseWhenPlaying,{once:true});
-     if(!v.paused)v.pause();
+     if(!v.paused){if(typeof tvUserPaused!=="undefined")tvUserPaused=true;v.pause();}
     }
    }
    return result;
