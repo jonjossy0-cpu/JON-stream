@@ -6450,12 +6450,11 @@ if(authPanel){
 <style id="jonPremiumFullscreenPreferencesCSS">
 #tvVideoFrame.jon-hide-news #jonFullscreenNewsTicker{display:none!important}
 #tvVideoFrame.jon-hide-sponsor #jonSponsorLogoCarousel{display:none!important}
-/* During Native fullscreen, always show the News and Sponsored overlays requested
-   by the user, without changing the saved Premium preferences for normal playback. */
-body.jon-native-fullscreen #tvVideoFrame.jon-hide-news #jonFullscreenNewsTicker.jon-ticker-visible{display:flex!important}
-body.jon-native-fullscreen #tvVideoFrame.jon-hide-sponsor #jonSponsorLogoCarousel{display:flex!important}
-#jonPremiumFullscreenPreferencesUI{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
-#jonPremiumFullscreenPreferencesUI button{font:600 11px/1.2 system-ui,sans-serif;border:1px solid rgba(255,255,255,.35);border-radius:7px;background:rgba(12,25,40,.92);color:#fff;padding:6px 8px;cursor:pointer}
+/* Premium fullscreen switches control these two overlays in both directions.
+   Do not force either overlay visible: the saved ON/OFF preference is authoritative. */
+#jonPremiumFullscreenPreferencesUI{display:flex;gap:5px;flex-wrap:wrap;align-items:center;position:relative;z-index:2147483002;pointer-events:auto;touch-action:manipulation}
+#jonPremiumFullscreenPreferencesUI button{position:relative;z-index:2147483003;pointer-events:auto;touch-action:manipulation;font:700 11px/1.2 system-ui,sans-serif;border:1px solid rgba(255,255,255,.45);border-radius:7px;background:rgba(12,25,40,.96);color:#fff;padding:7px 9px;cursor:pointer}
+#jonPremiumFullscreenPreferencesUI button[aria-pressed="false"]{background:rgba(80,24,30,.96);border-color:rgba(255,110,110,.8)}
 #jonPremiumFullscreenPreferencesUI[hidden]{display:none!important}
 </style>
 <script type="module" id="jonPremiumFullscreenPreferencesModule">
@@ -6485,18 +6484,30 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
   } else {prefs={sponsorAds:true,newsTicker:true};}
   apply();
  }
+ const saveVersions={sponsorAds:0,newsTicker:0};
  panel.addEventListener("click",async event=>{
   const button=event.target.closest("button[data-pref]");
   if(!button||!allowed||!user)return;
+  event.preventDefault();
+  event.stopPropagation();
   const key=button.dataset.pref, previous=prefs[key]!==false;
-  prefs={...prefs,[key]:!previous};apply();
+  const next=!previous, version=++saveVersions[key];
+  prefs={...prefs,[key]:next};apply();
   try{
    const token=await user.getIdToken();
-   const res=await fetch("https://jon-stream.vercel.app/api/subscription/fullscreen-preferences",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({[key]:prefs[key]})});
+   const res=await fetch("https://jon-stream.vercel.app/api/subscription/fullscreen-preferences",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({[key]:next})});
    const data=await res.json();
    if(!res.ok)throw new Error(data.error||"Could not save preference");
-   prefs=data.preferences||prefs;apply();
-  }catch(error){prefs={...prefs,[key]:previous};apply();window.alert(error.message||"Could not save Premium preference");}
+   if(version===saveVersions[key]&&data.preferences){
+    prefs={...prefs,[key]:data.preferences[key]!==false};
+    apply();
+   }
+  }catch(error){
+   if(version===saveVersions[key]){
+    prefs={...prefs,[key]:previous};apply();
+    window.alert(error.message||"Could not save Premium preference");
+   }
+  }
  });
  window.addEventListener("jon-premium-access-changed",refresh);
  const auth=getAuth(getApp());
