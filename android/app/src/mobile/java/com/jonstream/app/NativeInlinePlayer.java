@@ -59,7 +59,7 @@ final class NativeInlinePlayer {
         videoFrame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
         textureView = new TextureView(context);
         textureView.setKeepScreenOn(true);
-        videoFrame.addView(textureView, new FrameLayout.LayoutParams(-1, -1));
+        videoFrame.addView(textureView, new FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
         container.addView(videoFrame, new FrameLayout.LayoutParams(-1, -1));
     }
 
