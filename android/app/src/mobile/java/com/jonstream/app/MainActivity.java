@@ -510,8 +510,13 @@ public class MainActivity extends Activity {
                 inlinePayload.put("sources", safeSources);
                 runOnUiThread(() -> {
                     try {
-                        if (nativeInlinePlayer.open(inlinePayload.toString()) && webView != null) {
-                            webView.evaluateJavascript("if(window.__jonNativePlaybackStarted)window.__jonNativePlaybackStarted();", null);
+                        boolean opened = nativeInlinePlayer.open(inlinePayload.toString());
+                        if (webView != null) {
+                            webView.evaluateJavascript(
+                                    opened
+                                            ? "if(window.__jonNativePlaybackStarted)window.__jonNativePlaybackStarted();"
+                                            : "if(window.__jonNativePlaybackFailed)window.__jonNativePlaybackFailed();",
+                                    null);
                         }
                     } catch (Exception ignored) {
                     }
@@ -616,6 +621,13 @@ public class MainActivity extends Activity {
                 int x = Math.round(web[0] - rootPos[0] + left * density);
                 int y = Math.round(web[1] - rootPos[1] + top * density);
                 nativeInlinePlayer.setBounds(x, y, Math.max(1, Math.round(width * density)), Math.max(1, Math.round(height * density)));
+            });
+        }
+        @JavascriptInterface public void setNativeFullscreen(boolean enabled) {
+            runOnUiThread(() -> {
+                if (enabled) enterImmersive(); else exitImmersive();
+                if (webView != null) webView.post(() -> webView.evaluateJavascript(
+                        "if(window.__jonNativeUpdateBounds)window.__jonNativeUpdateBounds();", null));
             });
         }
         @JavascriptInterface public void setPlayerVisible(boolean visible) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setVisible(visible); }); }
