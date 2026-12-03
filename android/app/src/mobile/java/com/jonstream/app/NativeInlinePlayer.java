@@ -48,6 +48,7 @@ final class NativeInlinePlayer {
     private float volume = 1f;
     private float lastAudibleVolume = 1f;
     private float speed = 1f;
+    private float videoAspectRatio = 16f / 9f;
     private boolean muted;
     private String latencyMode = "balanced";
     private int preferredQualityHeight = -1;
@@ -160,7 +161,10 @@ final class NativeInlinePlayer {
                 if (player == attempt) playSource(sourceIndex + 1);
             }
             @Override public void onVideoSizeChanged(VideoSize videoSize) {
-                if (videoSize.height > 0) videoFrame.setAspectRatio(videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height);
+                if (videoSize.height > 0 && videoSize.width > 0) {
+                    videoAspectRatio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height;
+                    videoFrame.setAspectRatio(videoAspectRatio);
+                }
             }
             @Override public void onEvents(Player eventPlayer, Player.Events events) {
                 if (player != attempt) return;
@@ -192,6 +196,10 @@ final class NativeInlinePlayer {
     }
 
     boolean isPlaying() { return player != null && player.isPlaying(); }
+
+    float getVideoAspectRatio() {
+        return videoAspectRatio > 0f && Float.isFinite(videoAspectRatio) ? videoAspectRatio : (16f / 9f);
+    }
     void play() { userPaused = false; if (player != null) player.play(); }
     void pause() { userPaused = true; if (player != null) player.pause(); }
     void togglePlay() { if (player == null) return; if (player.isPlaying()) pause(); else play(); }
