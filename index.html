@@ -4277,7 +4277,7 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
   const nativeCandidates=[{url:source,kind}];
   tvSourceList.slice(tvSourceIndex+1).forEach(candidate=>nativeCandidates.push({url:candidate,kind:jonStreamKind(candidate)}));
   const nativeSources=[];
-  let nativeEligible=nativeCandidates.length>0&&(typeof tvManualQuality==="undefined"||Number(tvManualQuality)<0);
+  let nativeEligible=nativeCandidates.length>0;
   nativeCandidates.forEach(candidate=>{
    const candidateUrl=jonNormalizeStreamUrl(candidate.url);
    let mimeType="";
@@ -4298,6 +4298,7 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
     fallbackName:String(currentTV.name||name||"TV Channel"),
     fallbackIndex:Number.isInteger(currentTVIndex)?currentTVIndex:index,
     fallbackSourceIndex:tvSourceIndex,
+     qualityHeight:(typeof tvManualQuality==="number"&&tvManualQuality>=0&&hls&&hls.levels&&hls.levels[tvManualQuality]?Number(hls.levels[tvManualQuality].height)||-1:-1),
     resetRetry:!!resetRetry,
     navigationAttempt:!!navigationAttempt
    });
