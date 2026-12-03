@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private final StringBuilder numberBuffer = new StringBuilder();
     private final Handler handler = new Handler();
     private Runnable commitTask;
+    private boolean backHandlingPending = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -306,12 +307,13 @@ public class MainActivity extends Activity {
     private void mediaKey(String action) {
         final String a=action;
         runOnUiThread(()->webView.evaluateJavascript(
-            "(function(){var v=document.querySelector('video,audio');if(!v)return;" +
+            "(function(){try{if(typeof window.__jonNativeMediaKey==='function'&&window.__jonNativeMediaKey('"+a+"'))return;}catch(e){}" +
+            "var v=document.querySelector('video,audio');if(!v)return;" +
             "if('"+a+"'==='playpause'){v.paused?v.play():v.pause();}" +
             "else if('"+a+"'==='play'){v.play();}" +
             "else if('"+a+"'==='pause'){v.pause();}" +
             "else if('"+a+"'==='stop'){v.pause();v.currentTime=0;}" +
-            "})()",
+            "}catch(e){}})()",
             null));
     }
 
@@ -667,7 +669,18 @@ public class MainActivity extends Activity {
             if(chromeClient != null) chromeClient.onHideCustomView();
             return;
         }
-        if(webView!=null&&webView.canGoBack())webView.goBack(); else super.onBackPressed();
+        if (webView == null) { super.onBackPressed(); return; }
+        if (backHandlingPending) return;
+        backHandlingPending = true;
+        webView.evaluateJavascript(
+            "(function(){try{return typeof window.__jonHandleNativeBack==='function'&&window.__jonHandleNativeBack();}catch(e){return false;}})()",
+            value -> {
+                backHandlingPending = false;
+                if (isFinishing() || isDestroyed()) return;
+                if ("true".equals(value)) return;
+                if (webView != null && webView.canGoBack()) webView.goBack();
+                else MainActivity.super.onBackPressed();
+            });
     }
 
     @Override
