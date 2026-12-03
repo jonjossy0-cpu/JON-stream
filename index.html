@@ -7583,6 +7583,19 @@ body.jon-native-fullscreen > .container > :not(.sections-grid){
   opacity:0!important;
   pointer-events:none!important;
 }
+
+/* The advanced bottom dock lives outside .container, so hide it explicitly
+   during Native fullscreen (TV & Radio search, My List, Recent and More). */
+body.jon-native-fullscreen #jonAdvancedBar,
+body.jon-native-fullscreen #jonAdvancedSearch,
+body.jon-native-fullscreen #jonMyListBtn,
+body.jon-native-fullscreen #jonRecentBtn,
+body.jon-native-fullscreen #jonFeaturesBtn{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
 body.jon-native-fullscreen > .container > .sections-grid > .section:not(.tv-section){
   display:none!important;
   visibility:hidden!important;
