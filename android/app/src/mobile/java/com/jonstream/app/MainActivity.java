@@ -3,7 +3,10 @@ package com.jonstream.app;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.PictureInPictureParams;
+import android.app.PendingIntent;
+import android.app.RemoteAction;
 import android.graphics.Color;
+import android.graphics.drawable.Icon;
 import android.content.Intent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -49,6 +52,15 @@ public class MainActivity extends Activity {
     private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
     private static final int WEB_MEDIA_PERMISSION_REQUEST = 7404;
     private static final int INBOX_NOTIFICATION_PERMISSION_REQUEST = 7405;
+    private static final String ACTION_PIP_TOGGLE = "com.jonstream.app.action.PIP_TOGGLE";
+    private boolean pipReceiverRegistered = false;
+    private final BroadcastReceiver pipActionReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (intent == null || !ACTION_PIP_TOGGLE.equals(intent.getAction()) || nativeInlinePlayer == null) return;
+            if (nativeInlinePlayer.isPlaying()) nativeInlinePlayer.pause(); else nativeInlinePlayer.play();
+            if (Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode()) updateNativePictureInPictureParams();
+        }
+    };
     private boolean inboxRuntimePermissionsRequested = false;
     private PermissionRequest pendingWebPermissionRequest;
     private String[] pendingAndroidMediaPermissions = new String[0];
@@ -74,6 +86,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        IntentFilter pipFilter = new IntentFilter(ACTION_PIP_TOGGLE);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(pipActionReceiver, pipFilter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(pipActionReceiver, pipFilter);
+        pipReceiverRegistered = true;
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         // Keep the screen awake while watching TV in the JON Stream app.
@@ -820,18 +836,37 @@ public class MainActivity extends Activity {
         });
     }
 
+    private PictureInPictureParams buildNativePictureInPictureParams() {
+        float videoRatio = nativeInlinePlayer == null ? (16f / 9f) : nativeInlinePlayer.getVideoAspectRatio();
+        videoRatio = Math.max(1f / 2.39f, Math.min(2.39f, videoRatio));
+        Rational pipRatio = new Rational(Math.max(1, Math.round(videoRatio * 1000f)), 1000);
+        boolean playing = nativeInlinePlayer != null && nativeInlinePlayer.isPlaying();
+        Intent actionIntent = new Intent(ACTION_PIP_TOGGLE).setPackage(getPackageName());
+        int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent actionPendingIntent = PendingIntent.getBroadcast(this, 7406, actionIntent, pendingFlags);
+        RemoteAction playPauseAction = new RemoteAction(
+                Icon.createWithResource(this, com.jonstream.app.R.drawable.jon_logo),
+                playing ? "Pause" : "Play",
+                playing ? "Pause JON Stream playback" : "Resume JON Stream playback",
+                actionPendingIntent);
+        PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
+                .setAspectRatio(pipRatio)
+                .setActions(java.util.Collections.singletonList(playPauseAction));
+        if (Build.VERSION.SDK_INT >= 31) builder.setAutoEnterEnabled(true);
+        return builder.build();
+    }
+
+    private void updateNativePictureInPictureParams() {
+        if (Build.VERSION.SDK_INT < 26 || nativeInlinePlayer == null) return;
+        try { setPictureInPictureParams(buildNativePictureInPictureParams()); }
+        catch (Exception ignored) {}
+    }
+
     private void enterNativePictureInPicture() {
         if (Build.VERSION.SDK_INT < 26 || nativeInlinePlayer == null || !nativeInlinePlayer.isPlaying()) return;
-        try {
-            float videoRatio = nativeInlinePlayer.getVideoAspectRatio();
-            videoRatio = Math.max(1f / 2.39f, Math.min(2.39f, videoRatio));
-            Rational pipRatio = new Rational(Math.max(1, Math.round(videoRatio * 1000f)), 1000);
-            PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
-                    .setAspectRatio(pipRatio);
-            if (Build.VERSION.SDK_INT >= 31) builder.setAutoEnterEnabled(true);
-            enterPictureInPictureMode(builder.build());
-        } catch (Exception ignored) {
-        }
+        try { enterPictureInPictureMode(buildNativePictureInPictureParams()); }
+        catch (Exception ignored) {}
     }
 
     @Override
@@ -894,6 +929,10 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (pipReceiverRegistered) {
+            try { unregisterReceiver(pipActionReceiver); } catch (Exception ignored) {}
+            pipReceiverRegistered = false;
+        }
         if (radioReceiverRegistered) {
             try { unregisterReceiver(radioEventReceiver); } catch (Exception ignored) {}
             radioReceiverRegistered = false;
