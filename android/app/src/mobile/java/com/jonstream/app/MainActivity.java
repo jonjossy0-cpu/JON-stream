@@ -48,6 +48,8 @@ public class MainActivity extends Activity {
     private static final int WEB_FILE_CHOOSER_REQUEST = 7403;
     private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
     private static final int WEB_MEDIA_PERMISSION_REQUEST = 7404;
+    private static final int INBOX_NOTIFICATION_PERMISSION_REQUEST = 7405;
+    private boolean inboxNotificationPermissionRequested = false;
     private PermissionRequest pendingWebPermissionRequest;
     private String[] pendingAndroidMediaPermissions = new String[0];
     private boolean radioReceiverRegistered = false;
@@ -201,6 +203,11 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (isInboxUrl(Uri.parse(url))) requestInboxNotificationPermissionIfNeeded();
             }
 
             private boolean isInboxUrl(Uri uri) {
@@ -400,6 +407,13 @@ public class MainActivity extends Activity {
         if (customView != null) customView.setKeepScreenOn(true);
     }
 
+    private void requestInboxNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < 33 || inboxNotificationPermissionRequested) return;
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+        inboxNotificationPermissionRequested = true;
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, INBOX_NOTIFICATION_PERMISSION_REQUEST);
+    }
+
     private boolean isTrustedMediaOrigin(Uri origin) {
         if (origin == null || !"https".equalsIgnoreCase(origin.getScheme())) return false;
         String host = origin.getHost();
@@ -451,6 +465,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == INBOX_NOTIFICATION_PERMISSION_REQUEST) return;
         if (requestCode != WEB_MEDIA_PERMISSION_REQUEST) return;
         PermissionRequest request = pendingWebPermissionRequest;
         String[] requested = pendingAndroidMediaPermissions;
