@@ -36,7 +36,7 @@
     tvDiag("diagLatency",d.latency||"—");
     tvDiag("diagReconnects",String(Math.max(0,Number(d.sourceIndex)||0)));
     tvDiag("diagDroppedFrames","Native frame counter unavailable");
-    tvDiag("diagHealth",Number(d.playbackState)===3?"Ready":"Connecting");
+    tvDiag("diagHealth",d.isPlaying===true?"Active":(Number(d.playbackState)===3?"Ready":"Connecting"));
    }
    if(typeof updateTVFullscreenNetwork==="function")updateTVFullscreenNetwork();
   }catch(_){}
@@ -96,9 +96,9 @@
   requestAnimationFrame(bounds);
  }
  window.__jonNativeTracksChanged=function(){syncNativeTracks();};
- window.__jonNativePlaybackReady=function(){
+ window.__jonNativePlaybackReady=function(playing){
   if(typeof tvStatus==="function")tvStatus("🟢 Connected");
-  if(typeof window.__jonSetNativePlaybackState==="function")window.__jonSetNativePlaybackState(true,false);
+  if(typeof window.__jonSetNativePlaybackState==="function")window.__jonSetNativePlaybackState(true,!!playing);
   if(typeof tvDiag==="function")tvDiag("diagSource","Native Media3");
   syncNativeTracks();
   syncNativeDiagnostics();
