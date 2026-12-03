@@ -1,6 +1,7 @@
 package com.jonstream.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.ActivityManager;
 import android.app.PictureInPictureParams;
 import android.app.PendingIntent;
@@ -10,6 +11,8 @@ import android.graphics.drawable.Icon;
 import android.content.Intent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.ClipboardManager;
+import android.content.ClipData;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.net.ConnectivityManager;
@@ -40,6 +43,7 @@ import org.json.JSONObject;
 import android.webkit.WebViewClient;
 import android.webkit.RenderProcessGoneDetail;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private WebView webView;
@@ -100,6 +104,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Mobile 7.4: preserve the original Android crash handler after writing a local report.
+        RadioCrashDiagnostics.install(this);
         IntentFilter pipFilter = new IntentFilter(ACTION_PIP_TOGGLE);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(pipActionReceiver, pipFilter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(pipActionReceiver, pipFilter);
@@ -239,6 +245,26 @@ public class MainActivity extends Activity {
         } else {
             loadHome();
         }
+        handler.postDelayed(this::showPendingRadioCrashReport, 1200);
+    }
+
+    private void showPendingRadioCrashReport() {
+        if (isFinishing() || isDestroyed() || !RadioCrashDiagnostics.hasFatalCrash(this)) return;
+        String report = RadioCrashDiagnostics.readReport(this);
+        if (report.isEmpty()) return;
+        new AlertDialog.Builder(this)
+                .setTitle("JON Stream crash report")
+                .setMessage("A previous app crash was recorded. Copy this report and send it here so the cause can be identified.\n\n" + report)
+                .setPositiveButton("Copy report", (dialog, which) -> {
+                    ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("JON Stream crash report", report));
+                        RadioCrashDiagnostics.clearReport(this);
+                        Toast.makeText(this, "Crash report copied. Paste it into this chat.", Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("Later", null)
+                .show();
     }
 
     private boolean isInboxUrl(Uri uri) {
