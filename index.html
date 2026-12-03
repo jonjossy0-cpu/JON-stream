@@ -7513,6 +7513,33 @@ body.jon-native-playing.jon-native-fullscreen #jonFeaturePanel.open{
   pointer-events:auto!important;
   z-index:2147483001!important;
 }
+/* Native fullscreen: hide the entire TV browsing/list UI, not only the channel cards.
+   Keep the player frame and its dedicated fullscreen controls visible. Visibility
+   (rather than display:none) preserves the page layout and scroll position on exit. */
+html.jon-native-fullscreen,
+body.jon-native-fullscreen{
+  overflow:hidden!important;
+  overscroll-behavior:none!important;
+}
+body.jon-native-fullscreen .tv-section > :not(#tvPlayerBox){
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+body.jon-native-fullscreen #tvPlayerBox{
+  visibility:visible!important;
+  pointer-events:none!important;
+}
+body.jon-native-fullscreen #tvPlayerBox > :not(#tvVideoFrame){
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+body.jon-native-fullscreen #tvVideoFrame,
+body.jon-native-fullscreen #tvVideoFrame #tvFullscreenOverlay{
+  visibility:visible!important;
+}
+body.jon-native-fullscreen #tvVideoFrame #tvFullscreenOverlay{
+  pointer-events:auto!important;
+}
 </style>
 
 </body>
