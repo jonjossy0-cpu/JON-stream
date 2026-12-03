@@ -408,6 +408,12 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         keepScreenAwake();
+        dispatchAndroidPermissionStatus();
+    }
+
+    private void dispatchAndroidPermissionStatus() {
+        if (webView != null) webView.evaluateJavascript(
+                "if(window.__jonNativeRefreshPermissionStatus)window.__jonNativeRefreshPermissionStatus();", null);
     }
 
     @Override
@@ -485,7 +491,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == INBOX_NOTIFICATION_PERMISSION_REQUEST) return;
+        if (requestCode == INBOX_NOTIFICATION_PERMISSION_REQUEST) {
+            dispatchAndroidPermissionStatus();
+            return;
+        }
         if (requestCode != WEB_MEDIA_PERMISSION_REQUEST) return;
         PermissionRequest request = pendingWebPermissionRequest;
         String[] requested = pendingAndroidMediaPermissions;
@@ -501,6 +510,7 @@ public class MainActivity extends Activity {
         }
         if (!allGranted) {
             request.deny();
+            dispatchAndroidPermissionStatus();
             return;
         }
         java.util.ArrayList<String> grantedResources = new java.util.ArrayList<>();
@@ -515,6 +525,7 @@ public class MainActivity extends Activity {
         }
         if (grantedResources.isEmpty()) request.deny();
         else request.grant(grantedResources.toArray(new String[0]));
+        dispatchAndroidPermissionStatus();
     }
 
     @Override
@@ -737,6 +748,16 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String getDiagnostics() {
             return nativeInlinePlayer == null ? "{}" : nativeInlinePlayer.getDiagnostics();
+        }
+        @JavascriptInterface public String getAndroidPermissionStatus() {
+            JSONObject status = new JSONObject();
+            try {
+                status.put("camera", Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED);
+                status.put("microphone", Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED);
+                status.put("notifications", Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
+                status.put("notificationRuntimePromptRequired", Build.VERSION.SDK_INT >= 33);
+            } catch (Exception ignored) {}
+            return status.toString();
         }
         @JavascriptInterface public String getVideoQualities() {
             return nativeInlinePlayer == null ? "[]" : nativeInlinePlayer.getVideoQualities();
