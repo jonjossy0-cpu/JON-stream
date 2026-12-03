@@ -220,7 +220,15 @@
   try{
    const video=(typeof tvPlayer!=="undefined")?tvPlayer:document.getElementById("tvPlayer");
    if(video){try{video.pause()}catch(_){}}
-   const accepted=bridge.openNativeFullscreen(JSON.stringify(fullscreenQueue),selected);
+   const settings=(window.__JON_FIREBASE_DATA&&window.__JON_FIREBASE_DATA.settings)||{};
+   const news=settings.newsTicker||{},sponsor=settings.sponsorLogoCarousel||{};
+   const photos=Array.isArray(sponsor.photos)?sponsor.photos:(typeof sponsor.photos==="string"?sponsor.photos.split(/\\r?\\n/):[]);
+   const disabled=new Set((Array.isArray(sponsor.photoStates)?sponsor.photoStates:[]).filter(x=>x&&x.enabled===false).map(x=>String(x.url||"").trim()));
+   const promo={newsEnabled:news.enabled===true,newsText:String(news.text||"").slice(0,2000),
+    newsLogoUrl:String(news.logoUrl||""),newsSpeed:String(news.speed||"5m"),
+    sponsorEnabled:sponsor.enabled===true,
+    sponsorPhotos:photos.filter(url=>typeof url==="string"&&!disabled.has(url.trim())).slice(0,20)};
+   const accepted=bridge.openNativeFullscreen(JSON.stringify(fullscreenQueue),selected,JSON.stringify(promo));
    if(!accepted){if(video){try{const resume=video.play();if(resume&&resume.catch)resume.catch(()=>{})}catch(_){}}return false;}
    if(typeof window.destroyTVEngine==="function"){try{window.destroyTVEngine()}catch(_){}}
    return true;
