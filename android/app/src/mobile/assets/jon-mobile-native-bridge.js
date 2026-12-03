@@ -165,9 +165,8 @@
  const originalPiP=window.pictureInPictureTV;
  window.pictureInPictureTV=function(){if(active){bridge.enterPiP();return;}return originalPiP&&originalPiP.apply(this,arguments);};
  // Preserve the original JON Stream WebView fullscreen UI and its controls.
-// Media3 remains the inline playback engine; the existing HTML frame, overlay,
-// sponsored carousel and news ticker stay in the WebView for fullscreen as well.
-window.__jonForceWebViewTV=true;
+// Do not force WebView playback: eligible TV streams are handed to the inline
+// Media3 player, while the existing WebView frame and controls remain on top.
 const ro=window.ResizeObserver?new ResizeObserver(bounds):null;
 function observe(){
  const el=frame();if(el&&ro)ro.observe(el);
