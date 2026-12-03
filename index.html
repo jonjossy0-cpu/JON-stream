@@ -6450,6 +6450,10 @@ if(authPanel){
 <style id="jonPremiumFullscreenPreferencesCSS">
 #tvVideoFrame.jon-hide-news #jonFullscreenNewsTicker{display:none!important}
 #tvVideoFrame.jon-hide-sponsor #jonSponsorLogoCarousel{display:none!important}
+/* During Native fullscreen, always show the News and Sponsored overlays requested
+   by the user, without changing the saved Premium preferences for normal playback. */
+body.jon-native-fullscreen #tvVideoFrame.jon-hide-news #jonFullscreenNewsTicker.jon-ticker-visible{display:flex!important}
+body.jon-native-fullscreen #tvVideoFrame.jon-hide-sponsor #jonSponsorLogoCarousel{display:flex!important}
 #jonPremiumFullscreenPreferencesUI{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 #jonPremiumFullscreenPreferencesUI button{font:600 11px/1.2 system-ui,sans-serif;border:1px solid rgba(255,255,255,.35);border-radius:7px;background:rgba(12,25,40,.92);color:#fff;padding:6px 8px;cursor:pointer}
 #jonPremiumFullscreenPreferencesUI[hidden]{display:none!important}
