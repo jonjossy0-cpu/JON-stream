@@ -521,9 +521,9 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public boolean openNativeFullscreen(String queueJson, int selectedIndex) {
+        public boolean openNativeFullscreen(String queueJson, int selectedIndex, String promoJson) {
             try {
-                if (queueJson == null || queueJson.length() > 200000) return false;
+                if (queueJson == null || queueJson.length() > 200000 || (promoJson != null && promoJson.length() > 20000)) return false;
                 JSONArray queue = new JSONArray(queueJson);
                 if (queue.length() == 0 || queue.length() > 300 || selectedIndex < 0 || selectedIndex >= queue.length()) return false;
                 for (int i = 0; i < queue.length(); i++) {
@@ -537,6 +537,7 @@ public class MainActivity extends Activity {
                 intent.putExtra(NativeMediaPlayerActivity.EXTRA_TITLE, queue.optJSONObject(selectedIndex).optString("name", "JON Stream"));
                 intent.putExtra(NativeMediaPlayerActivity.EXTRA_QUEUE, queue.toString());
                 intent.putExtra(NativeMediaPlayerActivity.EXTRA_QUEUE_INDEX, selectedIndex);
+                intent.putExtra(NativeMediaPlayerActivity.EXTRA_PROMO_JSON, promoJson == null ? "{}" : promoJson);
                 runOnUiThread(() -> {
                     try {
                         if (nativeInlinePlayer != null) nativeInlinePlayer.stop();
