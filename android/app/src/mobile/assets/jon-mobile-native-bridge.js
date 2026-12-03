@@ -169,17 +169,17 @@
  let fullscreenQueue=[];
  function nativeMime(url){
   const path=String(url||"").toLowerCase().split(/[?#]/)[0];
-  if(/\\.m3u8?$/.test(path))return "application/x-mpegURL";
-  if(/\\.mpd$/.test(path))return "application/dash+xml";
-  if(/\\.ts$/.test(path))return "video/mp2t";
-  if(/\\.mp4$/.test(path))return "video/mp4";
-  if(/\\.webm$/.test(path))return "video/webm";
+  if(/\.m3u8?$/.test(path))return "application/x-mpegURL";
+  if(/\.mpd$/.test(path))return "application/dash+xml";
+  if(/\.ts$/.test(path))return "video/mp2t";
+  if(/\.mp4$/.test(path))return "video/mp4";
+  if(/\.webm$/.test(path))return "video/webm";
   return "";
  }
  function nativeCandidates(channel,isCurrent){
   let raw=[];
-  if(isCurrent&&Array.isArray(window.tvSourceList)&&window.tvSourceList.length){
-   raw=window.tvSourceList.slice(Math.max(0,Number(window.tvSourceIndex)||0));
+  if(isCurrent&&typeof tvSourceList!=="undefined"&&Array.isArray(tvSourceList)&&tvSourceList.length){
+   raw=tvSourceList.slice(Math.max(0,Number(tvSourceIndex)||0));
   }else if(typeof window.buildTVSources==="function"){
    try{raw=window.buildTVSources(channel)||[]}catch(_){}
   }
@@ -193,8 +193,11 @@
   }).filter((url,index,array)=>url&&array.indexOf(url)===index&&url.toLowerCase().startsWith("https://")&&nativeMime(url));
  }
  function openNativeFullscreen(){
-  if(!bridge||typeof bridge.openNativeFullscreen!=="function"||!window.currentTV)return false;
-  const channels=Array.isArray(window.filteredTV)&&window.filteredTV.length?window.filteredTV:window.tvChannels;
+  const current=(typeof currentTV!=="undefined")?currentTV:null;
+  if(!bridge||typeof bridge.openNativeFullscreen!=="function"||!current)return false;
+  const visible=(typeof filteredTV!=="undefined"&&Array.isArray(filteredTV)&&filteredTV.length)?filteredTV:null;
+  const all=(typeof tvChannels!=="undefined"&&Array.isArray(tvChannels))?tvChannels:[];
+  const channels=visible||all;
   if(!Array.isArray(channels)||!channels.length)return false;
   const premiumAllowed=!!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed);
   fullscreenQueue=[];
@@ -203,8 +206,8 @@
    if(!channel)return;
    try{if(typeof window.isJonChannelLocked==="function"&&window.isJonChannelLocked(channel))return}catch(_){}
    if(String(channel.accessTier||"free").toLowerCase()==="premium"&&!premiumAllowed)return;
-   const isCurrent=String(channel.name||"")===String(window.currentTV.name||"")
-      &&String(channel.url||"")===String(window.currentTV.url||"");
+   const isCurrent=visible?webIndex===currentTVIndex:
+      (String(channel.name||"")===String(current.name||"")&&String(channel.url||"")===String(current.url||""));
    const candidates=nativeCandidates(channel,isCurrent);
    if(!candidates.length)return;
    const row={url:candidates[0],name:String(channel.name||"TV Channel"),
@@ -215,7 +218,7 @@
   });
   if(selected<0||!fullscreenQueue.length)return false;
   try{
-   const video=window.tvPlayer||document.getElementById("tvPlayer");
+   const video=(typeof tvPlayer!=="undefined")?tvPlayer:document.getElementById("tvPlayer");
    if(video){try{video.pause()}catch(_){}}
    if(typeof window.destroyTVEngine==="function"){try{window.destroyTVEngine()}catch(_){}}
    const accepted=bridge.openNativeFullscreen(JSON.stringify(fullscreenQueue),selected);
@@ -227,7 +230,7 @@
   const row=fullscreenQueue[Math.max(0,Math.min(Number(queueIndex)||0,fullscreenQueue.length-1))];
   if(!row||typeof window.playTVStream!=="function")return;
   window.__jonNativeBypassOnce=true;
-  window.playTVStream(row.originalUrl,row.name,Number(row.webIndex)||0,0,true,true);
+  playTVStream(row.originalUrl,row.name,Number(row.webIndex)||0,0,true,true);
  };
  const originalFullscreenTV=window.fullscreenTV;
  window.fullscreenTV=function(){
