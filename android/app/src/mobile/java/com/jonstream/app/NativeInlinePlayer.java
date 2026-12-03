@@ -3,7 +3,7 @@ package com.jonstream.app;
 import android.content.Context;
 import android.graphics.Color;
 import android.net.Uri;
-import android.view.SurfaceView;
+import android.view.TextureView;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.webkit.WebSettings;
@@ -39,7 +39,7 @@ final class NativeInlinePlayer {
     private final Context context;
     private final FrameLayout container;
     private final AspectRatioFrameLayout videoFrame;
-    private final SurfaceView surfaceView;
+    private final TextureView textureView;
     private ExoPlayer player;
     private DefaultBandwidthMeter bandwidthMeter;
     private JSONArray sources = new JSONArray();
@@ -60,9 +60,9 @@ final class NativeInlinePlayer {
         container.setVisibility(View.GONE);
         videoFrame = new AspectRatioFrameLayout(context);
         videoFrame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
-        surfaceView = new SurfaceView(context);
-        surfaceView.setKeepScreenOn(true);
-        videoFrame.addView(surfaceView, new FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
+        textureView = new TextureView(context);
+        textureView.setKeepScreenOn(true);
+        videoFrame.addView(textureView, new FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
         /* AspectRatioFrameLayout shrinks itself to the video's aspect ratio in FIT mode.
            Center that measured frame in the fullscreen container instead of anchoring it at top-left. */
         container.addView(videoFrame, new FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
@@ -185,7 +185,7 @@ final class NativeInlinePlayer {
                 }
             }
         });
-        player.setVideoSurfaceView(surfaceView);
+        player.setVideoTextureView(textureView);
         MediaItem.Builder media = new MediaItem.Builder().setUri(uri);
         if (!mime.isEmpty()) media.setMimeType(mime);
         player.setMediaItem(media.build());
@@ -358,7 +358,7 @@ final class NativeInlinePlayer {
     void release() { releasePlayer(); }
     private void releasePlayer() {
         if (player != null) {
-            try { player.clearVideoSurfaceView(surfaceView); } catch (Exception ignored) {}
+            try { player.clearVideoTextureView(textureView); } catch (Exception ignored) {}
             player.release();
             player = null;
         }
