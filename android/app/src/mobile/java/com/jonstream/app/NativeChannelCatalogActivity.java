@@ -33,7 +33,7 @@ import java.util.TreeSet;
 public final class NativeChannelCatalogActivity extends Activity {
     public static final String EXTRA_KIND = "com.jonstream.app.catalog.KIND";
     public static final String KIND_TV = "tv";
-    public static final String KIND_RADIO = "radio";
+    public static final String KIND_RADIO = "radio";\n    public static final String EXTRA_COUNTRY = "com.jonstream.app.catalog.COUNTRY";\n    public static final String EXTRA_FAVORITES_ONLY = "com.jonstream.app.catalog.FAVORITES_ONLY";
 
     private static final int BG = Color.rgb(7, 17, 31);
     private static final int PANEL = Color.rgb(17, 29, 46);
@@ -58,7 +58,7 @@ public final class NativeChannelCatalogActivity extends Activity {
         super.onCreate(state);
         kind = KIND_RADIO.equals(getIntent().getStringExtra(EXTRA_KIND)) ? KIND_RADIO : KIND_TV;
         SharedPreferences prefs = getSharedPreferences("jon_native_catalog_favorites", MODE_PRIVATE);
-        favorites = new LinkedHashSet<>(prefs.getStringSet(kind, Collections.emptySet()));
+        favorites = new LinkedHashSet<>(prefs.getStringSet(kind, Collections.emptySet()));\n        favoritesOnly = getIntent().getBooleanExtra(EXTRA_FAVORITES_ONLY, false);
 
         try {
             JSONObject bundled = NativeCatalogRepository.loadBundledCatalog(this);
@@ -119,7 +119,17 @@ public final class NativeChannelCatalogActivity extends Activity {
         filters.setPadding(0, dp(9), 0, dp(9));
         if (KIND_TV.equals(kind)) {
             countryFilter = new Spinner(this);
-            countryFilter.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, buildCountries()));
+            List<String> countries = buildCountries();
+            countryFilter.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, countries));
+            String requestedCountry = getIntent().getStringExtra(EXTRA_COUNTRY);
+            if (requestedCountry != null) {
+                for (int i = 0; i < countries.size(); i++) {
+                    if (countries.get(i).equalsIgnoreCase(requestedCountry)) {
+                        countryFilter.setSelection(i);
+                        break;
+                    }
+                }
+            }
             filters.addView(countryFilter, new LinearLayout.LayoutParams(0, dp(42), 1f));
             countryFilter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
                 @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) { renderRows(); }
@@ -127,7 +137,7 @@ public final class NativeChannelCatalogActivity extends Activity {
             });
         }
         favoritesButton = new Button(this);
-        favoritesButton.setText("☆ Favorites");
+        favoritesButton.setText(favoritesOnly ? "★ Favorites ON" : "☆ Favorites");
         favoritesButton.setTextSize(10);
         favoritesButton.setAllCaps(false);
         favoritesButton.setTextColor(TEXT);
