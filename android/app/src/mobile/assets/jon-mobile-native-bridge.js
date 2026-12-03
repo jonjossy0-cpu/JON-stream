@@ -70,7 +70,16 @@
   document.documentElement.classList.toggle("jon-native-fullscreen",fullscreen);
   document.body.classList.toggle("jon-native-fullscreen",fullscreen);
   const fullscreenFrame=frame();if(fullscreenFrame)fullscreenFrame.classList.toggle("jon-native-fullscreen",fullscreen);
-  const v=video();if(v){v.pause();v.style.opacity="0";v.style.pointerEvents="none";}
+  const v=video();
+  if(v){
+   bridge.setVolume(Number.isFinite(v.volume)?v.volume:1);
+   bridge.setMuted(!!v.muted);
+   bridge.setSpeed(Number.isFinite(v.playbackRate)?v.playbackRate:1);
+   v.pause();v.style.opacity="0";v.style.pointerEvents="none";
+  }
+  const fitSelect=document.getElementById("tvFullscreenFit")||document.getElementById("tvFitSelect");
+  if(fitSelect&&["contain","cover","fill"].includes(fitSelect.value))fit=fitSelect.value;
+  bridge.setFit(fit);
   const el=frame();if(el)el.style.background="transparent";
   bounds();
   syncNativeTracks();
