@@ -173,7 +173,7 @@
  const originalSeek=window.seekTV;
  window.seekTV=function(seconds){if(active){bridge.seekBy(Number(seconds));return;}return originalSeek&&originalSeek.apply(this,arguments);};
  const originalStop=window.stopTV;
- window.stopTV=function(){if(active||fullscreen){if(active)bridge.stop();window.__jonNativePlaybackStopped(false);document.documentElement.classList.remove("jon-native-webview-fallback");document.body.classList.remove("jon-native-webview-fallback");}return originalStop&&originalStop.apply(this,arguments);};
+ window.stopTV=function(){if(active||fullscreen){if(active)bridge.stop();if(typeof bridge.setNativeFullscreen==="function")bridge.setNativeFullscreen(false);window.__jonNativePlaybackStopped(false);document.documentElement.classList.remove("jon-native-webview-fallback");document.body.classList.remove("jon-native-webview-fallback");}return originalStop&&originalStop.apply(this,arguments);};
  const originalFullscreen=window.fullscreenTV;
  window.fullscreenTV=async function(){
   const el=frame();
@@ -221,12 +221,12 @@
   document.documentElement.classList.remove("jon-native-fullscreen","jon-native-webview-fallback");
   document.body.classList.remove("jon-native-fullscreen","jon-native-webview-fallback");
   window.__jonForceWebViewTV=true;
+  if(typeof bridge.setNativeFullscreen==="function")bridge.setNativeFullscreen(false);
   if(wasNative){
    bridge.stop();
    window.__jonNativePlaybackStopped(false);
   }else{
    bridge.setRootBackgroundColor("#00000000");
-   if(typeof bridge.setNativeFullscreen==="function")bridge.setNativeFullscreen(false);
    document.dispatchEvent(new Event("jon-native-fullscreen-change"));
   }
   if(wasNative&&channel&&originalPlayTV){
