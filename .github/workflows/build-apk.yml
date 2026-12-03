@@ -8,6 +8,7 @@ on:
       - mainv
       - preview/mobile-7.4-native-jon-ui
       - preview/mobile-full-native-rebuild
+      - preview/mobile-dual-player-fullscreen
   pull_request:
     branches:
       - mainv
