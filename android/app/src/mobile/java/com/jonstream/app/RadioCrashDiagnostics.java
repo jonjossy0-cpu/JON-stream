@@ -27,10 +27,11 @@ public final class RadioCrashDiagnostics {
         if (installed) return;
         installed = true;
 
+        final Context appContext = context.getApplicationContext();
         final Thread.UncaughtExceptionHandler previous =
                 Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
-            record(context, "FATAL UNCAUGHT EXCEPTION on thread "
+            record(appContext, "FATAL UNCAUGHT EXCEPTION on thread "
                     + (thread == null ? "unknown" : thread.getName()), error);
             if (previous != null) {
                 previous.uncaughtException(thread, error);
