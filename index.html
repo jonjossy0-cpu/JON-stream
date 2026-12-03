@@ -4290,6 +4290,7 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
    nativeSources.push({url:candidateUrl,mimeType});
   });
   if(nativeEligible&&nativeSources.length===nativeCandidates.length){
+   const nativeQualityHeight=(typeof tvManualQuality==="number"&&tvManualQuality>=0&&hls&&hls.levels&&hls.levels[tvManualQuality]?Number(hls.levels[tvManualQuality].height)||-1:-1);
    cleanupPreviousTV();
    const nativePayload=JSON.stringify({
     title:String(name||currentTV.name||"JON Stream"),
@@ -4298,7 +4299,7 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
     fallbackName:String(currentTV.name||name||"TV Channel"),
     fallbackIndex:Number.isInteger(currentTVIndex)?currentTVIndex:index,
     fallbackSourceIndex:tvSourceIndex,
-     qualityHeight:(typeof tvManualQuality==="number"&&tvManualQuality>=0&&hls&&hls.levels&&hls.levels[tvManualQuality]?Number(hls.levels[tvManualQuality].height)||-1:-1),
+    qualityHeight:nativeQualityHeight,
     resetRetry:!!resetRetry,
     navigationAttempt:!!navigationAttempt
    });
