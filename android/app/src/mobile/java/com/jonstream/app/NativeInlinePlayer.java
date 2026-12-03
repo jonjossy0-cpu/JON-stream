@@ -414,6 +414,7 @@ final class NativeInlinePlayer {
             result.put("retryCount", retryCount);
             result.put("sourceRetryCount", sourceRetryCount);
             result.put("waitingForNetwork", waitingForNetwork);
+            result.put("networkAvailable", !(context instanceof MainActivity) || ((MainActivity) context).isOnline());
             result.put("stateLabel", waitingForNetwork ? "Waiting for internet" : state == Player.STATE_BUFFERING ? "Buffering" : state == Player.STATE_READY ? (player != null && player.isPlaying() ? "Playing" : "Ready / paused") : state == Player.STATE_IDLE ? "Idle" : "Ended");
         } catch (Exception ignored) {}
         return result.toString();
