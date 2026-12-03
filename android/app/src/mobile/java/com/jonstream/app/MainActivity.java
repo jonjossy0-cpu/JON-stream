@@ -679,7 +679,7 @@ public class MainActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 if ("true".equals(value)) return;
                 if (webView != null && webView.canGoBack()) webView.goBack();
-                else MainActivity.super.onBackPressed();
+                else super.onBackPressed();
             });
     }
 
