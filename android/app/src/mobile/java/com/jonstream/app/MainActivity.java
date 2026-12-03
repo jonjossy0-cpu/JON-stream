@@ -662,6 +662,7 @@ public class MainActivity extends Activity {
                 inlinePayload.put("title", title);
                 inlinePayload.put("sources", safeSources);
                 inlinePayload.put("qualityHeight", data.optInt("qualityHeight", -1));
+                inlinePayload.put("latencyMode", data.optString("latencyMode", "balanced"));
                 runOnUiThread(() -> {
                     try {
                         boolean opened = nativeInlinePlayer.open(inlinePayload.toString());
