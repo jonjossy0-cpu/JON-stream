@@ -6297,7 +6297,7 @@ if(authPanel){
  function render(){
   const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen");
   const text=String(settings.text||"").trim();
-  const show=!!(active&&!frame.classList.contains("jon-native-fullscreen")&&settings.enabled&&text);
+  const show=!!(active&&settings.enabled&&text);
   bar.classList.toggle("jon-ticker-visible",show);
   if(!show)return;
   track.textContent=text+"   •   "+text+"   •   ";
@@ -6350,7 +6350,7 @@ if(authPanel){
  frame.appendChild(box);
  const PHOTO_MS=10000,CYCLE_MS=600000;
  let settings={enabled:false,photos:[]},index=0,photoTimer=null,cycleTimer=null,active=false,token=0;
- const isFullscreen=()=>!frame.classList.contains("jon-native-fullscreen")&&(document.fullscreenElement===frame||document.webkitFullscreenElement===frame);
+ const isFullscreen=()=>document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen");
  function cleanPhotos(value){
   if(!Array.isArray(value))return [];
   const result=[];
@@ -7483,13 +7483,6 @@ body.jon-native-playing.jon-native-fullscreen{
 }
 #tvVideoFrame.jon-native-fullscreen{
   background:#000!important;
-}
-#tvVideoFrame.jon-native-fullscreen #jonFullscreenNewsTicker,
-#tvVideoFrame.jon-native-fullscreen #jonSponsorLogoCarousel{
-  display:none!important;
-  visibility:hidden!important;
-  opacity:0!important;
-  pointer-events:none!important;
 }
 #tvVideoFrame.jon-native-fullscreen #tvPlayer{
   visibility:hidden!important;
