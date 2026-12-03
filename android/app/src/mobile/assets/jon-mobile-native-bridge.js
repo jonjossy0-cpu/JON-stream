@@ -98,6 +98,7 @@
  window.__jonNativeTracksChanged=function(){syncNativeTracks();};
  window.__jonNativePlaybackReady=function(){
   if(typeof tvStatus==="function")tvStatus("🟢 Connected");
+  if(typeof window.__jonSetNativePlaybackState==="function")window.__jonSetNativePlaybackState(true,false);
   if(typeof tvDiag==="function")tvDiag("diagSource","Native Media3");
   syncNativeTracks();
   syncNativeDiagnostics();
@@ -105,6 +106,7 @@
  window.__jonNativePlayingChanged=function(playing){
   nativePlaying=!!playing;
   if(nativePlaying)nativeUserPaused=false;
+  if(typeof window.__jonSetNativePlaybackState==="function")window.__jonSetNativePlaybackState(true,nativePlaying);
   const b=document.getElementById("tvPlayPauseBtn"),f=document.getElementById("tvFullscreenPlay");
   if(b)b.innerHTML=playing?"⏸<small>PAUSE</small>":"▶<small>PLAY</small>";
   if(f)f.textContent=playing?"⏸ Pause":"▶ Play";
@@ -113,6 +115,7 @@
  window.__jonNativePlaybackStopped=function(preserveFullscreen){
   const keepFullscreen=!!preserveFullscreen&&fullscreen;
   active=false;nativePlaying=false;nativeUserPaused=false;fullscreen=keepFullscreen;
+  if(typeof window.__jonSetNativePlaybackState==="function")window.__jonSetNativePlaybackState(false,false);
   document.documentElement.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   document.body.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   if(diagnosticsTimer!==null){clearInterval(diagnosticsTimer);diagnosticsTimer=null;}
