@@ -43,6 +43,8 @@ public final class RadioPlaybackService extends MediaSessionService {
     @Override
     public void onCreate() {
         super.onCreate();
+        RadioCrashDiagnostics.install(this);
+        RadioCrashDiagnostics.record(this, "RadioPlaybackService onCreate", null);
 
         player = new ExoPlayer.Builder(this).build();
         player.setAudioAttributes(
@@ -85,6 +87,9 @@ public final class RadioPlaybackService extends MediaSessionService {
 
             @Override
             public void onPlayerError(androidx.media3.common.PlaybackException error) {
+                RadioCrashDiagnostics.record(RadioPlaybackService.this,
+                        "MEDIA3 PLAYER ERROR code=" + (error == null ? "unknown" : error.errorCode)
+                                + " name=" + (error == null ? "unknown" : error.errorCodeName), error);
                 sendEvent("error", error == null ? "Playback failed" : error.getMessage());
             }
         });
@@ -101,6 +106,7 @@ public final class RadioPlaybackService extends MediaSessionService {
         if (intent == null || intent.getAction() == null) return result;
 
         String action = intent.getAction();
+        RadioCrashDiagnostics.record(this, "RadioPlaybackService onStartCommand action=" + action, null);
         if (ACTION_PLAY.equals(action)) {
             playStation(intent);
         } else if (ACTION_PAUSE.equals(action)) {
@@ -177,6 +183,7 @@ public final class RadioPlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        RadioCrashDiagnostics.record(this, "RadioPlaybackService onDestroy", null);
         if (mediaSession != null) {
             mediaSession.release();
             mediaSession = null;
