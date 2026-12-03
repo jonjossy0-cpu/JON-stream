@@ -408,18 +408,14 @@ public class MainActivity extends Activity {
     }
 
     private void requestInboxNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < 23 || inboxRuntimePermissionsRequested) return;
-        java.util.ArrayList<String> missing = new java.util.ArrayList<>();
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
-            missing.add(Manifest.permission.RECORD_AUDIO);
-        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
-            missing.add(Manifest.permission.CAMERA);
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            missing.add(Manifest.permission.POST_NOTIFICATIONS);
-        if (missing.isEmpty()) return;
+        // Notification permission is independent from WebView microphone/camera access.
+        // Never request media permissions merely because the Inbox page loaded.
+        if (Build.VERSION.SDK_INT < 33 || inboxRuntimePermissionsRequested) return;
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
         inboxRuntimePermissionsRequested = true;
-        requestPermissions(missing.toArray(new String[0]), INBOX_NOTIFICATION_PERMISSION_REQUEST);
+        requestPermissions(
+                new String[] { Manifest.permission.POST_NOTIFICATIONS },
+                INBOX_NOTIFICATION_PERMISSION_REQUEST);
     }
 
     private boolean isTrustedMediaOrigin(Uri origin) {
