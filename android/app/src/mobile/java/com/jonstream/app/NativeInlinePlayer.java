@@ -3,6 +3,7 @@ package com.jonstream.app;
 import android.content.Context;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.view.TextureView;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -52,6 +53,12 @@ final class NativeInlinePlayer {
     private boolean muted;
     private String latencyMode = "balanced";
     private int preferredQualityHeight = -1;
+    private long playbackStartedAtMs;
+    private long firstFrameAtMs;
+    private long bufferingStartedAtMs;
+    private long totalBufferingMs;
+    private int bufferEventCount;
+    private long droppedVideoFrames;
 
     NativeInlinePlayer(Context context) {
         this.context = context;
@@ -113,6 +120,14 @@ final class NativeInlinePlayer {
             }
             sources = checked;
             preferredQualityHeight = data.optInt("qualityHeight", -1);
+            String requestedMode = data.optString("latencyMode", "balanced");
+            latencyMode = ("low".equals(requestedMode) || "data".equals(requestedMode)) ? requestedMode : "balanced";
+            playbackStartedAtMs = SystemClock.elapsedRealtime();
+            firstFrameAtMs = 0L;
+            bufferingStartedAtMs = 0L;
+            totalBufferingMs = 0L;
+            bufferEventCount = 0;
+            droppedVideoFrames = 0L;
             userPaused = false;
             sourceIndex = -1;
             container.setVisibility(View.VISIBLE);
@@ -157,6 +172,21 @@ final class NativeInlinePlayer {
         player.setPlaybackSpeed(speed);
         final ExoPlayer attempt = player;
         player.addListener(new Player.Listener() {
+            @Override public void onPlaybackStateChanged(int playbackState) {
+                long now = SystemClock.elapsedRealtime();
+                if (playbackState == Player.STATE_BUFFERING) {
+                    if (bufferingStartedAtMs == 0L) { bufferingStartedAtMs = now; bufferEventCount++; }
+                } else if (bufferingStartedAtMs != 0L) {
+                    totalBufferingMs += Math.max(0L, now - bufferingStartedAtMs);
+                    bufferingStartedAtMs = 0L;
+                }
+            }
+            @Override public void onRenderedFirstFrame() {
+                if (firstFrameAtMs == 0L) firstFrameAtMs = SystemClock.elapsedRealtime();
+            }
+            @Override public void onDroppedVideoFrames(int count, long elapsedMs) {
+                if (count > 0) droppedVideoFrames += count;
+            }
             @Override public void onPlayerError(PlaybackException error) {
                 if (player == attempt) playSource(sourceIndex + 1);
             }
@@ -220,6 +250,11 @@ final class NativeInlinePlayer {
     void setSpeed(float value) { speed = Math.max(0.25f, Math.min(4f, value)); if (player != null) player.setPlaybackSpeed(speed); }
     void setLatencyMode(String mode) {
         latencyMode = ("low".equals(mode) || "data".equals(mode)) ? mode : "balanced";
+        /* Apply the data-mode resolution cap immediately. LoadControl buffer durations
+           are selected when ExoPlayer is constructed and apply to the next player instance. */
+        if (player != null && preferredQualityHeight <= 0) {
+            setVideoQualityHeight("data".equals(latencyMode) ? 480 : -1);
+        }
     }
     void seekBy(long seconds) { if (player != null && player.isCurrentMediaItemSeekable()) player.seekTo(Math.max(0L, player.getCurrentPosition() + seconds * 1000L)); }
     void setFit(String fit) {
@@ -321,7 +356,16 @@ final class NativeInlinePlayer {
             result.put("sourceCount", sources == null ? 0 : sources.length());
             result.put("playbackState", state);
             result.put("isPlaying", player != null && player.isPlaying());
+            long now = SystemClock.elapsedRealtime();
+            long activeBufferMs = bufferingStartedAtMs == 0L ? 0L : Math.max(0L, now - bufferingStartedAtMs);
             result.put("latency", "—");
+            result.put("latencyMode", latencyMode);
+            result.put("startupSeconds", firstFrameAtMs > 0L && playbackStartedAtMs > 0L ? (firstFrameAtMs - playbackStartedAtMs) / 1000d : -1d);
+            result.put("bufferEvents", bufferEventCount);
+            result.put("bufferTimeSeconds", (totalBufferingMs + activeBufferMs) / 1000d);
+            result.put("droppedFrames", droppedVideoFrames);
+            result.put("retryCount", 0);
+            result.put("stateLabel", state == Player.STATE_BUFFERING ? "Buffering" : state == Player.STATE_READY ? (player != null && player.isPlaying() ? "Playing" : "Ready / paused") : state == Player.STATE_IDLE ? "Idle" : "Ended");
         } catch (Exception ignored) {}
         return result.toString();
     }
