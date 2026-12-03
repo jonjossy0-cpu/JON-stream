@@ -236,7 +236,10 @@ public class MainActivity extends Activity {
 
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (isInboxUrl(Uri.parse(url))) requestInboxNotificationPermissionIfNeeded();
+                if (isInboxUrl(Uri.parse(url))) {
+                    requestInboxNotificationPermissionIfNeeded();
+                    dispatchAndroidPermissionStatus();
+                }
             }
 
             private boolean isInboxUrl(Uri uri) {
