@@ -2,7 +2,10 @@
  "use strict";
  const bridge=window.JONNativePlayer;
  if(!bridge)return;
- let active=false,fullscreen=false,muted=false,fit="contain",diagnosticsTimer=null,pageBackground="rgba(0, 0, 0, 0)";
+ // Native Media3 is deliberately disabled during ordinary embedded playback.
+ // It is enabled only by the JON Stream Full Screen control below.
+ window.__jonForceWebViewTV=true;
+ let active=false,fullscreen=false,nativePlaying=false,muted=false,fit="contain",diagnosticsTimer=null,pageBackground="rgba(0, 0, 0, 0)";
  const frame=()=>document.getElementById("tvVideoFrame");
  const video=()=>document.getElementById("tvPlayer");
  function bounds(){
@@ -81,6 +84,7 @@
   syncNativeDiagnostics();
  };
  window.__jonNativePlayingChanged=function(playing){
+  nativePlaying=!!playing;
   const b=document.getElementById("tvPlayPauseBtn"),f=document.getElementById("tvFullscreenPlay");
   if(b)b.innerHTML=playing?"⏸<small>PAUSE</small>":"▶<small>PLAY</small>";
   if(f)f.textContent=playing?"⏸ Pause":"▶ Play";
@@ -88,7 +92,7 @@
  window.__jonNativePlaybackStarted=activate;
  window.__jonNativePlaybackStopped=function(preserveFullscreen){
   const keepFullscreen=!!preserveFullscreen&&fullscreen;
-  active=false;fullscreen=keepFullscreen;
+  active=false;nativePlaying=false;fullscreen=keepFullscreen;
   document.documentElement.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   document.body.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   if(diagnosticsTimer!==null){clearInterval(diagnosticsTimer);diagnosticsTimer=null;}
@@ -119,6 +123,8 @@
   window.playTVStream=function(){
    const keepFullscreen=fullscreen;
    if(active){bridge.stop();window.__jonNativePlaybackStopped(keepFullscreen);}
+   // Channel changes stay on Media3 only while the JON Stream fullscreen view is open.
+   window.__jonForceWebViewTV=!keepFullscreen;
    const result=originalPlayTV.apply(this,arguments);
    if(keepFullscreen&&typeof window.jonShowTVFullscreenOverlay==="function")requestAnimationFrame(()=>window.jonShowTVFullscreenOverlay());
    return result;
@@ -165,21 +171,68 @@
  window.stopTV=function(){if(active||fullscreen){if(active)bridge.stop();window.__jonNativePlaybackStopped(false);document.documentElement.classList.remove("jon-native-webview-fallback");document.body.classList.remove("jon-native-webview-fallback");}return originalStop&&originalStop.apply(this,arguments);};
  const originalFullscreen=window.fullscreenTV;
  window.fullscreenTV=async function(){
-  if(!active&&!fullscreen)return originalFullscreen&&originalFullscreen.apply(this,arguments);
-  fullscreen=!fullscreen;
-  const el=frame();if(!el)return;
-  el.classList.toggle("jon-native-fullscreen",fullscreen);
-  document.documentElement.classList.toggle("jon-native-fullscreen",fullscreen);
-  document.body.classList.toggle("jon-native-fullscreen",fullscreen);
-  document.documentElement.classList.toggle("jon-native-webview-fallback",fullscreen&&!active);
-  document.body.classList.toggle("jon-native-webview-fallback",fullscreen&&!active);
-  /* Keep the Android surface behind the WebView black in cinema mode, then restore the page color on exit. */
-  bridge.setRootBackgroundColor(fullscreen?"#000000":(active?pageBackground:"#00000000"));
-  if(fullscreen&&active)bridge.setFit(fit);
-  document.dispatchEvent(new Event("jon-native-fullscreen-change"));
-  if(typeof window.jonShowTVFullscreenOverlay==="function")window.jonShowTVFullscreenOverlay();
-  requestAnimationFrame(bounds);
-  setTimeout(bounds,80);
+  const el=frame();
+  if(!el)return originalFullscreen&&originalFullscreen.apply(this,arguments);
+
+  // Enter fullscreen: switch the current channel from the normal WebView player
+  // to Media3, while retaining the existing JON Stream fullscreen overlay/UI.
+  if(!fullscreen){
+   if(typeof currentTV==="undefined"||!currentTV){
+    return originalFullscreen&&originalFullscreen.apply(this,arguments);
+   }
+   fullscreen=true;
+   el.classList.add("jon-native-fullscreen");
+   document.documentElement.classList.add("jon-native-fullscreen");
+   document.body.classList.add("jon-native-fullscreen");
+   document.documentElement.classList.add("jon-native-webview-fallback");
+   document.body.classList.add("jon-native-webview-fallback");
+   pageBackground=getComputedStyle(document.body).backgroundColor||"rgb(7, 17, 31)";
+   bridge.setRootBackgroundColor("#000000");
+   document.dispatchEvent(new Event("jon-native-fullscreen-change"));
+   if(typeof window.jonShowTVFullscreenOverlay==="function")window.jonShowTVFullscreenOverlay();
+   window.__jonForceWebViewTV=false;
+   const channel=currentTV;
+   const index=Number.isInteger(currentTVIndex)?currentTVIndex:0;
+   const sourceIndex=typeof tvSourceIndex==="number"?tvSourceIndex:0;
+   const result=originalPlayTV
+    ? originalPlayTV(channel.url,channel.name||"TV Channel",index,sourceIndex,false,false)
+    : false;
+   requestAnimationFrame(bounds);
+   setTimeout(bounds,80);
+   return result;
+  }
+
+  // Exit fullscreen: stop Media3 and restore the regular embedded WebView player.
+  const wasNative=active;
+  const wasPlaying=nativePlaying;
+  const channel=(typeof currentTV!=="undefined")?currentTV:null;
+  const index=(typeof currentTVIndex==="number")?currentTVIndex:0;
+  const sourceIndex=typeof tvSourceIndex==="number"?tvSourceIndex:0;
+  fullscreen=false;
+  el.classList.remove("jon-native-fullscreen");
+  document.documentElement.classList.remove("jon-native-fullscreen","jon-native-webview-fallback");
+  document.body.classList.remove("jon-native-fullscreen","jon-native-webview-fallback");
+  window.__jonForceWebViewTV=true;
+  if(wasNative){
+   bridge.stop();
+   window.__jonNativePlaybackStopped(false);
+  }else{
+   bridge.setRootBackgroundColor("#00000000");
+   document.dispatchEvent(new Event("jon-native-fullscreen-change"));
+  }
+  if(wasNative&&channel&&originalPlayTV){
+   const result=originalPlayTV(channel.url,channel.name||"TV Channel",index,sourceIndex,false,false);
+   if(!wasPlaying){
+    const v=video();
+    if(v){
+     const pauseWhenPlaying=()=>{v.pause();v.removeEventListener("playing",pauseWhenPlaying);};
+     v.addEventListener("playing",pauseWhenPlaying,{once:true});
+     if(!v.paused)v.pause();
+    }
+   }
+   return result;
+  }
+  return;
  };
  const originalLatencyMode=window.setTVLatencyMode;
  window.setTVLatencyMode=function(mode){if(active)bridge.setLatencyMode(String(mode));return originalLatencyMode&&originalLatencyMode.apply(this,arguments);};
