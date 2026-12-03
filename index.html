@@ -7540,6 +7540,35 @@ body.jon-native-fullscreen #tvVideoFrame #tvFullscreenOverlay{
 body.jon-native-fullscreen #tvVideoFrame #tvFullscreenOverlay{
   pointer-events:auto!important;
 }
+
+/* Native fullscreen is an exclusive TV viewing surface: hide the homepage shell
+   and every non-TV section, not merely the channel-list children. */
+body.jon-native-fullscreen > .container > :not(.sections-grid){
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+body.jon-native-fullscreen > .container > .sections-grid > .section:not(.tv-section){
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+/* No page-level ticker or floating homepage widgets over native video. */
+body.jon-native-fullscreen #jonFullscreenNewsTicker,
+body.jon-native-fullscreen #jonLiveUpdates,
+body.jon-native-fullscreen #jonNotificationBell,
+body.jon-native-fullscreen #jonNotificationPanel,
+body.jon-native-fullscreen #jonTVDisplayShortcut,
+body.jon-native-fullscreen #jonTVRemoteDisplay,
+body.jon-native-fullscreen #jonFeaturePanel{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+
 /* Native fullscreen must suppress the entire TV hero/photo carousel. Its image
    has its own !important visibility rule, so hiding only the parent is insufficient. */
 body.jon-native-fullscreen .tv-section > .jonMediaHero,
