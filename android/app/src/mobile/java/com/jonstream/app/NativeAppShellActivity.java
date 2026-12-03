@@ -65,6 +65,7 @@ public final class NativeAppShellActivity extends Activity {
     private LinearLayout page;
     private LinearLayout radioSection;
     private LinearLayout tvSection;
+    private LinearLayout featuredSection;
     private LinearLayout radioMore;
     private TextView clock;
     private TextView ethiopiaTime;
@@ -143,6 +144,7 @@ public final class NativeAppShellActivity extends Activity {
 
         setContentView(root);
         applyMode();
+        updatePlaybackUi();
     }
 
     private void buildTopbar() {
@@ -242,7 +244,8 @@ public final class NativeAppShellActivity extends Activity {
     }
 
     private void buildFeatured() {
-        LinearLayout featured = new LinearLayout(this);
+        featuredSection = new LinearLayout(this);
+        LinearLayout featured = featuredSection;
         featured.setOrientation(LinearLayout.VERTICAL);
         featured.setPadding(dp(20), dp(18), dp(20), dp(18));
         featured.setBackground(gradient(new int[]{RED, Color.rgb(125, 12, 18)}, 22));
@@ -503,6 +506,7 @@ public final class NativeAppShellActivity extends Activity {
     private void applyMode() {
         if (radioSection == null || tvSection == null) return;
         radioSection.setVisibility("radio".equals(mode) ? View.VISIBLE : View.GONE);
+        if (featuredSection != null) featuredSection.setVisibility("radio".equals(mode) ? View.VISIBLE : View.GONE);
         tvSection.setVisibility("tv".equals(mode) ? View.VISIBLE : View.GONE);
         radioModeButton.setBackground(round("radio".equals(mode) ? RED : card(), 13, "radio".equals(mode) ? RED : border()));
         tvModeButton.setBackground(round("tv".equals(mode) ? RED : card(), 13, "tv".equals(mode) ? RED : border()));
@@ -522,7 +526,11 @@ public final class NativeAppShellActivity extends Activity {
         date.setTimeZone(TimeZone.getTimeZone("UTC"));
         if (utcTime != null) utcTime.setText(time.format(now));
         if (utcDate != null) utcDate.setText(date.format(now));
-        if (clock != null) clock.setText("🕐 " + new SimpleDateFormat("hh:mm:ss a", Locale.US).format(now));
+        if (clock != null) {
+            SimpleDateFormat localClock = new SimpleDateFormat("hh:mm:ss a", Locale.US);
+            localClock.setTimeZone(TimeZone.getTimeZone("Africa/Addis_Ababa"));
+            clock.setText("🕐 " + localClock.format(now));
+        }
         if (sleepTimerEndsAt > 0 && timerDisplay != null) {
             long left = Math.max(0, sleepTimerEndsAt - System.currentTimeMillis());
             timerDisplay.setText(left == 0 ? "Timer OFF" : "Timer: " + (left / 60000) + "m " + ((left / 1000) % 60) + "s");
