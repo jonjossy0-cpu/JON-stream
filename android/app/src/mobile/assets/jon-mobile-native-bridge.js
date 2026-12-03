@@ -11,6 +11,14 @@
  function bounds(){
   if(!active)return;
   const el=frame();if(!el)return;
+  /* In native fullscreen, size Media3 to the complete WebView viewport.
+     Do not reuse the embedded player's pre-fullscreen 16:9 box coordinates. */
+  if(fullscreen){
+   const width=Math.max(1,window.innerWidth||document.documentElement.clientWidth);
+   const height=Math.max(1,window.innerHeight||document.documentElement.clientHeight);
+   bridge.setPlayerBounds(0,0,width,height);
+   return;
+  }
   const r=el.getBoundingClientRect();
   if(r.width>0&&r.height>0)bridge.setPlayerBounds(r.left,r.top,r.width,r.height);
  }
