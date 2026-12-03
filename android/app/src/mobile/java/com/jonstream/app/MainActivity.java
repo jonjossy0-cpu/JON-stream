@@ -363,7 +363,7 @@ public class MainActivity extends Activity {
             if (webView != null && resultCode == RESULT_OK && data != null) {
                 int queueIndex = data.getIntExtra(NativeMediaPlayerActivity.EXTRA_RESULT_QUEUE_INDEX, 0);
                 webView.evaluateJavascript(
-                    "if(window.__jonNativeFullscreenReturned)window.__jonNativeFullscreenReturned(" + Math.max(0, queueIndex) + ");",
+                    "if(window.__jonNativeFullscreenReturned)window.__jonNativeFullscreenReturned(" + queueIndex + ");",
                     null
                 );
             }
