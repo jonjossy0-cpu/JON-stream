@@ -23,6 +23,8 @@
   if(r.width>0&&r.height>0)bridge.setPlayerBounds(r.left,r.top,r.width,r.height);
  }
  window.__jonNativeUpdateBounds=bounds;
+ window.__jonNativeIsActive=function(){return active;};
+ window.__jonNativeEnterPiP=function(){if(!active)return false;bridge.enterPiP();return true;};
  function syncNativeDiagnostics(){
   if(!active)return;
   try{
