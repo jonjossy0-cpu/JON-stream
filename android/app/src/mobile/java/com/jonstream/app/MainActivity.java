@@ -627,8 +627,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setNativeFullscreen(boolean enabled) {
             runOnUiThread(() -> {
                 if (enabled) enterImmersive(); else exitImmersive();
-                if (webView != null) webView.post(() -> webView.evaluateJavascript(
-                        "if(window.__jonNativeUpdateBounds)window.__jonNativeUpdateBounds();", null));
+                if (webView != null) {
+                    Runnable refreshBounds = () -> webView.evaluateJavascript(
+                            "if(window.__jonNativeUpdateBounds)window.__jonNativeUpdateBounds();", null);
+                    webView.post(refreshBounds);
+                    /* Android applies immersive system-bar insets asynchronously. Re-measure
+                       after those insets settle so the native FIT frame stays centered in the
+                       actual fullscreen viewport, not the pre-immersive content area. */
+                    if (enabled) {
+                        webView.postDelayed(refreshBounds, 180);
+                        webView.postDelayed(refreshBounds, 420);
+                    }
+                }
             });
         }
         @JavascriptInterface public void setPlayerVisible(boolean visible) { runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setVisible(visible); }); }
