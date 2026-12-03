@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
     private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
     private static final int WEB_MEDIA_PERMISSION_REQUEST = 7404;
     private static final int INBOX_NOTIFICATION_PERMISSION_REQUEST = 7405;
-    private boolean inboxNotificationPermissionRequested = false;
+    private boolean inboxRuntimePermissionsRequested = false;
     private PermissionRequest pendingWebPermissionRequest;
     private String[] pendingAndroidMediaPermissions = new String[0];
     private boolean radioReceiverRegistered = false;
@@ -408,10 +408,18 @@ public class MainActivity extends Activity {
     }
 
     private void requestInboxNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < 33 || inboxNotificationPermissionRequested) return;
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
-        inboxNotificationPermissionRequested = true;
-        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, INBOX_NOTIFICATION_PERMISSION_REQUEST);
+        if (Build.VERSION.SDK_INT < 23 || inboxRuntimePermissionsRequested) return;
+        java.util.ArrayList<String> missing = new java.util.ArrayList<>();
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            missing.add(Manifest.permission.RECORD_AUDIO);
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+            missing.add(Manifest.permission.CAMERA);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            missing.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (missing.isEmpty()) return;
+        inboxRuntimePermissionsRequested = true;
+        requestPermissions(missing.toArray(new String[0]), INBOX_NOTIFICATION_PERMISSION_REQUEST);
     }
 
     private boolean isTrustedMediaOrigin(Uri origin) {
@@ -813,8 +821,11 @@ public class MainActivity extends Activity {
                 "if(window.__jonNativeTracksChanged)window.__jonNativeTracksChanged();", null); });
     }
     void onNativePlaybackReady() {
-        runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(
-                "if(window.__jonNativePlaybackReady)window.__jonNativePlaybackReady();", null); });
+        runOnUiThread(() -> {
+            boolean playing = nativeInlinePlayer != null && nativeInlinePlayer.isPlaying();
+            if (webView != null) webView.evaluateJavascript(
+                "if(window.__jonNativePlaybackReady)window.__jonNativePlaybackReady(" + playing + ");", null);
+        });
     }
     void onNativePlayingChanged(boolean playing) {
         runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(
@@ -837,8 +848,16 @@ public class MainActivity extends Activity {
                shrinks the Activity into PiP. Only hide the HTML/WebView layer. */
             webView.setVisibility(View.GONE);
             nativeInlinePlayer.setVisible(true);
-            nativeInlinePlayer.setBounds(0, 0, root.getWidth(), root.getHeight());
             root.setBackgroundColor(Color.BLACK);
+            root.post(() -> {
+                if (!isInPictureInPictureMode() || root == null || nativeInlinePlayer == null) return;
+                int width = root.getWidth();
+                int height = root.getHeight();
+                if (width > 0 && height > 0) {
+                    nativeInlinePlayer.setBounds(0, 0, width, height);
+                    nativeInlinePlayer.getView().requestLayout();
+                }
+            });
         } else {
             webView.setVisibility(View.VISIBLE);
             webView.post(() -> webView.evaluateJavascript(
