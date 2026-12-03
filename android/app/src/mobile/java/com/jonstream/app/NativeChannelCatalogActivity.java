@@ -33,7 +33,9 @@ import java.util.TreeSet;
 public final class NativeChannelCatalogActivity extends Activity {
     public static final String EXTRA_KIND = "com.jonstream.app.catalog.KIND";
     public static final String KIND_TV = "tv";
-    public static final String KIND_RADIO = "radio";\n    public static final String EXTRA_COUNTRY = "com.jonstream.app.catalog.COUNTRY";\n    public static final String EXTRA_FAVORITES_ONLY = "com.jonstream.app.catalog.FAVORITES_ONLY";
+    public static final String KIND_RADIO = "radio";
+    public static final String EXTRA_COUNTRY = "com.jonstream.app.catalog.COUNTRY";
+    public static final String EXTRA_FAVORITES_ONLY = "com.jonstream.app.catalog.FAVORITES_ONLY";
 
     private static final int BG = Color.rgb(7, 17, 31);
     private static final int PANEL = Color.rgb(17, 29, 46);
@@ -58,7 +60,8 @@ public final class NativeChannelCatalogActivity extends Activity {
         super.onCreate(state);
         kind = KIND_RADIO.equals(getIntent().getStringExtra(EXTRA_KIND)) ? KIND_RADIO : KIND_TV;
         SharedPreferences prefs = getSharedPreferences("jon_native_catalog_favorites", MODE_PRIVATE);
-        favorites = new LinkedHashSet<>(prefs.getStringSet(kind, Collections.emptySet()));\n        favoritesOnly = getIntent().getBooleanExtra(EXTRA_FAVORITES_ONLY, false);
+        favorites = new LinkedHashSet<>(prefs.getStringSet(kind, Collections.emptySet()));
+        favoritesOnly = getIntent().getBooleanExtra(EXTRA_FAVORITES_ONLY, false);
 
         try {
             JSONObject bundled = NativeCatalogRepository.loadBundledCatalog(this);
