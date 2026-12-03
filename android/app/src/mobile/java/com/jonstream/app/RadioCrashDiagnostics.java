@@ -39,7 +39,6 @@ public final class RadioCrashDiagnostics {
                 System.exit(10);
             }
         });
-        record(context, "Crash diagnostics installed for Mobile 7.4", null);
     }
 
     public static void record(Context context, String event, Throwable error) {
@@ -60,6 +59,11 @@ public final class RadioCrashDiagnostics {
                 // Diagnostics must never interfere with playback or app startup.
             }
         }
+    }
+
+    public static boolean hasFatalCrash(Context context) {
+        String report = readReport(context);
+        return report.contains("FATAL UNCAUGHT EXCEPTION");
     }
 
     public static String readReport(Context context) {
