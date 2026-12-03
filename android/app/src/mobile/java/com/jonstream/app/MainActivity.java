@@ -38,6 +38,7 @@ import android.webkit.JavascriptInterface;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import android.webkit.WebViewClient;
+import android.webkit.RenderProcessGoneDetail;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity {
@@ -89,6 +90,7 @@ public class MainActivity extends Activity {
         }
     };
     private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";
+    private String lastKnownUrl = HOME;
     private WebViewAssetLoader assetLoader;
     private final StringBuilder numberBuffer = new StringBuilder();
     private final Handler handler = new Handler();
@@ -229,35 +231,51 @@ public class MainActivity extends Activity {
             .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
             .build();
 
-        webView.setWebViewClient(new WebViewClient() {
+        webView.setWebViewClient(createAppWebViewClient());
+
+        setContentView(root);
+        if (savedInstanceState != null && savedInstanceState.getBundle("webview_state") != null) {
+            webView.restoreState(savedInstanceState.getBundle("webview_state"));
+        } else {
+            loadHome();
+        }
+    }
+
+    private boolean isInboxUrl(Uri uri) {
+        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())) return false;
+        String host = uri.getHost();
+        if (host == null) return false;
+        host = host.toLowerCase(java.util.Locale.ROOT);
+        return "jon-stream-inbox.vercel.app".equals(host)
+                || "jon-stream-inbox-awa6r6m5b-jonjossy0-5772.vercel.app".equals(host);
+    }
+
+    private boolean handleNavigation(Uri uri) {
+        if (uri == null) return false;
+        String url = uri.toString();
+        if (url.startsWith(HOME) || isInboxUrl(uri)) return false;
+        try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); return true; }
+        catch (Exception ignored) { return false; }
+    }
+
+    private WebViewClient createAppWebViewClient() {
+        return new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
             }
 
+            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                if (url != null && (url.startsWith(HOME) || isInboxUrl(Uri.parse(url)))) lastKnownUrl = url;
+            }
+
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (url != null && (url.startsWith(HOME) || isInboxUrl(Uri.parse(url)))) lastKnownUrl = url;
                 if (isInboxUrl(Uri.parse(url))) {
                     requestInboxNotificationPermissionIfNeeded();
                     dispatchAndroidPermissionStatus();
                 }
-            }
-
-            private boolean isInboxUrl(Uri uri) {
-                if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())) return false;
-                String host = uri.getHost();
-                if (host == null) return false;
-                host = host.toLowerCase(java.util.Locale.ROOT);
-                // Keep official Inbox and its approved Preview in this WebView.
-                return "jon-stream-inbox.vercel.app".equals(host)
-                        || "jon-stream-inbox-awa6r6m5b-jonjossy0-5772.vercel.app".equals(host);
-            }
-
-            private boolean handleNavigation(Uri uri) {
-                if (uri == null) return false;
-                String url = uri.toString();
-                if (url.startsWith(HOME) || isInboxUrl(uri)) return false;
-                try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); return true; }
-                catch (Exception ignored) { return false; }
             }
 
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -268,14 +286,65 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return handleNavigation(Uri.parse(url));
             }
-        });
 
-        setContentView(root);
-        if (savedInstanceState != null && savedInstanceState.getBundle("webview_state") != null) {
-            webView.restoreState(savedInstanceState.getBundle("webview_state"));
-        } else {
-            loadHome();
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                android.util.Log.e("JONStreamWebView",
+                        "WebView renderer exited; crashed=" + (detail != null && detail.didCrash()));
+                recoverWebViewAfterRendererGone(view);
+                return true;
+            }
+        };
+    }
+
+    private void recoverWebViewAfterRendererGone(WebView failedView) {
+        if (failedView != webView) {
+            try { failedView.destroy(); } catch (Exception ignored) {}
+            return;
         }
+        if (root == null || isFinishing() || isDestroyed()) {
+            try { failedView.destroy(); } catch (Exception ignored) {}
+            return;
+        }
+
+        if (customView != null) {
+            try { root.removeView(customView); } catch (Exception ignored) {}
+            customView = null;
+            if (customViewCallback != null) {
+                try { customViewCallback.onCustomViewHidden(); } catch (Exception ignored) {}
+                customViewCallback = null;
+            }
+        }
+        try { root.removeView(failedView); } catch (Exception ignored) {}
+        try { failedView.stopLoading(); } catch (Exception ignored) {}
+        try { failedView.destroy(); } catch (Exception ignored) {}
+
+        WebView replacement = new WebView(this);
+        webView = replacement;
+        replacement.setBackgroundColor(Color.TRANSPARENT);
+        replacement.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        replacement.setKeepScreenOn(true);
+        replacement.setFocusable(true);
+        replacement.setFocusableInTouchMode(true);
+        replacement.addJavascriptInterface(new NativePlayerBridge(), "JONNativePlayer");
+
+        WebSettings settings = replacement.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setSupportZoom(false);
+
+        replacement.setWebChromeClient(chromeClient);
+        replacement.setWebViewClient(createAppWebViewClient());
+        root.addView(replacement, new FrameLayout.LayoutParams(-1, -1));
+        replacement.requestFocus(View.FOCUS_DOWN);
+
+        String target = lastKnownUrl;
+        if (target == null || (!target.startsWith(HOME) && !isInboxUrl(Uri.parse(target)))) target = HOME;
+        replacement.loadUrl(target);
     }
 
     private void enterImmersive() {
@@ -449,7 +518,8 @@ public class MainActivity extends Activity {
 
     private void dispatchAndroidPermissionStatus() {
         if (webView != null) webView.evaluateJavascript(
-                "if(window.__jonNativeRefreshPermissionStatus)window.__jonNativeRefreshPermissionStatus();", null);
+                "(function(){try{var b=window.JONNativePlayer;if(!b||typeof b.getAndroidPermissionStatus!=='function')return;var s=JSON.parse(b.getAndroidPermissionStatus()||'{}');window.dispatchEvent(new CustomEvent('jon-android-permissions-changed',{detail:s}));}catch(e){}})();",
+                null);
     }
 
     @Override
@@ -537,18 +607,6 @@ public class MainActivity extends Activity {
         pendingWebPermissionRequest = null;
         pendingAndroidMediaPermissions = new String[0];
         if (request == null) {
-            dispatchAndroidPermissionStatus();
-            return;
-        }
-        boolean allGranted = true;
-        for (String permission : requested) {
-            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
-                allGranted = false;
-                break;
-            }
-        }
-        if (!allGranted) {
-            request.deny();
             dispatchAndroidPermissionStatus();
             return;
         }
