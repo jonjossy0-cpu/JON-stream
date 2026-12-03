@@ -31,12 +31,17 @@
     tvDiag("diagSource","Native Media3 · "+(Number(d.sourceIndex)>0?"Backup "+d.sourceIndex:"Primary"));
     tvDiag("diagBuffer",Number(d.bufferSeconds||0).toFixed(1)+"s");
     tvDiag("diagBitrate",Number(d.bitrateMbps)>0?Number(d.bitrateMbps).toFixed(2)+" Mbps":"—");
-    tvDiag("diagHLSProfile",Number(d.height)>0?d.height+"p":"—");
-    tvDiag("diagScannedProfiles",d.profiles||"—");
+    tvDiag("diagHlsProfile",Number(d.height)>0?d.height+"p":"—");
+    tvDiag("diagHlsScanned",d.profiles||"—");
     tvDiag("diagLatency",d.latency||"—");
-    tvDiag("diagReconnects",String(Math.max(0,Number(d.sourceIndex)||0)));
-    tvDiag("diagDroppedFrames","Native frame counter unavailable");
-    tvDiag("diagHealth",d.isPlaying===true?"Active":(Number(d.playbackState)===3?"Ready":"Connecting"));
+    tvDiag("diagReconnects",String(Math.max(0,Number(d.retryCount)||0)));
+    tvDiag("diagDroppedFrames",Number.isFinite(Number(d.droppedFrames))?String(Math.max(0,Number(d.droppedFrames))):"Not measured");
+    tvDiag("diagStartup",Number(d.startupSeconds)>=0?Number(d.startupSeconds).toFixed(1)+"s":"Measuring…");
+    tvDiag("diagBufferEvents",String(Math.max(0,Number(d.bufferEvents)||0)));
+    tvDiag("diagBufferTime",Number(d.bufferTimeSeconds||0).toFixed(1)+"s");
+    tvDiag("diagConnection",d.stateLabel||"Unknown");
+    tvDiag("diagNetwork",Number(d.networkMbps)>0?"Media3 estimate · "+Number(d.networkMbps).toFixed(1)+" Mbps":"Media3 estimate unavailable");
+    tvDiag("diagHealth",d.stateLabel||"Unknown");
    }
    if(typeof updateTVFullscreenNetwork==="function")updateTVFullscreenNetwork();
   }catch(_){}
