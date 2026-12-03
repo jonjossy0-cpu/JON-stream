@@ -16,7 +16,7 @@
  frame.appendChild(box);
  const PHOTO_MS=10000,CYCLE_MS=600000;
  let settings={enabled:false,photos:[]},index=0,photoTimer=null,cycleTimer=null,active=false,token=0;
- const isFullscreen=()=>document.fullscreenElement===frame||document.webkitFullscreenElement===frame;
+ const isFullscreen=()=>document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen");
  function cleanPhotos(value){
   if(!Array.isArray(value))return [];
   const result=[];
@@ -72,5 +72,6 @@
  window.addEventListener("jon-firebase-data",event=>update(event.detail));
  document.addEventListener("fullscreenchange",()=>isFullscreen()?startCycle():stop());
  document.addEventListener("webkitfullscreenchange",()=>isFullscreen()?startCycle():stop());
+ document.addEventListener("jon-native-fullscreen-change",()=>isFullscreen()?startCycle():stop());
  if(window.__JON_FIREBASE_DATA)update(window.__JON_FIREBASE_DATA);
 })();
