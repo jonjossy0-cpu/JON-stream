@@ -4,6 +4,8 @@ import android.content.Context;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.TextureView;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -60,6 +62,11 @@ final class NativeInlinePlayer {
     private long totalBufferingMs;
     private int bufferEventCount;
     private long droppedVideoFrames;
+    private static final int MAX_SAME_SOURCE_RETRIES = 2;
+    private final Handler retryHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingRetry;
+    private int sourceRetryCount;
+    private int retryCount;
 
     NativeInlinePlayer(Context context) {
         this.context = context;
@@ -119,6 +126,10 @@ final class NativeInlinePlayer {
                 safe.put("mimeType", mime);
                 checked.put(safe);
             }
+            retryHandler.removeCallbacksAndMessages(null);
+            pendingRetry = null;
+            sourceRetryCount = 0;
+            retryCount = 0;
             sources = checked;
             preferredQualityHeight = data.optInt("qualityHeight", -1);
             String requestedMode = data.optString("latencyMode", "balanced");
@@ -146,6 +157,7 @@ final class NativeInlinePlayer {
             if (context instanceof MainActivity) ((MainActivity) context).onNativePlaybackFailed();
             return;
         }
+        if (index != sourceIndex) sourceRetryCount = 0;
         sourceIndex = index;
         JSONObject item = sources.optJSONObject(index);
         Uri uri = Uri.parse(item == null ? "" : item.optString("url", ""));
@@ -181,9 +193,26 @@ final class NativeInlinePlayer {
                     totalBufferingMs += Math.max(0L, now - bufferingStartedAtMs);
                     bufferingStartedAtMs = 0L;
                 }
+                if (playbackState == Player.STATE_READY) sourceRetryCount = 0;
             }
             @Override public void onPlayerError(PlaybackException error) {
-                if (player == attempt) playSource(sourceIndex + 1);
+                if (player != attempt) return;
+                final int failedSourceIndex = sourceIndex;
+                if (sourceRetryCount < MAX_SAME_SOURCE_RETRIES) {
+                    sourceRetryCount++;
+                    retryCount++;
+                    final int retryNumber = sourceRetryCount;
+                    pendingRetry = () -> {
+                        pendingRetry = null;
+                        if (player == attempt && sourceIndex == failedSourceIndex) {
+                            playSource(failedSourceIndex);
+                        }
+                    };
+                    retryHandler.postDelayed(pendingRetry, 1000L * (1L << (retryNumber - 1)));
+                } else {
+                    sourceRetryCount = 0;
+                    playSource(failedSourceIndex + 1);
+                }
             }
             @Override public void onVideoSizeChanged(VideoSize videoSize) {
                 if (videoSize.height > 0 && videoSize.width > 0) {
@@ -367,7 +396,8 @@ final class NativeInlinePlayer {
             result.put("bufferEvents", bufferEventCount);
             result.put("bufferTimeSeconds", (totalBufferingMs + activeBufferMs) / 1000d);
             result.put("droppedFrames", droppedVideoFrames);
-            result.put("retryCount", 0);
+            result.put("retryCount", retryCount);
+            result.put("sourceRetryCount", sourceRetryCount);
             result.put("stateLabel", state == Player.STATE_BUFFERING ? "Buffering" : state == Player.STATE_READY ? (player != null && player.isPlaying() ? "Playing" : "Ready / paused") : state == Player.STATE_IDLE ? "Idle" : "Ended");
         } catch (Exception ignored) {}
         return result.toString();
@@ -404,6 +434,10 @@ final class NativeInlinePlayer {
 
     void release() { releasePlayer(); }
     private void releasePlayer() {
+        if (pendingRetry != null) {
+            retryHandler.removeCallbacks(pendingRetry);
+            pendingRetry = null;
+        }
         if (player != null) {
             try { player.clearVideoTextureView(textureView); } catch (Exception ignored) {}
             player.release();
