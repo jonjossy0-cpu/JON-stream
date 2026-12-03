@@ -58,9 +58,12 @@
  function activate(){
   active=true;
   pageBackground=getComputedStyle(document.body).backgroundColor||"rgb(7, 17, 31)";
-  bridge.setRootBackgroundColor(pageBackground);
+  bridge.setRootBackgroundColor(fullscreen?"#000000":pageBackground);
   document.documentElement.classList.add("jon-native-playing");
   document.body.classList.add("jon-native-playing");
+  document.documentElement.classList.toggle("jon-native-fullscreen",fullscreen);
+  document.body.classList.toggle("jon-native-fullscreen",fullscreen);
+  const fullscreenFrame=frame();if(fullscreenFrame)fullscreenFrame.classList.toggle("jon-native-fullscreen",fullscreen);
   const v=video();if(v){v.pause();v.style.opacity="0";v.style.pointerEvents="none";}
   const el=frame();if(el)el.style.background="transparent";
   bounds();
@@ -81,22 +84,27 @@
   if(f)f.textContent=playing?"⏸ Pause":"▶ Play";
  };
  window.__jonNativePlaybackStarted=activate;
- window.__jonNativePlaybackStopped=function(){
-  active=false;fullscreen=false;
+ window.__jonNativePlaybackStopped=function(preserveFullscreen){
+  const keepFullscreen=!!preserveFullscreen&&fullscreen;
+  active=false;fullscreen=keepFullscreen;
   if(diagnosticsTimer!==null){clearInterval(diagnosticsTimer);diagnosticsTimer=null;}
-  document.documentElement.classList.remove("jon-native-playing","jon-native-fullscreen");
-  document.body.classList.remove("jon-native-playing","jon-native-fullscreen");
-  bridge.setRootBackgroundColor("#00000000");
-  const el=frame();if(el){el.classList.remove("jon-native-fullscreen");el.style.background="";}
+  document.documentElement.classList.remove("jon-native-playing");
+  document.body.classList.remove("jon-native-playing");
+  document.documentElement.classList.toggle("jon-native-fullscreen",keepFullscreen);
+  document.body.classList.toggle("jon-native-fullscreen",keepFullscreen);
+  bridge.setRootBackgroundColor(keepFullscreen?"#000000":"#00000000");
+  const el=frame();if(el){el.classList.toggle("jon-native-fullscreen",keepFullscreen);el.style.background=keepFullscreen?"#000000":"";}
   const v=video();if(v){v.style.opacity="";v.style.pointerEvents="";}
   bridge.setPlayerVisible(false);
+  document.dispatchEvent(new Event("jon-native-fullscreen-change"));
  };
  window.__jonNativePlaybackFailed=function(){
   const cur=(typeof currentTV!=="undefined")?currentTV:null;
   const idx=(typeof currentTVIndex!=="undefined"&&Number.isInteger(currentTVIndex))?currentTVIndex:0;
   const url=cur&&cur.url,name=cur&&cur.name;
+  const keepFullscreen=fullscreen;
   bridge.stop();
-  window.__jonNativePlaybackStopped();
+  window.__jonNativePlaybackStopped(keepFullscreen);
   if(url&&typeof window.playTVStream==="function"){
    window.__jonNativeBypassOnce=true;
    window.playTVStream(url,name||"TV Channel",idx,0,true,false);
@@ -105,7 +113,7 @@
  const originalPlayTV=window.playTVStream;
  if(typeof originalPlayTV==="function"){
   window.playTVStream=function(){
-   if(active){bridge.stop();window.__jonNativePlaybackStopped();}
+   if(active){const keepFullscreen=fullscreen;bridge.stop();window.__jonNativePlaybackStopped(keepFullscreen);}
    return originalPlayTV.apply(this,arguments);
   };
  }
@@ -133,18 +141,18 @@
  const originalSeek=window.seekTV;
  window.seekTV=function(seconds){if(active){bridge.seekBy(Number(seconds));return;}return originalSeek&&originalSeek.apply(this,arguments);};
  const originalStop=window.stopTV;
- window.stopTV=function(){if(active){bridge.stop();window.__jonNativePlaybackStopped();}return originalStop&&originalStop.apply(this,arguments);};
+ window.stopTV=function(){if(active||fullscreen){if(active)bridge.stop();window.__jonNativePlaybackStopped(false);}return originalStop&&originalStop.apply(this,arguments);};
  const originalFullscreen=window.fullscreenTV;
  window.fullscreenTV=async function(){
-  if(!active)return originalFullscreen&&originalFullscreen.apply(this,arguments);
+  if(!active&&!fullscreen)return originalFullscreen&&originalFullscreen.apply(this,arguments);
   fullscreen=!fullscreen;
   const el=frame();if(!el)return;
   el.classList.toggle("jon-native-fullscreen",fullscreen);
   document.documentElement.classList.toggle("jon-native-fullscreen",fullscreen);
   document.body.classList.toggle("jon-native-fullscreen",fullscreen);
   /* Keep the Android surface behind the WebView black in cinema mode, then restore the page color on exit. */
-  bridge.setRootBackgroundColor(fullscreen?"#000000":pageBackground);
-  if(fullscreen)bridge.setFit(fit);
+  bridge.setRootBackgroundColor(fullscreen?"#000000":(active?pageBackground:"#00000000"));
+  if(fullscreen&&active)bridge.setFit(fit);
   document.dispatchEvent(new Event("jon-native-fullscreen-change"));
   if(typeof window.jonShowTVFullscreenOverlay==="function")window.jonShowTVFullscreenOverlay();
   requestAnimationFrame(bounds);
