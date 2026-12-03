@@ -7540,8 +7540,24 @@ body.jon-native-fullscreen #tvVideoFrame #tvFullscreenOverlay{
 body.jon-native-fullscreen #tvVideoFrame #tvFullscreenOverlay{
   pointer-events:auto!important;
 }
-/* Hide the four floating TV-page controls during Native fullscreen.
-   Explicitly target the controls because some of them force visibility on themselves. */
+/* Native fullscreen must suppress the entire TV hero/photo carousel. Its image
+   has its own !important visibility rule, so hiding only the parent is insufficient. */
+body.jon-native-fullscreen .tv-section > .jonMediaHero,
+body.jon-native-fullscreen .jonMediaHero,
+body.jon-native-fullscreen .jonMediaHero *{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+/* The sponsor logo carousel is injected inside the video frame, so hide it separately. */
+body.jon-native-fullscreen #tvVideoFrame #jonSponsorLogoCarousel{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+/* Exact IDs for the floating TV-page controls. */
 body.jon-native-fullscreen #jonTVFavControl,
 body.jon-native-fullscreen #jonTVFavoriteIcon,
 body.jon-native-fullscreen #jonTVFavoritePanel,
