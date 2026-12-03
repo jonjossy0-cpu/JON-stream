@@ -57,6 +57,8 @@
  }
  function activate(){
   active=true;
+  document.documentElement.classList.remove("jon-native-webview-fallback");
+  document.body.classList.remove("jon-native-webview-fallback");
   pageBackground=getComputedStyle(document.body).backgroundColor||"rgb(7, 17, 31)";
   bridge.setRootBackgroundColor(fullscreen?"#000000":pageBackground);
   document.documentElement.classList.add("jon-native-playing");
@@ -87,6 +89,8 @@
  window.__jonNativePlaybackStopped=function(preserveFullscreen){
   const keepFullscreen=!!preserveFullscreen&&fullscreen;
   active=false;fullscreen=keepFullscreen;
+  document.documentElement.classList.toggle("jon-native-webview-fallback",keepFullscreen);
+  document.body.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   if(diagnosticsTimer!==null){clearInterval(diagnosticsTimer);diagnosticsTimer=null;}
   document.documentElement.classList.remove("jon-native-playing");
   document.body.classList.remove("jon-native-playing");
@@ -141,7 +145,7 @@
  const originalSeek=window.seekTV;
  window.seekTV=function(seconds){if(active){bridge.seekBy(Number(seconds));return;}return originalSeek&&originalSeek.apply(this,arguments);};
  const originalStop=window.stopTV;
- window.stopTV=function(){if(active||fullscreen){if(active)bridge.stop();window.__jonNativePlaybackStopped(false);}return originalStop&&originalStop.apply(this,arguments);};
+ window.stopTV=function(){if(active||fullscreen){if(active)bridge.stop();window.__jonNativePlaybackStopped(false);document.documentElement.classList.remove("jon-native-webview-fallback");document.body.classList.remove("jon-native-webview-fallback");}return originalStop&&originalStop.apply(this,arguments);};
  const originalFullscreen=window.fullscreenTV;
  window.fullscreenTV=async function(){
   if(!active&&!fullscreen)return originalFullscreen&&originalFullscreen.apply(this,arguments);
@@ -150,6 +154,8 @@
   el.classList.toggle("jon-native-fullscreen",fullscreen);
   document.documentElement.classList.toggle("jon-native-fullscreen",fullscreen);
   document.body.classList.toggle("jon-native-fullscreen",fullscreen);
+  document.documentElement.classList.toggle("jon-native-webview-fallback",fullscreen&&!active);
+  document.body.classList.toggle("jon-native-webview-fallback",fullscreen&&!active);
   /* Keep the Android surface behind the WebView black in cinema mode, then restore the page color on exit. */
   bridge.setRootBackgroundColor(fullscreen?"#000000":(active?pageBackground:"#00000000"));
   if(fullscreen&&active)bridge.setFit(fit);
