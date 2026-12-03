@@ -7446,6 +7446,11 @@ body.jon-native-playing #tvVideoFrame,
 body.jon-native-playing #tvPlayerBox .tv-video-frame{
  background:transparent!important;
 }
+/* If Media3 falls back to the HTML video, keep that video visible in the retained fullscreen frame. */
+html.jon-native-webview-fallback #tvVideoFrame.jon-native-fullscreen #tvPlayer,
+body.jon-native-webview-fallback #tvVideoFrame.jon-native-fullscreen #tvPlayer{
+ opacity:1!important;pointer-events:auto!important;background:#000!important;
+}
 /* Treat native fullscreen exactly like the previous browser fullscreen layout. */
 #tvVideoFrame.jon-native-fullscreen{
  position:fixed!important;inset:0!important;z-index:99999!important;
