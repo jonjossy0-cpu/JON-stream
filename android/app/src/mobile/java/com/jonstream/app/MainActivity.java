@@ -159,12 +159,31 @@ public class MainActivity extends Activity {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
             }
 
+            private boolean isInboxUrl(Uri uri) {
+                if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())) return false;
+                String host = uri.getHost();
+                if (host == null) return false;
+                host = host.toLowerCase(java.util.Locale.ROOT);
+                // Keep official Inbox and its approved Preview in this WebView.
+                return "jon-stream-inbox.vercel.app".equals(host)
+                        || "jon-stream-inbox-awa6r6m5b-jonjossy0-5772.vercel.app".equals(host);
+            }
+
+            private boolean handleNavigation(Uri uri) {
+                if (uri == null) return false;
+                String url = uri.toString();
+                if (url.startsWith(HOME) || isInboxUrl(uri)) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); return true; }
+                catch (Exception ignored) { return false; }
+            }
+
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri=request.getUrl();
-                String url=uri.toString();
-                if(url.startsWith(HOME)) return false;
-                try { startActivity(new Intent(Intent.ACTION_VIEW,uri)); return true; }
-                catch(Exception ignored) { return false; }
+                return handleNavigation(request == null ? null : request.getUrl());
+            }
+
+            @SuppressWarnings("deprecation")
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleNavigation(Uri.parse(url));
             }
         });
 
