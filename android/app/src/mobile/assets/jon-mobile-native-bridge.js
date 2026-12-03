@@ -220,14 +220,16 @@
   try{
    const video=(typeof tvPlayer!=="undefined")?tvPlayer:document.getElementById("tvPlayer");
    if(video){try{video.pause()}catch(_){}}
-   if(typeof window.destroyTVEngine==="function"){try{window.destroyTVEngine()}catch(_){}}
    const accepted=bridge.openNativeFullscreen(JSON.stringify(fullscreenQueue),selected);
-   if(!accepted)return false;
+   if(!accepted){if(video){try{const resume=video.play();if(resume&&resume.catch)resume.catch(()=>{})}catch(_){}}return false;}
+   if(typeof window.destroyTVEngine==="function"){try{window.destroyTVEngine()}catch(_){}}
    return true;
   }catch(_){return false;}
  }
  window.__jonNativeFullscreenReturned=function(queueIndex){
-  const row=fullscreenQueue[Math.max(0,Math.min(Number(queueIndex)||0,fullscreenQueue.length-1))];
+  const index=Number(queueIndex);
+  if(!Number.isInteger(index)||index<0){if(typeof window.stopTV==="function")window.stopTV();return;}
+  const row=fullscreenQueue[Math.min(index,fullscreenQueue.length-1)];
   if(!row||typeof window.playTVStream!=="function")return;
   window.__jonNativeBypassOnce=true;
   playTVStream(row.originalUrl,row.name,Number(row.webIndex)||0,0,true,true);
