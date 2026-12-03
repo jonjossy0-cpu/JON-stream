@@ -349,7 +349,7 @@ public final class NativeMediaPlayerActivity extends Activity {
     public void onBackPressed() {
         Intent result = new Intent();
         int selected = controller == null ? getIntent().getIntExtra(EXTRA_QUEUE_INDEX, 0)
-                : Math.max(0, controller.getCurrentMediaItemIndex());
+                : controller.getCurrentMediaItemIndex();
         result.putExtra(EXTRA_RESULT_QUEUE_INDEX, selected);
         setResult(RESULT_OK, result);
         if (controller != null) {
