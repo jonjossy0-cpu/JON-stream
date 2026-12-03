@@ -6,7 +6,7 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.FileReader;
+import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.text.SimpleDateFormat;
@@ -72,7 +72,7 @@ public final class RadioCrashDiagnostics {
         File file = new File(context.getFilesDir(), REPORT_FILE);
         if (!file.isFile()) return "";
         StringBuilder report = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(new java.io.FileInputStream(file), "UTF-8"))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 report.append(line).append('\n');
