@@ -121,6 +121,20 @@
    return originalPlayTV.apply(this,arguments);
   };
  }
+ window.__jonNativeMediaKey=function(action){
+  if(!active)return false;
+  if(action==="playpause")bridge.togglePlay();
+  else if(action==="play")bridge.play();
+  else if(action==="pause")bridge.pause();
+  else if(action==="stop"){if(typeof window.stopTV==="function")window.stopTV();else{bridge.stop();window.__jonNativePlaybackStopped(false);}}
+  else return false;
+  return true;
+ };
+ window.__jonHandleNativeBack=function(){
+  if(!fullscreen)return false;
+  window.fullscreenTV();
+  return true;
+ };
  const originalToggle=window.toggleTVPlay;
  window.toggleTVPlay=function(){
   if(!active)return originalToggle&&originalToggle.apply(this,arguments);
