@@ -5,7 +5,7 @@
  // Native Media3 is deliberately disabled during ordinary embedded playback.
  // It is enabled only by the JON Stream Full Screen control below.
  window.__jonForceWebViewTV=true;
- let active=false,fullscreen=false,nativePlaying=false,nativeUserPaused=false,muted=false,fit="contain",diagnosticsTimer=null,pageBackground="rgba(0, 0, 0, 0)";
+ let active=false,fullscreen=false,nativePlaying=false,nativeUserPaused=false,nativeStartPaused=false,muted=false,fit="contain",diagnosticsTimer=null,pageBackground="rgba(0, 0, 0, 0)";
  const frame=()=>document.getElementById("tvVideoFrame");
  const video=()=>document.getElementById("tvPlayer");
  function bounds(){
@@ -59,7 +59,8 @@
   }catch(_){}
  }
  function activate(){
-  active=true;nativeUserPaused=false;
+  active=true;nativeUserPaused=!!nativeStartPaused;
+  if(nativeStartPaused){bridge.pause();nativeStartPaused=false;}
   document.documentElement.classList.remove("jon-native-webview-fallback");
   document.body.classList.remove("jon-native-webview-fallback");
   pageBackground=getComputedStyle(document.body).backgroundColor||"rgb(7, 17, 31)";
@@ -123,7 +124,9 @@
  if(typeof originalPlayTV==="function"){
   window.playTVStream=function(){
    const keepFullscreen=fullscreen;
+   const keepPaused=nativeUserPaused;
    if(active){bridge.stop();window.__jonNativePlaybackStopped(keepFullscreen);}
+   nativeStartPaused=keepFullscreen&&keepPaused;
    // Channel changes stay on Media3 only while the JON Stream fullscreen view is open.
    window.__jonForceWebViewTV=!keepFullscreen;
    const result=originalPlayTV.apply(this,arguments);
@@ -196,6 +199,7 @@
    const channel=currentTV;
    const index=Number.isInteger(currentTVIndex)?currentTVIndex:0;
    const sourceIndex=typeof tvSourceIndex==="number"?tvSourceIndex:0;
+   nativeStartPaused=typeof tvUserPaused!=="undefined"&&!!tvUserPaused;
    const result=originalPlayTV
     ? originalPlayTV(channel.url,channel.name||"TV Channel",index,sourceIndex,false,false)
     : false;
