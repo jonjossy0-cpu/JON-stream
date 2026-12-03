@@ -508,6 +508,7 @@ public class MainActivity extends Activity {
                 JSONObject inlinePayload = new JSONObject();
                 inlinePayload.put("title", title);
                 inlinePayload.put("sources", safeSources);
+                inlinePayload.put("qualityHeight", data.optInt("qualityHeight", -1));
                 runOnUiThread(() -> {
                     try {
                         boolean opened = nativeInlinePlayer.open(inlinePayload.toString());
