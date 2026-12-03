@@ -6,7 +6,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -50,6 +49,8 @@ public final class NativeMediaPlayerActivity extends Activity {
     private PlayerView playerView;
     private TextView status;
     private TextView title;
+    private Button previousButton;
+    private Button nextButton;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -67,6 +68,7 @@ public final class NativeMediaPlayerActivity extends Activity {
                         if (title != null && mediaItem != null && mediaItem.mediaMetadata.title != null) {
                             title.setText(mediaItem.mediaMetadata.title);
                         }
+                        updateNavigationControls();
                     }
                     @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
                         if (status != null) status.setText("Stream unavailable — checking backup source…");
@@ -138,21 +140,40 @@ public final class NativeMediaPlayerActivity extends Activity {
 
         LinearLayout controls = new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
+        if (radio) {
+            previousButton = actionButton("PREVIOUS", PANEL);
+            previousButton.setOnClickListener(v -> {
+                if (controller != null && controller.hasPreviousMediaItem()) {
+                    controller.seekToPreviousMediaItem();
+                }
+            });
+            controls.addView(previousButton, new LinearLayout.LayoutParams(0, dp(46), 1f));
+        }
         Button playPause = actionButton("PLAY / PAUSE", CYAN);
         playPause.setOnClickListener(v -> {
             if (controller == null) return;
             if (controller.isPlaying()) controller.pause(); else controller.play();
             updateStatus();
         });
+        controls.addView(playPause, new LinearLayout.LayoutParams(0, dp(46), 1.25f));
+        if (radio) {
+            nextButton = actionButton("NEXT", PANEL);
+            nextButton.setOnClickListener(v -> {
+                if (controller != null && controller.hasNextMediaItem()) {
+                    controller.seekToNextMediaItem();
+                }
+            });
+            controls.addView(nextButton, new LinearLayout.LayoutParams(0, dp(46), 1f));
+        }
         Button stop = actionButton("STOP", RED);
         stop.setOnClickListener(v -> {
             if (controller != null) {
                 controller.stop();
                 controller.clearMediaItems();
+                updateNavigationControls();
                 updateStatus();
             }
         });
-        controls.addView(playPause, new LinearLayout.LayoutParams(0, dp(46), 1f));
         LinearLayout.LayoutParams stopParams = new LinearLayout.LayoutParams(0, dp(46), 1f);
         stopParams.leftMargin = dp(8);
         controls.addView(stop, stopParams);
@@ -229,6 +250,7 @@ public final class NativeMediaPlayerActivity extends Activity {
             controller.setMediaItems(items, selectedIndex, 0L);
             controller.prepare();
             controller.play();
+            updateNavigationControls();
             updateStatus();
         } catch (Exception error) {
             status.setText("Could not open this stream.");
@@ -244,6 +266,20 @@ public final class NativeMediaPlayerActivity extends Activity {
         if (path.endsWith(".aac")) return MimeTypes.AUDIO_AAC;
         if (path.endsWith(".ogg") || path.endsWith(".opus")) return MimeTypes.AUDIO_OGG;
         return "";
+    }
+
+    private void updateNavigationControls() {
+        if (controller == null) return;
+        if (previousButton != null) {
+            boolean available = controller.hasPreviousMediaItem();
+            previousButton.setEnabled(available);
+            previousButton.setAlpha(available ? 1f : 0.45f);
+        }
+        if (nextButton != null) {
+            boolean available = controller.hasNextMediaItem();
+            nextButton.setEnabled(available);
+            nextButton.setAlpha(available ? 1f : 0.45f);
+        }
     }
 
     private void updateStatus() {
