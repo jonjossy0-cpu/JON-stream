@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback customViewCallback;
     private WebChromeClient chromeClient;
     private static final int NATIVE_PLAYER_REQUEST = 7401;
+    private static final int NATIVE_FULLSCREEN_REQUEST = 7402;
     private boolean radioReceiverRegistered = false;
     private final BroadcastReceiver radioEventReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -358,6 +359,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == NATIVE_FULLSCREEN_REQUEST) {
+            if (webView != null && resultCode == RESULT_OK && data != null) {
+                int queueIndex = data.getIntExtra(NativeMediaPlayerActivity.EXTRA_RESULT_QUEUE_INDEX, 0);
+                webView.evaluateJavascript(
+                    "if(window.__jonNativeFullscreenReturned)window.__jonNativeFullscreenReturned(" + Math.max(0, queueIndex) + ");",
+                    null
+                );
+            }
+            return;
+        }
         if (requestCode != NATIVE_PLAYER_REQUEST || resultCode != RESULT_FIRST_USER || data == null || webView == null) return;
 
         String url = data.getStringExtra(NativePlayerActivity.EXTRA_FALLBACK_URL);
@@ -500,6 +511,36 @@ public class MainActivity extends Activity {
                         if (nativeInlinePlayer.open(inlinePayload.toString()) && webView != null) {
                             webView.evaluateJavascript("if(window.__jonNativePlaybackStarted)window.__jonNativePlaybackStarted();", null);
                         }
+                    } catch (Exception ignored) {
+                    }
+                });
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean openNativeFullscreen(String queueJson, int selectedIndex) {
+            try {
+                if (queueJson == null || queueJson.length() > 200000) return false;
+                JSONArray queue = new JSONArray(queueJson);
+                if (queue.length() == 0 || queue.length() > 300 || selectedIndex < 0 || selectedIndex >= queue.length()) return false;
+                for (int i = 0; i < queue.length(); i++) {
+                    JSONObject row = queue.optJSONObject(i);
+                    if (row == null) return false;
+                    Uri uri = Uri.parse(row.optString("url", "").trim());
+                    if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) return false;
+                }
+                Intent intent = new Intent(MainActivity.this, NativeMediaPlayerActivity.class);
+                intent.putExtra(NativeMediaPlayerActivity.EXTRA_KIND, NativeChannelCatalogActivity.KIND_TV);
+                intent.putExtra(NativeMediaPlayerActivity.EXTRA_TITLE, queue.optJSONObject(selectedIndex).optString("name", "JON Stream"));
+                intent.putExtra(NativeMediaPlayerActivity.EXTRA_QUEUE, queue.toString());
+                intent.putExtra(NativeMediaPlayerActivity.EXTRA_QUEUE_INDEX, selectedIndex);
+                runOnUiThread(() -> {
+                    try {
+                        if (nativeInlinePlayer != null) nativeInlinePlayer.stop();
+                        startActivityForResult(intent, NATIVE_FULLSCREEN_REQUEST);
                     } catch (Exception ignored) {
                     }
                 });
