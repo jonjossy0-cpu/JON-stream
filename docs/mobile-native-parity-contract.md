@@ -531,3 +531,41 @@ This packaged data is only a local fallback and is not the Admin-managed 287-cha
 - Production/mainv/Firebase data/configuration: untouched.
 - Firebase/Vercel live API calls: none.
 - Launcher cutover and PR merge: not approved; PR remains draft.
+
+
+## Deep audit addendum — playback and Native shell source review — 2026-12-03
+
+Target branch: `preview/mobile-full-native-rebuild`; reviewed current PR head `bb5e8771a59b0af09289c3857be6c79f6580178d`. This is read-only source inspection. No Production, Firebase, Vercel API, Android TV or APK launcher changes were made.
+
+### Playback findings
+
+1. `NativeMediaPlayerActivity.startRequestedMedia()` rejects every non-HTTPS primary and backup URL. The current packaged catalog has HTTP-only rows (including MBC 2, MBC 4 and TV5MONDE Africa), so these cannot play in the isolated Native player. The code intentionally does not weaken Android's app-wide cleartext policy. A safe per-host transport strategy or approved HTTPS stream source is required before claiming full channel parity.
+2. The catalog activity builds a filtered queue, then the player activity independently skips invalid/non-HTTPS queue entries while preserving the original selected index. If any earlier queue row is skipped by the player, the selected index can point to the wrong logical channel. The current catalog builder generally filters source-less entries first, but the second filtering pass makes this a latent index-integrity defect. Fix by preserving a stable queue item ID/selected item ID and resolving the index after final validation.
+3. TV playback is configured to pause on `onStop()`, and Back stops/clears the queue. This is a deliberate foreground-only policy but is not parity with the legacy PiP/background behavior. Native PiP is still absent.
+4. Radio Previous/Next controls depend on queue order from the currently visible list (search, country and favorites filters). This means the queue may change according to the filter context rather than the complete station catalog. Verify that this matches legacy semantics before acceptance.
+5. The Native player uses a basic FIT-only PlayerView; there are no equivalent controls for Crop/Zoom/Stretch, quality, audio tracks, subtitles, speed, diagnostics, seek, or PiP in this Activity.
+6. Failover is source-level only. The Media3 service replaces the current media item on playback error and advances through HTTPS backups, but there is no demonstrated bounded retry/backoff, failure telemetry, source-specific HTTP/header handling, or device/network test. Repeated Media3 error callbacks and backup exhaustion behavior need tests.
+7. MediaController lifecycle: Activity releases the controller future in `onDestroy()`; device testing is still required for reconnects, rotation/configuration changes, background service lifetime and notification controls. The service is configured for audio focus and noisy-route handling, but those behaviors are not device-verified.
+8. Native Home's volume slider initializes to 100 on every screen creation and is not synchronized from the MediaController's actual volume. It has no mute toggle or persisted volume parity.
+9. The Native sleep timer is held only in Activity memory and its Handler callbacks are cleared in `onDestroy()`. Leaving/recreating Home can cancel the timer without explicit user cancellation; it is not a service-owned timer and is not lifecycle durable.
+10. The Radio More Controls panel is a placeholder Toast, not Balanced/Low-Latency/Low-Data modes or diagnostics.
+
+### Additional parity and integration findings
+
+- The Native Home is a hand-built replacement layout with the logo resource, clocks, mode switch, Radio controls, local sleep timer, social links, and theme toggle. It is not the legacy Home layout/feature set; the Hero blocks are generic gradients and no rotating photo background controls are present.
+- The Home's TV and Radio catalog actions launch the bundled-only catalog. The existing `NativeCatalogRepository.loadMerged()` remains unused by the catalog Activity.
+- Home's theme/mode are local SharedPreferences values only. They do not import or synchronize legacy WebView preferences such as `jonTheme`, `jonMode`, `jonVolume`, favorites or background display settings.
+- Home has no native Account, verified-email, Premium, Inbox, ads, notifications, parental controls/PIN, recently watched, My List, reorder, cast or language selection flows.
+- Native social links use external ACTION_VIEW intents. This is not equivalent to the requested in-app Inbox behavior; no Inbox route exists in the shell.
+- Both NativePlaybackService and RadioPlaybackService are declared in the Mobile manifest. The existing WebView bridge still uses RadioPlaybackService, while the isolated Native shell uses NativePlaybackService. They remain distinct sessions by design until migration is complete.
+
+### Updated acceptance decision
+
+- Playback source review: **Source inspected**.
+- Playback implementation: **Partial**; no full legacy feature parity.
+- Preview runtime: **Blocked** until every WebView/API route in the APK is prevented from falling back to Production and an approved Preview backend origin is configured. In particular, signing in could trigger the real Production trial initialization path.
+- Physical device: **Not tested**.
+- Native launcher cutover: **Not approved**.
+- Draft PR #348: **Must remain open and draft**.
+
+The highest-priority engineering blockers, in order, are: (1) hard Preview-only routing for every legacy WebView backend endpoint; (2) stable ID-based queue selection and complete stream/source normalization; (3) a safe resolution for HTTP-only streams without globally enabling cleartext; (4) one deliberate playback/session ownership model across TV and Radio; (5) native Auth/email verification/Premium/session; (6) full UI/feature parity including Inbox/background/settings/ads/parental controls; (7) automated and physical-device acceptance testing.
