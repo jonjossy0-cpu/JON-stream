@@ -41,6 +41,8 @@ public class MainActivity extends Activity {
     private WebChromeClient chromeClient;
     private static final int NATIVE_PLAYER_REQUEST = 7401;
     private static final int NATIVE_FULLSCREEN_REQUEST = 7402;
+    private static final int WEB_FILE_CHOOSER_REQUEST = 7403;
+    private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
     private boolean radioReceiverRegistered = false;
     private final BroadcastReceiver radioEventReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -125,6 +127,26 @@ public class MainActivity extends Activity {
         webView.getSettings().setSupportZoom(false);
 
         chromeClient = new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view,
+                    android.webkit.ValueCallback<Uri[]> callback,
+                    WebChromeClient.FileChooserParams params) {
+                if (fileChooserCallback != null) {
+                    fileChooserCallback.onReceiveValue(null);
+                    fileChooserCallback = null;
+                }
+                fileChooserCallback = callback;
+                try {
+                    Intent chooserIntent = params.createIntent();
+                    startActivityForResult(chooserIntent, WEB_FILE_CHOOSER_REQUEST);
+                    return true;
+                } catch (Exception error) {
+                    fileChooserCallback = null;
+                    callback.onReceiveValue(null);
+                    return false;
+                }
+            }
+
             @Override public void onShowCustomView(View view, CustomViewCallback callback) {
                 if (customView != null) {
                     callback.onCustomViewHidden();
@@ -361,6 +383,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == WEB_FILE_CHOOSER_REQUEST) {
+            if (fileChooserCallback != null) {
+                Uri[] results = resultCode == RESULT_OK
+                        ? WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+                        : null;
+                fileChooserCallback.onReceiveValue(results);
+                fileChooserCallback = null;
+            }
+            return;
+        }
         if (requestCode == NATIVE_FULLSCREEN_REQUEST) {
             if (webView != null && resultCode == RESULT_OK && data != null) {
                 int queueIndex = data.getIntExtra(NativeMediaPlayerActivity.EXTRA_RESULT_QUEUE_INDEX, 0);
@@ -582,8 +614,14 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try {
                     if (nativeInlinePlayer != null && nativeInlinePlayer.isPlaying()) {
+                        float videoRatio = nativeInlinePlayer.getVideoAspectRatio();
+                        /* Android PiP accepts aspect ratios from 1:2.39 through 2.39:1.
+                           Preserve the active stream's actual video ratio within that range. */
+                        videoRatio = Math.max(1f / 2.39f, Math.min(2.39f, videoRatio));
+                        int ratioScale = 1000;
+                        Rational pipRatio = new Rational(Math.max(1, Math.round(videoRatio * ratioScale)), ratioScale);
                         PictureInPictureParams params = new PictureInPictureParams.Builder()
-                                .setAspectRatio(new Rational(16, 9)).build();
+                                .setAspectRatio(pipRatio).build();
                         enterPictureInPictureMode(params);
                     }
                 } catch (Exception ignored) {
@@ -720,6 +758,10 @@ public class MainActivity extends Activity {
             radioReceiverRegistered = false;
         }
         handler.removeCallbacksAndMessages(null);
+        if (fileChooserCallback != null) {
+            fileChooserCallback.onReceiveValue(null);
+            fileChooserCallback = null;
+        }
         if (nativeInlinePlayer != null) nativeInlinePlayer.release();
         if(webView!=null){webView.stopLoading();webView.destroy();}
         super.onDestroy();
