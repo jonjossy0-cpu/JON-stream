@@ -123,9 +123,26 @@ public final class NativeVercelApiClient implements AutoCloseable {
     }
 
     /**
-     * Returns the same 256-bit lowercase-hex session ID format and preference
-     * key used by the existing web client. It is generated locally and does
-     * not access Firebase, Firestore, or the network.
+     * Imports the existing WebView localStorage session ID before a launcher
+     * cutover. Android SharedPreferences and WebView localStorage are separate
+     * stores; importing preserves this installation's current session identity
+     * instead of accidentally presenting the same phone as a second device.
+     * This is local-only and does not contact Firebase or Vercel.
+     */
+    public static synchronized boolean importExistingDeviceSessionId(Context context, String existingId) {
+        if (context == null || existingId == null
+                || !existingId.matches("(?i)^[a-f0-9]{64}$")) return false;
+        SharedPreferences prefs = context.getApplicationContext()
+                .getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE);
+        prefs.edit().putString(SESSION_KEY, existingId.toLowerCase(Locale.ROOT)).apply();
+        return true;
+    }
+
+    /**
+     * Returns the existing 256-bit lowercase-hex session ID format. Android
+     * stores it in SharedPreferences; import the old WebView localStorage value
+     * first during migration to preserve the same physical-device session.
+     * If no value exists, it is generated locally without network access.
      */
     public static synchronized String getOrCreateDeviceSessionId(Context context) {
         if (context == null) throw new IllegalArgumentException("Context is required.");
