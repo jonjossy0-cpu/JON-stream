@@ -451,6 +451,7 @@ final class NativeInlinePlayer {
 
     void release() { releasePlayer(); }
     private void releasePlayer() {
+        waitingForNetwork = false;
         if (pendingRetry != null) {
             retryHandler.removeCallbacks(pendingRetry);
             pendingRetry = null;
