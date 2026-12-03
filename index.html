@@ -7540,6 +7540,21 @@ body.jon-native-fullscreen #tvVideoFrame #tvFullscreenOverlay{
 body.jon-native-fullscreen #tvVideoFrame #tvFullscreenOverlay{
   pointer-events:auto!important;
 }
+/* Hide the four floating TV-page controls during Native fullscreen.
+   Explicitly target the controls because some of them force visibility on themselves. */
+body.jon-native-fullscreen #jonTVFavControl,
+body.jon-native-fullscreen #jonTVFavoriteIcon,
+body.jon-native-fullscreen #jonTVFavoritePanel,
+body.jon-native-fullscreen #jonNotificationBell,
+body.jon-native-fullscreen #jonNotificationPanel,
+body.jon-native-fullscreen #jonLiveUpdates,
+body.jon-native-fullscreen #jonTVDisplayShortcut{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+
 </style>
 
 </body>
