@@ -1,6 +1,7 @@
 package com.jonstream.app;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -35,6 +36,7 @@ public final class NativeMediaPlayerActivity extends Activity {
     public static final String EXTRA_QUEUE_INDEX = "com.jonstream.app.player.QUEUE_INDEX";
     public static final String EXTRA_BACKUPS = "com.jonstream.app.player.BACKUPS";
     public static final String EXTRA_BACKUP_INDEX = "com.jonstream.app.player.BACKUP_INDEX";
+    public static final String EXTRA_RESULT_QUEUE_INDEX = "com.jonstream.app.player.RESULT_QUEUE_INDEX";
     private static final int BG = Color.rgb(7, 17, 31);
     private static final int PANEL = Color.rgb(17, 29, 46);
     private static final int TEXT = Color.WHITE;
@@ -55,6 +57,12 @@ public final class NativeMediaPlayerActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         radio = NativeChannelCatalogActivity.KIND_RADIO.equals(getIntent().getStringExtra(EXTRA_KIND));
         buildScreen();
         connection = new NativePlaybackConnection();
@@ -140,7 +148,7 @@ public final class NativeMediaPlayerActivity extends Activity {
 
         LinearLayout controls = new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
-        if (radio) {
+        {
             previousButton = actionButton("PREVIOUS", PANEL);
             previousButton.setOnClickListener(v -> {
                 if (controller != null && controller.hasPreviousMediaItem()) {
@@ -156,7 +164,7 @@ public final class NativeMediaPlayerActivity extends Activity {
             updateStatus();
         });
         controls.addView(playPause, new LinearLayout.LayoutParams(0, dp(46), 1.25f));
-        if (radio) {
+        {
             nextButton = actionButton("NEXT", PANEL);
             nextButton.setOnClickListener(v -> {
                 if (controller != null && controller.hasNextMediaItem()) {
@@ -339,7 +347,12 @@ public final class NativeMediaPlayerActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (!radio && controller != null) {
+        Intent result = new Intent();
+        int selected = controller == null ? getIntent().getIntExtra(EXTRA_QUEUE_INDEX, 0)
+                : Math.max(0, controller.getCurrentMediaItemIndex());
+        result.putExtra(EXTRA_RESULT_QUEUE_INDEX, selected);
+        setResult(RESULT_OK, result);
+        if (controller != null) {
             controller.stop();
             controller.clearMediaItems();
         }
