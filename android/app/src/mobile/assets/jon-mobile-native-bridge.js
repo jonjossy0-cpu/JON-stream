@@ -73,7 +73,8 @@
   const v=video();
   if(v){
    bridge.setVolume(Number.isFinite(v.volume)?v.volume:1);
-   bridge.setMuted(!!v.muted);
+   muted=!!v.muted;
+   bridge.setMuted(muted);
    bridge.setSpeed(Number.isFinite(v.playbackRate)?v.playbackRate:1);
    v.pause();v.style.opacity="0";v.style.pointerEvents="none";
   }
