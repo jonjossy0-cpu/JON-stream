@@ -13,6 +13,9 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.KeyEvent;
@@ -23,6 +26,7 @@ import android.util.Rational;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebChromeClient;
+import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
 import androidx.webkit.WebViewAssetLoader;
 import android.webkit.WebView;
@@ -43,6 +47,9 @@ public class MainActivity extends Activity {
     private static final int NATIVE_FULLSCREEN_REQUEST = 7402;
     private static final int WEB_FILE_CHOOSER_REQUEST = 7403;
     private android.webkit.ValueCallback<Uri[]> fileChooserCallback;
+    private static final int WEB_MEDIA_PERMISSION_REQUEST = 7404;
+    private PermissionRequest pendingWebPermissionRequest;
+    private String[] pendingAndroidMediaPermissions = new String[0];
     private boolean radioReceiverRegistered = false;
     private final BroadcastReceiver radioEventReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -144,6 +151,19 @@ public class MainActivity extends Activity {
                     fileChooserCallback = null;
                     callback.onReceiveValue(null);
                     return false;
+                }
+            }
+
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                runOnUiThread(() -> handleWebPermissionRequest(request));
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingWebPermissionRequest == request) {
+                    pendingWebPermissionRequest = null;
+                    pendingAndroidMediaPermissions = new String[0];
                 }
             }
 
@@ -378,6 +398,88 @@ public class MainActivity extends Activity {
         if (root != null) root.setKeepScreenOn(true);
         if (webView != null) webView.setKeepScreenOn(true);
         if (customView != null) customView.setKeepScreenOn(true);
+    }
+
+    private boolean isTrustedMediaOrigin(Uri origin) {
+        if (origin == null || !"https".equalsIgnoreCase(origin.getScheme())) return false;
+        String host = origin.getHost();
+        if (host == null) return false;
+        return host.equalsIgnoreCase("appassets.androidplatform.net")
+                || host.equalsIgnoreCase("jon-stream.vercel.app")
+                || host.equalsIgnoreCase("jon-stream-inbox.vercel.app")
+                || host.equalsIgnoreCase("jon-stream-inbox-awa6r6m5b-jonjossy0-5772.vercel.app");
+    }
+
+    private void handleWebPermissionRequest(PermissionRequest request) {
+        if (request == null) return;
+        if (!isTrustedMediaOrigin(request.getOrigin())) {
+            request.deny();
+            return;
+        }
+        java.util.ArrayList<String> webResources = new java.util.ArrayList<>();
+        java.util.ArrayList<String> androidPermissions = new java.util.ArrayList<>();
+        for (String resource : request.getResources()) {
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) {
+                webResources.add(resource);
+                androidPermissions.add(Manifest.permission.RECORD_AUDIO);
+            } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
+                webResources.add(resource);
+                androidPermissions.add(Manifest.permission.CAMERA);
+            }
+        }
+        if (webResources.isEmpty()) {
+            request.deny();
+            return;
+        }
+        java.util.ArrayList<String> missing = new java.util.ArrayList<>();
+        for (String permission : androidPermissions) {
+            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED
+                    && !missing.contains(permission)) missing.add(permission);
+        }
+        if (missing.isEmpty()) {
+            request.grant(webResources.toArray(new String[0]));
+            return;
+        }
+        if (pendingWebPermissionRequest != null && pendingWebPermissionRequest != request) {
+            pendingWebPermissionRequest.deny();
+        }
+        pendingWebPermissionRequest = request;
+        pendingAndroidMediaPermissions = missing.toArray(new String[0]);
+        requestPermissions(pendingAndroidMediaPermissions, WEB_MEDIA_PERMISSION_REQUEST);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != WEB_MEDIA_PERMISSION_REQUEST) return;
+        PermissionRequest request = pendingWebPermissionRequest;
+        String[] requested = pendingAndroidMediaPermissions;
+        pendingWebPermissionRequest = null;
+        pendingAndroidMediaPermissions = new String[0];
+        if (request == null) return;
+        boolean allGranted = true;
+        for (String permission : requested) {
+            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+                allGranted = false;
+                break;
+            }
+        }
+        if (!allGranted) {
+            request.deny();
+            return;
+        }
+        java.util.ArrayList<String> grantedResources = new java.util.ArrayList<>();
+        for (String resource : request.getResources()) {
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)
+                    && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                grantedResources.add(resource);
+            } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)
+                    && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                grantedResources.add(resource);
+            }
+        }
+        if (grantedResources.isEmpty()) request.deny();
+        else request.grant(grantedResources.toArray(new String[0]));
     }
 
     @Override
@@ -716,8 +818,12 @@ public class MainActivity extends Activity {
         super.onPictureInPictureModeChanged(inPictureInPictureMode, newConfig);
         if (webView == null || root == null || nativeInlinePlayer == null) return;
         if (inPictureInPictureMode) {
+            /* Keep the native video surface attached and visible while Android
+               shrinks the Activity into PiP. Only hide the HTML/WebView layer. */
             webView.setVisibility(View.GONE);
+            nativeInlinePlayer.setVisible(true);
             nativeInlinePlayer.setBounds(0, 0, root.getWidth(), root.getHeight());
+            root.setBackgroundColor(Color.BLACK);
         } else {
             webView.setVisibility(View.VISIBLE);
             webView.post(() -> webView.evaluateJavascript(
@@ -761,6 +867,10 @@ public class MainActivity extends Activity {
         if (fileChooserCallback != null) {
             fileChooserCallback.onReceiveValue(null);
             fileChooserCallback = null;
+        }
+        if (pendingWebPermissionRequest != null) {
+            try { pendingWebPermissionRequest.deny(); } catch (Exception ignored) {}
+            pendingWebPermissionRequest = null;
         }
         if (nativeInlinePlayer != null) nativeInlinePlayer.release();
         if(webView!=null){webView.stopLoading();webView.destroy();}
