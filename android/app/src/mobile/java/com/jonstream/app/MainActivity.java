@@ -247,7 +247,8 @@ public class MainActivity extends Activity {
         if (host == null) return false;
         host = host.toLowerCase(java.util.Locale.ROOT);
         return "jon-stream-inbox.vercel.app".equals(host)
-                || "jon-stream-inbox-awa6r6m5b-jonjossy0-5772.vercel.app".equals(host);
+                || "jon-stream-inbox-awa6r6m5b-jonjossy0-5772.vercel.app".equals(host)
+                || "jon-stream-inbox-git-fix-remote-video-ful-8328f4-jonjossy0-5772.vercel.app".equals(host);
     }
 
     private boolean handleNavigation(Uri uri) {
@@ -553,7 +554,8 @@ public class MainActivity extends Activity {
         return host.equalsIgnoreCase("appassets.androidplatform.net")
                 || host.equalsIgnoreCase("jon-stream.vercel.app")
                 || host.equalsIgnoreCase("jon-stream-inbox.vercel.app")
-                || host.equalsIgnoreCase("jon-stream-inbox-awa6r6m5b-jonjossy0-5772.vercel.app");
+                || host.equalsIgnoreCase("jon-stream-inbox-awa6r6m5b-jonjossy0-5772.vercel.app")
+                || host.equalsIgnoreCase("jon-stream-inbox-git-fix-remote-video-ful-8328f4-jonjossy0-5772.vercel.app");
     }
 
     private void handleWebPermissionRequest(PermissionRequest request) {
