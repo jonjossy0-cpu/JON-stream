@@ -7479,17 +7479,16 @@ body.jon-native-webview-fallback #tvVideoFrame.jon-native-fullscreen #tvPlayer{
 
 
 <style id="jonNativeFullscreenCleanSurface">
-/* Native fullscreen must be a clean cinema surface: no Home background or secondary overlays. */
-html.jon-native-fullscreen,
-body.jon-native-playing.jon-native-fullscreen{
-  background:#000!important;
-  background-image:none!important;
-}
-body.jon-native-playing.jon-native-fullscreen{
-  background-color:#000!important;
-}
+/* Media3 TextureView is a native sibling beneath WebView: keep every WebView canvas layer transparent while it owns fullscreen. */
+html.jon-native-playing.jon-native-fullscreen,
+body.jon-native-playing.jon-native-fullscreen,
+body.jon-native-playing.jon-native-fullscreen #tvPlayerBox,
+body.jon-native-playing.jon-native-fullscreen #tvVideoFrame,
+body.jon-native-playing.jon-native-fullscreen #tvPlayerBox .tv-video-frame,
 #tvVideoFrame.jon-native-fullscreen{
-  background:#000!important;
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
 }
 #tvVideoFrame.jon-native-fullscreen #tvPlayer{
   visibility:hidden!important;
