@@ -108,7 +108,7 @@ public final class NativeMediaPlayerActivity extends Activity {
         header.setBackground(round(PANEL, 16));
         TextView back = text("‹", 30, CYAN, true);
         back.setGravity(Gravity.CENTER);
-        back.setOnClickListener(v -> finish());
+        back.setOnClickListener(v -> onBackPressed());
         header.addView(back, new LinearLayout.LayoutParams(dp(40), dp(46)));
         title = text(getIntent().getStringExtra(EXTRA_TITLE) == null ? "JON Stream" : getIntent().getStringExtra(EXTRA_TITLE), 16, TEXT, true);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
