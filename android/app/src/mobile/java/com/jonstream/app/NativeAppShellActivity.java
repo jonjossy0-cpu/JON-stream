@@ -579,8 +579,14 @@ public final class NativeAppShellActivity extends Activity {
     }
 
     private void openCatalog(String kind) {
+        openCatalog(kind, null, false);
+    }
+
+    private void openCatalog(String kind, String country, boolean favoritesOnly) {
         Intent intent = new Intent(this, NativeChannelCatalogActivity.class);
         intent.putExtra(NativeChannelCatalogActivity.EXTRA_KIND, kind);
+        if (country != null) intent.putExtra(NativeChannelCatalogActivity.EXTRA_COUNTRY, country);
+        intent.putExtra(NativeChannelCatalogActivity.EXTRA_FAVORITES_ONLY, favoritesOnly);
         startActivity(intent);
     }
 
