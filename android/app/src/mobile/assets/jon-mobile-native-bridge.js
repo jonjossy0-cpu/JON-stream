@@ -64,7 +64,7 @@
   document.documentElement.classList.remove("jon-native-webview-fallback");
   document.body.classList.remove("jon-native-webview-fallback");
   pageBackground=getComputedStyle(document.body).backgroundColor||"rgb(7, 17, 31)";
-  bridge.setRootBackgroundColor(fullscreen?"#000000":pageBackground);
+  bridge.setRootBackgroundColor("#00000000");
   document.documentElement.classList.add("jon-native-playing");
   document.body.classList.add("jon-native-playing");
   document.documentElement.classList.toggle("jon-native-fullscreen",fullscreen);
