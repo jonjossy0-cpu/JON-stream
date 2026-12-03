@@ -179,18 +179,12 @@
   const el=frame();
   if(!el)return originalFullscreen&&originalFullscreen.apply(this,arguments);
 
-  // Enter the platform fullscreen surface first. The native Media3 surface is
-  // then sized to this exact fullscreen frame; CSS-only positioning is only
-  // a fallback for WebViews that do not expose requestFullscreen.
+  // Enter fullscreen: switch the current channel from the normal WebView player
+  // to Media3, while retaining the existing JON Stream fullscreen overlay/UI.
   if(!fullscreen){
    if(typeof currentTV==="undefined"||!currentTV){
     return originalFullscreen&&originalFullscreen.apply(this,arguments);
    }
-   let platformFullscreen=false;
-   try{
-    if(originalFullscreen)await originalFullscreen.apply(this,arguments);
-    platformFullscreen=document.fullscreenElement===el||document.webkitFullscreenElement===el;
-   }catch(_){}
    fullscreen=true;
    el.classList.add("jon-native-fullscreen");
    document.documentElement.classList.add("jon-native-fullscreen");
@@ -211,13 +205,10 @@
     : false;
    requestAnimationFrame(bounds);
    setTimeout(bounds,80);
-   // Keep the CSS fallback if platform fullscreen is unavailable. In both
-   // cases the WebView overlay remains the JON Stream UI above Media3.
-   if(!platformFullscreen)el.classList.add("jon-native-fullscreen");
    return result;
   }
 
-  // Exit the native layer, then leave the actual platform fullscreen surface.
+  // Exit fullscreen: stop Media3 and restore the regular embedded WebView player.
   const wasNative=active;
   const wasUserPaused=nativeUserPaused;
   const channel=(typeof currentTV!=="undefined")?currentTV:null;
@@ -235,11 +226,6 @@
    bridge.setRootBackgroundColor("#00000000");
    document.dispatchEvent(new Event("jon-native-fullscreen-change"));
   }
-  try{
-   if(document.fullscreenElement===el||document.webkitFullscreenElement===el){
-    if(originalFullscreen)await originalFullscreen.apply(this,arguments);
-   }
-  }catch(_){}
   if(wasNative&&channel&&originalPlayTV){
    const result=originalPlayTV(channel.url,channel.name||"TV Channel",index,sourceIndex,false,false);
    if(wasUserPaused){
