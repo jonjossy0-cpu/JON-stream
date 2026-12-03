@@ -283,7 +283,7 @@ public final class NativeAppShellActivity extends Activity {
         addSectionHeading(radioSection, "📻 RADIO");
         buildRadioPlayer(radioSection);
         addSearchCard(radioSection, "🔎 Search radio station...", () -> openCatalog(NativeChannelCatalogActivity.KIND_RADIO));
-        addActionCard(radioSection, "⭐ Favorite Radio", "Open saved radio stations", () -> openCatalog(NativeChannelCatalogActivity.KIND_RADIO));
+        addActionCard(radioSection, "⭐ Favorite Radio", "Open saved radio stations", () -> openCatalog(NativeChannelCatalogActivity.KIND_RADIO, null, true));
         addActionCard(radioSection, "Browse Radio Stations", "Search and play the station catalogue", () -> openCatalog(NativeChannelCatalogActivity.KIND_RADIO));
         addSleepTimer(radioSection);
 
@@ -292,14 +292,14 @@ public final class NativeAppShellActivity extends Activity {
         addSearchCard(tvSection, "🔎 Search TV channel...", () -> openCatalog(NativeChannelCatalogActivity.KIND_TV));
         LinearLayout filters = new LinearLayout(this);
         filters.setOrientation(LinearLayout.HORIZONTAL);
-        filters.addView(button("🌍 ALL", RED, Color.WHITE), new LinearLayout.LayoutParams(0, dp(42), 1f));
+        Button allFilter = button("🌍 ALL", RED, Color.WHITE);\n        allFilter.setOnClickListener(v -> openCatalog(NativeChannelCatalogActivity.KIND_TV));\n        filters.addView(allFilter, new LinearLayout.LayoutParams(0, dp(42), 1f));
         LinearLayout.LayoutParams eth = new LinearLayout.LayoutParams(0, dp(42), 1f);
         eth.leftMargin = dp(8);
-        filters.addView(button("🇪🇹 ETHIOPIA", card(), textColor()), eth);
+        Button ethiopiaFilter = button("🇪🇹 ETHIOPIA", card(), textColor());\n        ethiopiaFilter.setOnClickListener(v -> openCatalog(NativeChannelCatalogActivity.KIND_TV, "Ethiopia", false));\n        filters.addView(ethiopiaFilter, eth);
         LinearLayout.LayoutParams filterParams = new LinearLayout.LayoutParams(-1, -2);
         filterParams.bottomMargin = dp(10);
         tvSection.addView(filters, filterParams);
-        addActionCard(tvSection, "❤️ Favorites", "Open saved TV channels", () -> openCatalog(NativeChannelCatalogActivity.KIND_TV));
+        addActionCard(tvSection, "❤️ Favorites", "Open saved TV channels", () -> openCatalog(NativeChannelCatalogActivity.KIND_TV, null, true));
         addActionCard(tvSection, "🌍 All Countries", "Choose a country in the TV catalogue", () -> openCatalog(NativeChannelCatalogActivity.KIND_TV));
         addActionCard(tvSection, "TV Channel Catalogue", "Browse, filter and play channels", () -> openCatalog(NativeChannelCatalogActivity.KIND_TV));
 
