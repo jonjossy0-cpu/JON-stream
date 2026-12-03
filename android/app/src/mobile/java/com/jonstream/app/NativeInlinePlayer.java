@@ -320,6 +320,7 @@ final class NativeInlinePlayer {
             result.put("sourceIndex", Math.max(0, sourceIndex));
             result.put("sourceCount", sources == null ? 0 : sources.length());
             result.put("playbackState", state);
+            result.put("isPlaying", player != null && player.isPlaying());
             result.put("latency", "—");
         } catch (Exception ignored) {}
         return result.toString();
