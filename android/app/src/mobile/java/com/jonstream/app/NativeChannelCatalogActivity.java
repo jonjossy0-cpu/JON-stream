@@ -35,12 +35,13 @@ public final class NativeChannelCatalogActivity extends Activity {
     public static final String KIND_TV = "tv";
     public static final String KIND_RADIO = "radio";
 
-    private static final int BG = Color.rgb(7, 15, 28);
-    private static final int PANEL = Color.rgb(15, 29, 48);
-    private static final int TEXT = Color.rgb(242, 247, 255);
-    private static final int MUTED = Color.rgb(151, 171, 195);
+    private static final int BG = Color.rgb(7, 17, 31);
+    private static final int PANEL = Color.rgb(17, 29, 46);
+    private static final int TEXT = Color.WHITE;
+    private static final int MUTED = Color.rgb(135, 151, 170);
     private static final int CYAN = Color.rgb(47, 196, 255);
-    private static final int RED = Color.rgb(231, 45, 58);
+    private static final int RED = Color.rgb(227, 27, 35);
+    private static final int BORDER = Color.rgb(38, 55, 80);
 
     private String kind = KIND_TV;
     private JSONArray sourceRows;
@@ -381,6 +382,7 @@ public final class NativeChannelCatalogActivity extends Activity {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(dp(radius));
+        shape.setStroke(dp(1), BORDER);
         return shape;
     }
 
