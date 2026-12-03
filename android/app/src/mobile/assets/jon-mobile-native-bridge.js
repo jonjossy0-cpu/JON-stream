@@ -164,96 +164,17 @@
  window.setTVSubtitle=function(value){if(active){bridge.selectTrack(3,Number(value));return;}return originalSetSubtitle&&originalSetSubtitle.apply(this,arguments);};
  const originalPiP=window.pictureInPictureTV;
  window.pictureInPictureTV=function(){if(active){bridge.enterPiP();return;}return originalPiP&&originalPiP.apply(this,arguments);};
- // Mobile 7.4: keep the established WebView player in normal mode.
- window.__jonForceWebViewTV=true;
- let fullscreenQueue=[];
- function nativeMime(url){
-  const path=String(url||"").toLowerCase().split(/[?#]/)[0];
-  if(/\.m3u8?$/.test(path))return "application/x-mpegURL";
-  if(/\.mpd$/.test(path))return "application/dash+xml";
-  if(/\.ts$/.test(path))return "video/mp2t";
-  if(/\.mp4$/.test(path))return "video/mp4";
-  if(/\.webm$/.test(path))return "video/webm";
-  return "";
- }
- function nativeCandidates(channel,isCurrent){
-  let raw=[];
-  if(isCurrent&&typeof tvSourceList!=="undefined"&&Array.isArray(tvSourceList)&&tvSourceList.length){
-   raw=tvSourceList.slice(Math.max(0,Number(tvSourceIndex)||0));
-  }else if(typeof window.buildTVSources==="function"){
-   try{raw=window.buildTVSources(channel)||[]}catch(_){}
-  }
-  if(!raw.length&&channel&&channel.url)raw=[channel.url];
-  return raw.map(value=>{
-   let url=typeof window.jonNormalizeStreamUrl==="function"?window.jonNormalizeStreamUrl(value):String(value||"").trim();
-   if(typeof window.jonStreamKind==="function"&&typeof window.jonGatewayForChannel==="function"){
-    try{const kind=window.jonStreamKind(url),gateway=window.jonGatewayForChannel({...channel,url},kind);if(gateway)url=gateway}catch(_){}
-   }
-   return url;
-  }).filter((url,index,array)=>url&&array.indexOf(url)===index&&url.toLowerCase().startsWith("https://")&&nativeMime(url));
- }
- function openNativeFullscreen(){
-  const current=(typeof currentTV!=="undefined")?currentTV:null;
-  if(!bridge||typeof bridge.openNativeFullscreen!=="function"||!current)return false;
-  const visible=(typeof filteredTV!=="undefined"&&Array.isArray(filteredTV)&&filteredTV.length)?filteredTV:null;
-  const all=(typeof tvChannels!=="undefined"&&Array.isArray(tvChannels))?tvChannels:[];
-  const channels=visible||all;
-  if(!Array.isArray(channels)||!channels.length)return false;
-  const premiumAllowed=!!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed);
-  fullscreenQueue=[];
-  let selected=-1;
-  channels.forEach((channel,webIndex)=>{
-   if(!channel)return;
-   try{if(typeof window.isJonChannelLocked==="function"&&window.isJonChannelLocked(channel))return}catch(_){}
-   if(String(channel.accessTier||"free").toLowerCase()==="premium"&&!premiumAllowed)return;
-   const isCurrent=visible?webIndex===currentTVIndex:
-      (String(channel.name||"")===String(current.name||"")&&String(channel.url||"")===String(current.url||""));
-   const candidates=nativeCandidates(channel,isCurrent);
-   if(!candidates.length)return;
-   const row={url:candidates[0],name:String(channel.name||"TV Channel"),
-    logo:String(channel.logo||channel.logoUrl||""),backups:candidates.slice(1),
-    webIndex:webIndex,originalUrl:String(channel.url||candidates[0])};
-   if(isCurrent)selected=fullscreenQueue.length;
-   fullscreenQueue.push(row);
-  });
-  if(selected<0||!fullscreenQueue.length)return false;
-  try{
-   const video=(typeof tvPlayer!=="undefined")?tvPlayer:document.getElementById("tvPlayer");
-   if(video){try{video.pause()}catch(_){}}
-   const settings=(window.__JON_FIREBASE_DATA&&window.__JON_FIREBASE_DATA.settings)||{};
-   const news=settings.newsTicker||{},sponsor=settings.sponsorLogoCarousel||{};
-   const photos=Array.isArray(sponsor.photos)?sponsor.photos:(typeof sponsor.photos==="string"?sponsor.photos.split(/\\r?\\n/):[]);
-   const disabled=new Set((Array.isArray(sponsor.photoStates)?sponsor.photoStates:[]).filter(x=>x&&x.enabled===false).map(x=>String(x.url||"").trim()));
-   const promo={newsEnabled:news.enabled===true,newsText:String(news.text||"").slice(0,2000),
-    newsLogoUrl:String(news.logoUrl||""),newsSpeed:String(news.speed||"5m"),
-    sponsorEnabled:sponsor.enabled===true,
-    sponsorPhotos:photos.filter(url=>typeof url==="string"&&!disabled.has(url.trim())).slice(0,20)};
-   const accepted=bridge.openNativeFullscreen(JSON.stringify(fullscreenQueue),selected,JSON.stringify(promo));
-   if(!accepted){if(video){try{const resume=video.play();if(resume&&resume.catch)resume.catch(()=>{})}catch(_){}}return false;}
-   if(typeof window.destroyTVEngine==="function"){try{window.destroyTVEngine()}catch(_){}}
-   return true;
-  }catch(_){return false;}
- }
- window.__jonNativeFullscreenReturned=function(queueIndex){
-  const index=Number(queueIndex);
-  if(!Number.isInteger(index)||index<0){if(typeof window.stopTV==="function")window.stopTV();return;}
-  const row=fullscreenQueue[Math.min(index,fullscreenQueue.length-1)];
-  if(!row||typeof window.playTVStream!=="function")return;
-  window.__jonNativeBypassOnce=true;
-  playTVStream(row.originalUrl,row.name,Number(row.webIndex)||0,0,true,true);
- };
- const originalFullscreenTV=window.fullscreenTV;
- window.fullscreenTV=function(){
-  if(openNativeFullscreen())return;
-  if(typeof originalFullscreenTV==="function")return originalFullscreenTV.apply(this,arguments);
- };
- const ro=window.ResizeObserver?new ResizeObserver(bounds):null;
- function observe(){
-  const el=frame();if(el&&ro)ro.observe(el);
-  window.addEventListener("resize",bounds,{passive:true});
-  window.addEventListener("orientationchange",()=>setTimeout(bounds,150),{passive:true});
-  document.addEventListener("scroll",bounds,true);
- }
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",observe,{once:true});else observe();
- window.addEventListener("pageshow",bounds);
+ // Preserve the original JON Stream WebView fullscreen UI and its controls.
+// Media3 remains the inline playback engine; the existing HTML frame, overlay,
+// sponsored carousel and news ticker stay in the WebView for fullscreen as well.
+window.__jonForceWebViewTV=true;
+const ro=window.ResizeObserver?new ResizeObserver(bounds):null;
+function observe(){
+ const el=frame();if(el&&ro)ro.observe(el);
+ window.addEventListener("resize",bounds,{passive:true});
+ window.addEventListener("orientationchange",()=>setTimeout(bounds,150),{passive:true});
+ document.addEventListener("scroll",bounds,true);
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",observe,{once:true});else observe();
+window.addEventListener("pageshow",bounds);
 })();
