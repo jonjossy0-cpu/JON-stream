@@ -193,9 +193,11 @@
    document.body.classList.add("jon-native-webview-fallback");
    pageBackground=getComputedStyle(document.body).backgroundColor||"rgb(7, 17, 31)";
    bridge.setRootBackgroundColor("#000000");
+   if(typeof bridge.setNativeFullscreen==="function")bridge.setNativeFullscreen(true);
    document.dispatchEvent(new Event("jon-native-fullscreen-change"));
    if(typeof window.jonShowTVFullscreenOverlay==="function")window.jonShowTVFullscreenOverlay();
    window.__jonForceWebViewTV=false;
+   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,100)));
    const channel=currentTV;
    const index=Number.isInteger(currentTVIndex)?currentTVIndex:0;
    const sourceIndex=typeof tvSourceIndex==="number"?tvSourceIndex:0;
@@ -224,6 +226,7 @@
    window.__jonNativePlaybackStopped(false);
   }else{
    bridge.setRootBackgroundColor("#00000000");
+   if(typeof bridge.setNativeFullscreen==="function")bridge.setNativeFullscreen(false);
    document.dispatchEvent(new Event("jon-native-fullscreen-change"));
   }
   if(wasNative&&channel&&originalPlayTV){
