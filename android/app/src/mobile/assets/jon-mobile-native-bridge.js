@@ -49,7 +49,7 @@
     tvDiag("diagBufferEvents",String(Math.max(0,Number(d.bufferEvents)||0)));
     tvDiag("diagBufferTime",Number(d.bufferTimeSeconds||0).toFixed(1)+"s");
     tvDiag("diagConnection",d.stateLabel||"Unknown");
-    tvDiag("diagNetwork",Number(d.networkMbps)>0?"Media3 estimate · "+Number(d.networkMbps).toFixed(1)+" Mbps":"Media3 estimate unavailable");
+    tvDiag("diagNetwork",d.networkAvailable===false?"Offline":(Number(d.networkMbps)>0?"Media3 estimate · "+Number(d.networkMbps).toFixed(1)+" Mbps":"Media3 estimate unavailable"));
     tvDiag("diagHealth",d.stateLabel||"Unknown");
    }
    if(typeof updateTVFullscreenNetwork==="function")updateTVFullscreenNetwork();
