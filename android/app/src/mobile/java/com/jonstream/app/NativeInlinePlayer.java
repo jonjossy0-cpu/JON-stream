@@ -67,6 +67,7 @@ final class NativeInlinePlayer {
     private Runnable pendingRetry;
     private int sourceRetryCount;
     private int retryCount;
+    private boolean waitingForNetwork;
 
     NativeInlinePlayer(Context context) {
         this.context = context;
@@ -130,6 +131,7 @@ final class NativeInlinePlayer {
             pendingRetry = null;
             sourceRetryCount = 0;
             retryCount = 0;
+            waitingForNetwork = false;
             sources = checked;
             preferredQualityHeight = data.optInt("qualityHeight", -1);
             String requestedMode = data.optString("latencyMode", "balanced");
@@ -199,6 +201,10 @@ final class NativeInlinePlayer {
             @Override public void onPlayerError(PlaybackException error) {
                 if (player != attempt) return;
                 final int failedSourceIndex = sourceIndex;
+                if (context instanceof MainActivity && !((MainActivity) context).isOnline()) {
+                    waitingForNetwork = true;
+                    return;
+                }
                 if (sourceRetryCount < MAX_SAME_SOURCE_RETRIES) {
                     sourceRetryCount++;
                     retryCount++;
@@ -256,6 +262,14 @@ final class NativeInlinePlayer {
         if (preferredQualityHeight > 0) setVideoQualityHeight(preferredQualityHeight);
         else if ("data".equals(latencyMode)) setVideoQualityHeight(480);
         if (!userPaused) player.play();
+    }
+
+    void onNetworkAvailable() {
+        if (!waitingForNetwork || sourceIndex < 0 || sources == null || sourceIndex >= sources.length()) return;
+        waitingForNetwork = false;
+        sourceRetryCount = 0;
+        retryCount++;
+        playSource(sourceIndex);
     }
 
     boolean isPlaying() { return player != null && player.isPlaying(); }
@@ -399,7 +413,8 @@ final class NativeInlinePlayer {
             result.put("droppedFrames", droppedVideoFrames);
             result.put("retryCount", retryCount);
             result.put("sourceRetryCount", sourceRetryCount);
-            result.put("stateLabel", state == Player.STATE_BUFFERING ? "Buffering" : state == Player.STATE_READY ? (player != null && player.isPlaying() ? "Playing" : "Ready / paused") : state == Player.STATE_IDLE ? "Idle" : "Ended");
+            result.put("waitingForNetwork", waitingForNetwork);
+            result.put("stateLabel", waitingForNetwork ? "Waiting for internet" : state == Player.STATE_BUFFERING ? "Buffering" : state == Player.STATE_READY ? (player != null && player.isPlaying() ? "Playing" : "Ready / paused") : state == Player.STATE_IDLE ? "Idle" : "Ended");
         } catch (Exception ignored) {}
         return result.toString();
     }
