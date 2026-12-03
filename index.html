@@ -4006,9 +4006,11 @@ function updateTVFullscreenNetwork(){
    tvFullscreenPlaybackLevel=level;
    paintTVFullscreenNetworkAlternating(level,mbps.toFixed(1)+" Mbps",tvFullscreenLevelLabel(level),"Native Media3 bandwidth-meter estimate • "+buffer.toFixed(1)+"s buffer");
   }else if(state===2){
-   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Buffering • checking","Native Media3 is buffering; bandwidth measurement is pending");
+   tvFullscreenPlaybackLevel="weak";paintTVFullscreenNetwork("weak","Buffering","Native Media3 is buffering; bandwidth measurement is pending");
+  }else if(state===3&&native.isPlaying===true){
+   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Active • measuring","Native Media3 is actively playing; measured throughput is not available yet");
   }else if(state===3){
-   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Measuring Mbps","Native Media3 is connected; measuring active stream throughput");
+   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Ready • paused","Native Media3 is ready but playback is paused");
   }else{
    tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Connecting…","Native Media3 is connecting to the active TV stream");
   }
@@ -6113,6 +6115,13 @@ if(authPanel){
   if(timer){clearInterval(timer);timer=null}
   render();setLiveState(false);
  }
+ /* Native Media3 pauses the hidden HTML video, so mirror its playback callbacks
+    into the existing fullscreen LIVE/READY pill and elapsed-time counter. */
+ window.__jonSetNativePlaybackState=function(ready,playing){
+  if(!ready){pause();setLiveState(false);return}
+  setLiveState(!!playing);
+  if(playing)start();else pause();
+ };
  const frame=document.getElementById("tvVideoFrame");
  const fsQuality=document.getElementById("tvFullscreenQuality");
  const fsFit=document.getElementById("tvFullscreenFit");
