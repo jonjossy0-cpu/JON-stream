@@ -117,8 +117,11 @@
  const originalPlayTV=window.playTVStream;
  if(typeof originalPlayTV==="function"){
   window.playTVStream=function(){
-   if(active){const keepFullscreen=fullscreen;bridge.stop();window.__jonNativePlaybackStopped(keepFullscreen);}
-   return originalPlayTV.apply(this,arguments);
+   const keepFullscreen=fullscreen;
+   if(active){bridge.stop();window.__jonNativePlaybackStopped(keepFullscreen);}
+   const result=originalPlayTV.apply(this,arguments);
+   if(keepFullscreen&&typeof window.jonShowTVFullscreenOverlay==="function")requestAnimationFrame(()=>window.jonShowTVFullscreenOverlay());
+   return result;
   };
  }
  window.__jonNativeMediaKey=function(action){
