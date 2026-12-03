@@ -300,7 +300,7 @@ public class MainActivity extends Activity {
             "var primary=(d==='up'||d==='down')?Math.abs(dy):Math.abs(dx),cross=(d==='up'||d==='down')?Math.abs(dx):Math.abs(dy);" +
             "var score=primary+cross*1.8;if(score<bestScore){bestScore=score;best=e;}});" +
             "if(best){best.focus();best.scrollIntoView({block:'nearest',inline:'nearest'});}"+
-            "}catch(e){}})()",
+            "})()",
             null));
     }
 
