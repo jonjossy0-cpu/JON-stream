@@ -154,16 +154,23 @@ final class NativeInlinePlayer {
             @Override public void onVideoSizeChanged(VideoSize videoSize) {
                 if (videoSize.height > 0) videoFrame.setAspectRatio(videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height);
             }
-            @Override public void onTracksChanged(Tracks tracks) {
-                if (context instanceof MainActivity) ((MainActivity) context).onNativeTracksChanged();
-            }
-            @Override public void onPlaybackStateChanged(int state) {
-                if (state == Player.STATE_READY && context instanceof MainActivity) {
+            @Override public void onEvents(Player eventPlayer, Player.Events events) {
+                if (player != attempt) return;
+                if (events.contains(Player.EVENT_TRACKS_CHANGED) && context instanceof MainActivity) {
+                    ((MainActivity) context).onNativeTracksChanged();
+                }
+                if (events.containsAny(
+                        Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                        Player.EVENT_PLAYBACK_STATE_CHANGED,
+                        Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED)
+                        && context instanceof MainActivity) {
+                    ((MainActivity) context).onNativePlayingChanged(eventPlayer.isPlaying());
+                }
+                if (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)
+                        && eventPlayer.getPlaybackState() == Player.STATE_READY
+                        && context instanceof MainActivity) {
                     ((MainActivity) context).onNativePlaybackReady();
                 }
-            }
-            @Override public void onIsPlayingChanged(boolean isPlaying) {
-                if (context instanceof MainActivity) ((MainActivity) context).onNativePlayingChanged(isPlaying);
             }
         });
         player.setVideoTextureView(textureView);
