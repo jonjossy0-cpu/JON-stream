@@ -186,6 +186,7 @@ final class NativeInlinePlayer {
         final ExoPlayer attempt = player;
         player.addListener(new Player.Listener() {
             @Override public void onPlaybackStateChanged(int playbackState) {
+                if (player != attempt) return;
                 long now = SystemClock.elapsedRealtime();
                 if (playbackState == Player.STATE_BUFFERING) {
                     if (bufferingStartedAtMs == 0L) { bufferingStartedAtMs = now; bufferEventCount++; }
