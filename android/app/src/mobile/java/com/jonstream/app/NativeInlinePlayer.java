@@ -48,6 +48,7 @@ final class NativeInlinePlayer {
     private float speed = 1f;
     private boolean muted;
     private String latencyMode = "balanced";
+    private int preferredQualityHeight = -1;
 
     NativeInlinePlayer(Context context) {
         this.context = context;
@@ -106,6 +107,7 @@ final class NativeInlinePlayer {
                 checked.put(safe);
             }
             sources = checked;
+            preferredQualityHeight = data.optInt("qualityHeight", -1);
             userPaused = false;
             sourceIndex = -1;
             container.setVisibility(View.VISIBLE);
@@ -178,7 +180,8 @@ final class NativeInlinePlayer {
         if (!mime.isEmpty()) media.setMimeType(mime);
         player.setMediaItem(media.build());
         player.prepare();
-        if ("data".equals(latencyMode)) setVideoQualityHeight(480);
+        if (preferredQualityHeight > 0) setVideoQualityHeight(preferredQualityHeight);
+        else if ("data".equals(latencyMode)) setVideoQualityHeight(480);
         if (!userPaused) player.play();
     }
 
