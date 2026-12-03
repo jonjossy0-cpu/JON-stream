@@ -7500,11 +7500,17 @@ body.jon-native-playing.jon-native-fullscreen{
 }
 /* Suppress unrelated centered dialogs and home panels while the native player owns the screen. */
 body.jon-native-playing.jon-native-fullscreen #jonAdvancedDialogRoot,
-body.jon-native-playing.jon-native-fullscreen #jonParentalModal,
-body.jon-native-playing.jon-native-fullscreen #jonFeaturePanel{
+body.jon-native-playing.jon-native-fullscreen #jonParentalModal{
   display:none!important;
   visibility:hidden!important;
   pointer-events:none!important;
+}
+/* Keep JON Stream's own Featured/More panel available above the Media3 surface. */
+body.jon-native-playing.jon-native-fullscreen #jonFeaturePanel.open{
+  display:block!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+  z-index:2147483001!important;
 }
 </style>
 
