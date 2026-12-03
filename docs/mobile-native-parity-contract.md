@@ -460,3 +460,74 @@ This audit reads the actual Mobile flavor source files on `preview/mobile-full-n
 - `Blocked`: a dependency, credential, API origin or safety prerequisite prevents implementation/testing.
 
 No feature in this audit is marked Preview-tested or physical-device-tested. No APK build success is asserted.
+
+
+## Deep audit addendum — 2026-12-03
+
+Audit target: Preview branch `preview/mobile-full-native-rebuild`, HEAD `3b5af36744ef4683cbb21e2b55bb92ef24484121`. This is source inspection and CI evidence only; no production API, Firebase Auth, Firestore, or playback endpoint was called.
+
+### Build evidence
+
+- GitHub Actions run `47051772487`: Security Check = success; Mobile 7.4 Debug APK = success; signed Release build = skipped as expected for Preview.
+- Debug APK artifact exists: `JON-Stream-Mobile-Debug-APK`.
+- This proves compilation and artifact packaging only. It does not prove app startup, runtime behavior, account flow, playback, or physical-device compatibility.
+
+### Critical Preview isolation issue — runtime tests blocked
+
+The packaged WebView loads `https://appassets.androidplatform.net/assets/index.html` from `MainActivity`. The mobile build task generates this HTML from the repository root `index.html`.
+
+The generated page currently has these fallbacks:
+- Public app-data origin: `window.JON_PUBLIC_DATA_API_ORIGIN || (location.hostname.endsWith(".vercel.app") ? location.origin : "https://jon-stream.vercel.app")`. No Preview origin injection was found in `MainActivity` or the mobile Gradle generation task. On the appassets host, this resolves to Production.
+- Device-session origin: `window.JON_SESSION_API_BASE || (location.hostname.endsWith(".vercel.app") ? location.origin : "https://jon-stream.vercel.app")`. It likewise resolves to Production when unset.
+- Subscription status is hardcoded to `https://jon-stream.vercel.app/api/subscription/status`.
+- The page's Firebase Auth module still initializes the existing `jon-stream` Firebase project.
+
+The Production `GET /api/subscription/status` handler can write `trialStartedAt` / `trialEndsAt` for a verified user whose trial has not started. Therefore, signing into a Preview APK with a real account can mutate Production Firestore and start a real trial. The public app-data endpoint is also a live Production read.
+
+**Gate:** Do not launch the Preview APK for account/API runtime tests, and do not sign in with a real account, until all app-data, subscription, session, diagnostics and other backend routes are explicitly routed to an approved Preview deployment or are safely disabled in Preview. No such live tests were performed during this audit.
+
+### Native identity and backend integration
+
+- No Android Firebase Auth SDK dependency, Google Sign-In SDK dependency, `google-services.json`, or Android Firebase app registration config was found in the Preview tree.
+- The existing WebView page still contains browser Firebase Auth, email verification, Google popup/redirect, password reset, subscription status and session guard flows. This is the legacy/hybrid path, not Native Auth.
+- `NativeVercelApiClient` has no configured origin by default and only accepts an explicit HTTPS Preview hostname. It provides subscription-status and active-device-session methods and local session-ID storage/import helpers.
+- No caller was found wiring `NativeVercelApiClient` into `NativeAppShellActivity`, `NativeChannelCatalogActivity`, or a native Firebase identity provider. The session-ID import method is also not yet called by the WebView/native migration bridge.
+- `NativeCatalogRepository` has a guarded Preview-only origin and reads `/api/public/app-data`, but `NativeChannelCatalogActivity` currently calls only `loadBundledCatalog()`, not `loadMerged()`.
+
+### Catalog data evidence
+
+The Native shell's packaged JSON assets contain:
+- TV: 50 records; all 50 have no ID; 3 sources use HTTP; no backup URL fields are present.
+- Radio: 17 records; all 17 have no ID and no country field.
+- The three HTTP-only TV entries are MBC 2, MBC 4 and TV5MONDE Africa. Native catalog source filtering skips HTTP and does not weaken the app-wide cleartext policy.
+
+This packaged data is only a local fallback and is not the Admin-managed 287-channel catalog. The current Native catalog Activity does not fetch/merge the Admin-managed public app data.
+
+### Actual APK path versus isolated Native shell
+
+- The current Mobile launcher is still `.MainActivity`, which hosts the legacy JON Stream WebView and injects a Native Media3 inline TV player bridge.
+- The WebView root page remains the visible app UI. The Preview root HTML retains the legacy feature code and adds mobile-specific TV/Radio playback bridge logic; this is a hybrid implementation, not a full Native UI migration.
+- Supported HTTPS HLS/DASH/TS/MP4/WebM TV sources can use `NativeInlinePlayer`; unsupported sources and certain manual-quality paths fall back to the legacy WebView player.
+- Legacy WebView Radio is connected to `RadioPlaybackService`.
+- The isolated Native shell/player uses a separate `NativePlaybackService`. These are distinct MediaSession services and must not compete during any future migration.
+- The isolated Native shell is not the launcher and is not connected to the existing Firebase identity or Vercel entitlement/session lifecycle.
+
+### Native feature gaps confirmed in source
+
+- Home is a generic native layout, not full visual/behavior parity with the legacy Home; the exact official brand presentation is not yet reproduced.
+- Native account, email verification, Google sign-in, Premium/trial and Inbox are not implemented. Premium catalog rows deliberately fail closed.
+- Native catalog has search, country filtering and local favorites, but no live Admin catalog binding or demonstrated migration of the legacy `localStorage` favorites/preferences.
+- Native Home's Radio More Controls action is a Toast stating advanced radio diagnostics are not wired.
+- Native Home does have local theme/mode persistence and a local sleep timer, but these do not establish parity with all legacy settings/timer lifecycle behavior.
+- Background/photo controls, settings, ads, notification panel, parental PIN/locks, My List, Recently Watched, channel reorder/remote controls, Cast, full language behavior and Inbox navigation remain unimplemented or unverified in the Native shell.
+- The legacy MainActivity inline TV bridge includes fit modes, speed, seek, quality/track selectors and PiP hooks. These capabilities must not be incorrectly counted as implemented in the separate Native shell: `NativeMediaPlayerActivity` does not yet provide equivalent PiP and full legacy control parity.
+
+### Current acceptance state
+
+- Source inspected: the architecture and feature gaps listed above.
+- CI build: passed for Preview debug artifact only.
+- Preview runtime tested: no.
+- Physical-device tested: no.
+- Production/mainv/Firebase data/configuration: untouched.
+- Firebase/Vercel live API calls: none.
+- Launcher cutover and PR merge: not approved; PR remains draft.
