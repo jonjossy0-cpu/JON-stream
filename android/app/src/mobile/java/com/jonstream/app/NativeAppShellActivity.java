@@ -292,10 +292,14 @@ public final class NativeAppShellActivity extends Activity {
         addSearchCard(tvSection, "🔎 Search TV channel...", () -> openCatalog(NativeChannelCatalogActivity.KIND_TV));
         LinearLayout filters = new LinearLayout(this);
         filters.setOrientation(LinearLayout.HORIZONTAL);
-        Button allFilter = button("🌍 ALL", RED, Color.WHITE);\n        allFilter.setOnClickListener(v -> openCatalog(NativeChannelCatalogActivity.KIND_TV));\n        filters.addView(allFilter, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        Button allFilter = button("🌍 ALL", RED, Color.WHITE);
+        allFilter.setOnClickListener(v -> openCatalog(NativeChannelCatalogActivity.KIND_TV));
+        filters.addView(allFilter, new LinearLayout.LayoutParams(0, dp(42), 1f));
         LinearLayout.LayoutParams eth = new LinearLayout.LayoutParams(0, dp(42), 1f);
         eth.leftMargin = dp(8);
-        Button ethiopiaFilter = button("🇪🇹 ETHIOPIA", card(), textColor());\n        ethiopiaFilter.setOnClickListener(v -> openCatalog(NativeChannelCatalogActivity.KIND_TV, "Ethiopia", false));\n        filters.addView(ethiopiaFilter, eth);
+        Button ethiopiaFilter = button("🇪🇹 ETHIOPIA", card(), textColor());
+        ethiopiaFilter.setOnClickListener(v -> openCatalog(NativeChannelCatalogActivity.KIND_TV, "Ethiopia", false));
+        filters.addView(ethiopiaFilter, eth);
         LinearLayout.LayoutParams filterParams = new LinearLayout.LayoutParams(-1, -2);
         filterParams.bottomMargin = dp(10);
         tvSection.addView(filters, filterParams);
