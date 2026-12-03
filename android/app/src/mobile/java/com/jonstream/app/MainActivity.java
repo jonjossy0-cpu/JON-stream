@@ -164,25 +164,17 @@ public class MainActivity extends Activity {
                 String host = uri.getHost();
                 if (host == null) return false;
                 host = host.toLowerCase(java.util.Locale.ROOT);
-                // Keep the official Inbox and its approved Preview inside this
-                // same WebView so authentication, navigation and Back stay in-app.
+                // Keep official Inbox and its approved Preview in this WebView.
                 return "jon-stream-inbox.vercel.app".equals(host)
                         || "jon-stream-inbox-awa6r6m5b-jonjossy0-5772.vercel.app".equals(host);
             }
 
             private boolean handleNavigation(Uri uri) {
                 if (uri == null) return false;
-                String scheme = uri.getScheme();
-                if (HOME.startsWith(uri.toString()) || uri.toString().startsWith(HOME)
-                        || isInboxUrl(uri)) return false;
-                // Only hand ordinary web links to another app. Do not launch
-                // Chrome for the Inbox domain or for appassets:// resources.
-                if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)
-                        || "mailto".equalsIgnoreCase(scheme) || "tel".equalsIgnoreCase(scheme)) {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); return true; }
-                    catch (Exception ignored) { return false; }
-                }
-                return true;
+                String url = uri.toString();
+                if (url.startsWith(HOME) || isInboxUrl(uri)) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); return true; }
+                catch (Exception ignored) { return false; }
             }
 
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
