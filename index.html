@@ -4000,15 +4000,12 @@ function updateTVFullscreenNetwork(){
  if(document.body.classList.contains("jon-native-playing")&&window.JONNativePlayer&&typeof window.JONNativePlayer.getDiagnostics==="function"){
   let native={};try{native=JSON.parse(window.JONNativePlayer.getDiagnostics()||"{}")}catch(_){}
   const mbps=Number(native.networkMbps||0),buffer=Math.max(0,Number(native.bufferSeconds||0)),state=Number(native.playbackState);
-  if(Number.isFinite(mbps)&&mbps>0){
-   let level=mbps<1.5?"bad":mbps<3?"weak":mbps<6?"good":"very-good";
-   level=stabilizeTVFullscreenLevel(level,buffer);
-   tvFullscreenPlaybackLevel=level;
-   paintTVFullscreenNetworkAlternating(level,mbps.toFixed(1)+" Mbps",tvFullscreenLevelLabel(level),"Native Media3 bandwidth-meter estimate • "+buffer.toFixed(1)+"s buffer");
+  if(native.isPlaying===true){
+   tvFullscreenPlaybackLevel="unknown";
+   const throughput=Number.isFinite(mbps)&&mbps>0?" • "+mbps.toFixed(1)+" Mbps":"";
+   paintTVFullscreenNetwork("good","Active"+throughput,"Native Media3 confirms playback is active • "+buffer.toFixed(1)+"s buffered");
   }else if(state===2){
-   tvFullscreenPlaybackLevel="weak";paintTVFullscreenNetwork("weak","Buffering","Native Media3 is buffering; bandwidth measurement is pending");
-  }else if(state===3&&native.isPlaying===true){
-   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Active • measuring","Native Media3 is actively playing; measured throughput is not available yet");
+   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Buffering","Native Media3 is waiting for stream data");
   }else if(state===3){
    tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Ready • paused","Native Media3 is ready but playback is paused");
   }else{
