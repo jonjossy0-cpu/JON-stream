@@ -23,6 +23,7 @@ import androidx.media3.common.Format;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -181,12 +182,6 @@ final class NativeInlinePlayer {
                     bufferingStartedAtMs = 0L;
                 }
             }
-            @Override public void onRenderedFirstFrame() {
-                if (firstFrameAtMs == 0L) firstFrameAtMs = SystemClock.elapsedRealtime();
-            }
-            @Override public void onDroppedVideoFrames(int count, long elapsedMs) {
-                if (count > 0) droppedVideoFrames += count;
-            }
             @Override public void onPlayerError(PlaybackException error) {
                 if (player == attempt) playSource(sourceIndex + 1);
             }
@@ -213,6 +208,14 @@ final class NativeInlinePlayer {
                         && context instanceof MainActivity) {
                     ((MainActivity) context).onNativePlaybackReady();
                 }
+            }
+        });
+        player.addAnalyticsListener(new AnalyticsListener() {
+            @Override public void onRenderedFirstFrame(AnalyticsListener.EventTime eventTime, Object output, long renderTimeMs) {
+                if (firstFrameAtMs == 0L) firstFrameAtMs = SystemClock.elapsedRealtime();
+            }
+            @Override public void onDroppedVideoFrames(AnalyticsListener.EventTime eventTime, int count, long elapsedMs) {
+                if (count > 0) droppedVideoFrames += count;
             }
         });
         player.setVideoTextureView(textureView);
