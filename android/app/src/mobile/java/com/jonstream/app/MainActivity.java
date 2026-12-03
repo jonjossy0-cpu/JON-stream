@@ -15,6 +15,7 @@ import android.content.res.Configuration;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.Uri;
 import android.Manifest;
 import android.content.pm.PackageManager;
@@ -65,6 +66,17 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingWebPermissionRequest;
     private String[] pendingAndroidMediaPermissions = new String[0];
     private boolean radioReceiverRegistered = false;
+    private boolean playbackNetworkCallbackRegistered = false;
+    private final ConnectivityManager.NetworkCallback playbackNetworkCallback = new ConnectivityManager.NetworkCallback() {
+        @Override public void onAvailable(Network network) { notifyNativeNetworkAvailable(); }
+        @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) {
+            if (capabilities != null
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                notifyNativeNetworkAvailable();
+            }
+        }
+    };
     private final BroadcastReceiver radioEventReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             if (webView == null || intent == null) return;
@@ -129,6 +141,7 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setKeepScreenOn(true);
         nativeInlinePlayer = new NativeInlinePlayer(this);
+        registerPlaybackNetworkCallback();
         root.addView(nativeInlinePlayer.getView(), 0, new FrameLayout.LayoutParams(1, 1));
         webView = new WebView(this);
         webView.setBackgroundColor(Color.TRANSPARENT);
@@ -296,13 +309,33 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    private boolean isOnline() {
+    boolean isOnline() {
         ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
         if(cm==null)return false;
         Network n=cm.getActiveNetwork();
         if(n==null)return false;
         NetworkCapabilities c=cm.getNetworkCapabilities(n);
         return c!=null && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    private void registerPlaybackNetworkCallback() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (cm == null || playbackNetworkCallbackRegistered) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 24) cm.registerDefaultNetworkCallback(playbackNetworkCallback);
+            else cm.registerNetworkCallback(
+                    new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),
+                    playbackNetworkCallback);
+            playbackNetworkCallbackRegistered = true;
+        } catch (Exception ignored) {}
+    }
+
+    private void notifyNativeNetworkAvailable() {
+        handler.post(() -> {
+            if (!isFinishing() && nativeInlinePlayer != null && isOnline()) {
+                nativeInlinePlayer.onNetworkAvailable();
+            }
+        });
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -950,6 +983,13 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (playbackNetworkCallbackRegistered) {
+            try {
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+                if (cm != null) cm.unregisterNetworkCallback(playbackNetworkCallback);
+            } catch (Exception ignored) {}
+            playbackNetworkCallbackRegistered = false;
+        }
         if (pipReceiverRegistered) {
             try { unregisterReceiver(pipActionReceiver); } catch (Exception ignored) {}
             pipReceiverRegistered = false;
