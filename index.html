@@ -4513,6 +4513,10 @@ function setJONTVMediaIdentity(){
 }
 async function pictureInPictureTV(){
  try{
+  if(typeof window.__jonNativeIsActive==="function"&&window.__jonNativeIsActive()){
+   if(typeof window.__jonNativeEnterPiP==="function")window.__jonNativeEnterPiP();
+   return;
+  }
   if(document.pictureInPictureElement){await document.exitPictureInPicture();return}
   if(!document.pictureInPictureEnabled||tvPlayer.readyState<=0)return;
   setJONTVMediaIdentity();
