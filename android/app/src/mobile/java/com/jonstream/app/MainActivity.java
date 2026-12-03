@@ -533,7 +533,10 @@ public class MainActivity extends Activity {
         String[] requested = pendingAndroidMediaPermissions;
         pendingWebPermissionRequest = null;
         pendingAndroidMediaPermissions = new String[0];
-        if (request == null) return;
+        if (request == null) {
+            dispatchAndroidPermissionStatus();
+            return;
+        }
         boolean allGranted = true;
         for (String permission : requested) {
             if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
