@@ -23,6 +23,7 @@ import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
 
@@ -40,6 +41,7 @@ final class NativeInlinePlayer {
     private final AspectRatioFrameLayout videoFrame;
     private final TextureView textureView;
     private ExoPlayer player;
+    private DefaultBandwidthMeter bandwidthMeter;
     private JSONArray sources = new JSONArray();
     private int sourceIndex = -1;
     private boolean userPaused;
@@ -60,7 +62,9 @@ final class NativeInlinePlayer {
         textureView = new TextureView(context);
         textureView.setKeepScreenOn(true);
         videoFrame.addView(textureView, new FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
-        container.addView(videoFrame, new FrameLayout.LayoutParams(-1, -1));
+        /* AspectRatioFrameLayout shrinks itself to the video's aspect ratio in FIT mode.
+           Center that measured frame in the fullscreen container instead of anchoring it at top-left. */
+        container.addView(videoFrame, new FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
     }
 
     View getView() { return container; }
@@ -141,7 +145,9 @@ final class NativeInlinePlayer {
         else if ("data".equals(latencyMode)) loadBuilder.setBufferDurationsMs(20000, 60000, 3000, 5000);
         else loadBuilder.setBufferDurationsMs(15000, 50000, 2500, 5000);
         loadControl = loadBuilder.build();
+        bandwidthMeter = new DefaultBandwidthMeter.Builder(context).build();
         player = new ExoPlayer.Builder(context)
+                .setBandwidthMeter(bandwidthMeter)
                 .setLoadControl(loadControl)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(data)).build();
         player.setAudioAttributes(new AudioAttributes.Builder()
@@ -299,6 +305,8 @@ final class NativeInlinePlayer {
         try {
             result.put("bufferSeconds", bufferSeconds);
             result.put("bitrateMbps", bitrateMbps);
+            long estimatedBitsPerSecond = bandwidthMeter == null ? 0L : bandwidthMeter.getBitrateEstimate();
+            result.put("networkMbps", estimatedBitsPerSecond > 0 ? estimatedBitsPerSecond / 1000000d : 0d);
             result.put("height", height);
             result.put("profiles", profileText.length() == 0 ? "—" : profileText.toString());
             result.put("sourceIndex", Math.max(0, sourceIndex));
@@ -345,5 +353,6 @@ final class NativeInlinePlayer {
             player.release();
             player = null;
         }
+        bandwidthMeter = null;
     }
 }
