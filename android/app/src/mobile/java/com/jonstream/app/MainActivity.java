@@ -48,6 +48,11 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    // Inbox is displayed in a second in-app WebView so the main JON Stream page
+    // (and its JavaScript/player state) stays alive underneath it.
+    private WebView inboxWebView;
+    private WebChromeClient inboxChromeClient;
+    private boolean inboxCustomViewActive = false;
     private NativeInlinePlayer nativeInlinePlayer;
     private FrameLayout root;
     private View customView;
@@ -285,12 +290,116 @@ public class MainActivity extends Activity {
                 || "jon-stream-inbox-git-fix-remote-video-ful-8328f4-jonjossy0-5772.vercel.app".equals(host);
     }
 
-    private boolean handleNavigation(Uri uri) {
+    private boolean handleNavigation(WebView source, Uri uri) {
         if (uri == null) return false;
         String url = uri.toString();
-        if (url.startsWith(HOME) || isInboxUrl(uri)) return false;
+        if (url.startsWith(HOME)) return false;
+        if (isInboxUrl(uri)) {
+            // Only the main Stream WebView opens Inbox in the overlay. Inbox's own
+            // same-origin navigation remains inside its dedicated WebView.
+            if (source == webView) openInboxBrowser(uri);
+            return source == webView;
+        }
         try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); return true; }
         catch (Exception ignored) { return false; }
+    }
+
+    private void openInboxBrowser(Uri uri) {
+        if (uri == null || isFinishing() || isDestroyed()) return;
+        if (inboxWebView != null) {
+            inboxWebView.setVisibility(View.VISIBLE);
+            inboxWebView.loadUrl(uri.toString());
+            inboxWebView.requestFocus(View.FOCUS_DOWN);
+            return;
+        }
+        WebView inbox = new WebView(this);
+        inboxWebView = inbox;
+        inbox.setBackgroundColor(Color.BLACK);
+        inbox.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        inbox.setFocusable(true);
+        inbox.setFocusableInTouchMode(true);
+        WebSettings settings = inbox.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setSupportZoom(false);
+
+        inboxChromeClient = new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view,
+                    android.webkit.ValueCallback<Uri[]> callback,
+                    WebChromeClient.FileChooserParams params) {
+                if (fileChooserCallback != null) {
+                    fileChooserCallback.onReceiveValue(null);
+                    fileChooserCallback = null;
+                }
+                fileChooserCallback = callback;
+                try {
+                    startActivityForResult(params.createIntent(), WEB_FILE_CHOOSER_REQUEST);
+                    return true;
+                } catch (Exception error) {
+                    fileChooserCallback = null;
+                    callback.onReceiveValue(null);
+                    return false;
+                }
+            }
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                runOnUiThread(() -> handleWebPermissionRequest(request));
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingWebPermissionRequest == request) {
+                    pendingWebPermissionRequest = null;
+                    pendingAndroidMediaPermissions = new String[0];
+                }
+            }
+            @Override public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (customView != null) { callback.onCustomViewHidden(); return; }
+                customView = view;
+                customViewCallback = callback;
+                inboxCustomViewActive = true;
+                root.addView(customView, new FrameLayout.LayoutParams(-1, -1));
+                customView.setKeepScreenOn(true);
+                inbox.setVisibility(View.GONE);
+                enterImmersive();
+            }
+            @Override public void onHideCustomView() {
+                if (customView == null || !inboxCustomViewActive) return;
+                root.removeView(customView);
+                customView = null;
+                inboxCustomViewActive = false;
+                inbox.setVisibility(View.VISIBLE);
+                if (customViewCallback != null) {
+                    customViewCallback.onCustomViewHidden();
+                    customViewCallback = null;
+                }
+                exitImmersive();
+            }
+        };
+        inbox.setWebChromeClient(inboxChromeClient);
+        inbox.setWebViewClient(createAppWebViewClient());
+        root.addView(inbox, new FrameLayout.LayoutParams(-1, -1));
+        inbox.requestFocus(View.FOCUS_DOWN);
+        inbox.loadUrl(uri.toString());
+    }
+
+    private void closeInboxBrowser() {
+        if (inboxWebView == null) return;
+        if (customView != null && inboxCustomViewActive && inboxChromeClient != null) {
+            inboxChromeClient.onHideCustomView();
+        }
+        WebView closing = inboxWebView;
+        inboxWebView = null;
+        inboxChromeClient = null;
+        try { closing.stopLoading(); } catch (Exception ignored) {}
+        try { root.removeView(closing); } catch (Exception ignored) {}
+        try { closing.destroy(); } catch (Exception ignored) {}
+        if (webView != null) {
+            webView.setVisibility(View.VISIBLE);
+            webView.requestFocus(View.FOCUS_DOWN);
+        }
     }
 
     private WebViewClient createAppWebViewClient() {
@@ -320,12 +429,12 @@ public class MainActivity extends Activity {
             }
 
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return handleNavigation(request == null ? null : request.getUrl());
+                return handleNavigation(view, request == null ? null : request.getUrl());
             }
 
             @SuppressWarnings("deprecation")
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return handleNavigation(Uri.parse(url));
+                return handleNavigation(view, Uri.parse(url));
             }
 
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
@@ -1066,7 +1175,13 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if(customView != null) {
-            if(chromeClient != null) chromeClient.onHideCustomView();
+            if (inboxCustomViewActive && inboxChromeClient != null) inboxChromeClient.onHideCustomView();
+            else if(chromeClient != null) chromeClient.onHideCustomView();
+            return;
+        }
+        if (inboxWebView != null) {
+            if (inboxWebView.canGoBack()) inboxWebView.goBack();
+            else closeInboxBrowser();
             return;
         }
         if (webView == null) { super.onBackPressed(); return; }
@@ -1104,6 +1219,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (inboxWebView != null) closeInboxBrowser();
         if (playbackNetworkCallbackRegistered) {
             try {
                 ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
