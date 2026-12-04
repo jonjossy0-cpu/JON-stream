@@ -760,14 +760,6 @@ public class MainActivity extends Activity {
                     intent.putExtra(RadioPlaybackService.EXTRA_VOLUME, Math.max(0f, Math.min(1f, value)));
                 }
                 startService(intent);
-                if (RadioPlaybackService.ACTION_STOP.equals(action)) {
-                    Intent background = new Intent(MainActivity.this, BackgroundPlaybackService.class);
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                        startForegroundService(background);
-                    } else {
-                        startService(background);
-                    }
-                }
                 return true;
             } catch (Exception ignored) {
                 return false;
