@@ -2509,9 +2509,17 @@ function loadRadioCurrentSource(){
   else if(cleanUrl.endsWith(".m4a") || cleanUrl.endsWith(".mp4")) mime="audio/mp4";
   else if(cleanUrl.endsWith(".ogg") || cleanUrl.endsWith(".opus")) mime="audio/ogg";
   window.__jonNativeRadioActive=true;
+  const stationIndex=stations.indexOf(currentStation);
+  const stationQueue=stations.map(station=>({
+   name:String(station.name||"JON Stream Radio"),
+   url:String(station.url||""),
+   logo:String(station.logo||""),
+   premiumHls:!!station.premiumHls
+  }));
   const accepted=window.JONNativePlayer.playRadio(
    String(url),String(currentStation.name||"JON Stream Radio"),mime,
-   Number.isFinite(radioPlayer.volume)?radioPlayer.volume:0.8
+   Number.isFinite(radioPlayer.volume)?radioPlayer.volume:0.8,
+   String(currentStation.logo||""),JSON.stringify(stationQueue),Math.max(0,stationIndex)
   );
   if(accepted){
    window.__jonNativeRadioPlaying=false;
