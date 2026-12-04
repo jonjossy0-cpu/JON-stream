@@ -813,12 +813,14 @@ audio,video{
 #tvVideoFrame.jon-videojs-lab-active>.video-js,
 #tvVideoFrame.jon-videojs-lab-active .video-js{
  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
- max-width:100%!important;max-height:100%!important;margin:0!important;padding:0!important;
+ min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;
+ aspect-ratio:auto!important;margin:0!important;padding:0!important;z-index:1!important;
  background:#000!important;overflow:hidden!important;
 }
 #tvVideoFrame.jon-videojs-lab-active .video-js .vjs-tech{
  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
- object-fit:contain;
+ min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;
+ aspect-ratio:auto!important;object-fit:var(--jon-tv-fit,contain)!important;
 }
 #tvVideoFrame.jon-videojs-lab-active .video-js .vjs-control-bar,
 #tvVideoFrame.jon-videojs-lab-active .video-js .vjs-big-play-button,
@@ -1171,11 +1173,11 @@ img.jon-ad-media{
 @keyframes jonLivePulse{0%,100%{opacity:1}50%{opacity:.4}}
 @media(max-width:520px){#tvPlayerBox .tv-video-frame{height:clamp(180px,56.25vw,58vh);max-height:58vh;min-height:180px}#tvPlayerBox .tv-playback-clock{min-width:88px;font-size:12px}}
 @media(orientation:landscape) and (max-height:520px){#tvPlayerBox .tv-video-frame{height:58vh;max-height:58vh;min-height:140px}}
-#tvVideoFrame:fullscreen{position:relative;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100vw;height:100vh;max-height:100vh;min-height:100vh;margin:0;padding:0;border-radius:0;overflow:hidden;background:#000}
-#tvVideoFrame:fullscreen #tvPlayer{display:block;width:100%;height:100%;max-height:100%;margin:auto;object-fit:contain}
-#tvVideoFrame:fullscreen>.video-js,#tvVideoFrame:fullscreen .video-js{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important}
-#tvVideoFrame:fullscreen .video-js .vjs-tech{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:auto!important;object-fit:contain!important}
-#tvVideoFrame:fullscreen .tv-fullscreen-overlay{display:flex}
+#tvVideoFrame:fullscreen,#tvVideoFrame:-webkit-full-screen{position:relative;display:block;box-sizing:border-box;width:100vw;height:100vh;height:100dvh;max-height:none;min-height:100vh;min-height:100dvh;margin:0;padding:0;border-radius:0;overflow:hidden;background:#000}
+#tvVideoFrame:fullscreen #tvPlayer,#tvVideoFrame:-webkit-full-screen #tvPlayer{display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;object-fit:var(--jon-tv-fit,contain)!important}
+#tvVideoFrame:fullscreen>.video-js,#tvVideoFrame:fullscreen .video-js,#tvVideoFrame:-webkit-full-screen>.video-js,#tvVideoFrame:-webkit-full-screen .video-js{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;padding:0!important;z-index:1!important}
+#tvVideoFrame:fullscreen .video-js .vjs-tech,#tvVideoFrame:-webkit-full-screen .video-js .vjs-tech{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;object-fit:var(--jon-tv-fit,contain)!important}
+#tvVideoFrame:fullscreen .tv-fullscreen-overlay,#tvVideoFrame:-webkit-full-screen .tv-fullscreen-overlay{display:flex;z-index:50}
 #tvFullscreenNetwork{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:38px;width:auto;height:32px;padding:4px 7px;flex:0 0 auto;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:rgba(5,15,30,.72);color:#22c55e;font-size:10px;font-weight:800;line-height:1}
 #tvFullscreenNetwork .jon-network-bars{display:block;width:22px;height:18px;overflow:visible}
 #tvFullscreenNetwork .jon-network-bars rect{fill:currentColor}
@@ -1210,7 +1212,7 @@ img.jon-ad-media{
  #tvVideoFrame:not(:fullscreen) .tv-fullscreen-bottom select{min-height:27px;padding:4px 5px;font-size:9px}
  #tvVideoFrame:not(:fullscreen) .tv-fullscreen-bottom label{font-size:9px}
 }
-.tv-fullscreen-overlay{display:none;position:absolute;inset:0;z-index:5;flex-direction:column;justify-content:space-between;padding:clamp(10px,2vw,24px);pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.42),transparent 22%,transparent 60%,rgba(0,0,0,.78))}
+.tv-fullscreen-overlay{display:none;position:absolute;inset:0;z-index:50;flex-direction:column;justify-content:space-between;padding:clamp(10px,2vw,24px);pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.42),transparent 22%,transparent 60%,rgba(0,0,0,.78))}
 .tv-fullscreen-top,.tv-fullscreen-bottom{display:flex;align-items:center;gap:10px;flex-wrap:wrap;pointer-events:auto}
 .tv-fullscreen-top{justify-content:space-between}
 .tv-fullscreen-brand{display:flex;align-items:center;gap:11px;min-width:0;max-width:min(68vw,680px);padding:9px 14px 9px 9px;border:1px solid rgba(255,255,255,.2);border-radius:15px;background:rgba(7,13,23,.78);box-shadow:0 8px 28px rgba(0,0,0,.22);backdrop-filter:blur(12px)}
@@ -4518,8 +4520,11 @@ function previousTV(){navigateTV(-1)}
 
 /* TV MUTE */
 function toggleTVMute(){
- jonTVMuted(!jonTVMuted());
-}
+  const wasMuted=!!(jonTVMuted()||jonTVVolume()===0);
+  if(wasMuted){const slider=document.getElementById("tvVolume");const restore=Math.max(0.1,Math.min(1,Number(window.jonTVLastAudibleVolume)||(slider&&Number(slider.value))||0.8));jonTVVolume(restore);jonTVMuted(false)}
+  else{window.jonTVLastAudibleVolume=Math.max(0.1,Number(jonTVVolume())||1);jonTVMuted(true)}
+  tvPlayer.dispatchEvent(new Event("volumechange"));
+ }
 
 /* TV STOP */
 function stopTV(){
@@ -4574,7 +4579,7 @@ async function fullscreenTV(){
 /* ADVANCED MEDIA PLAYER - TV */
 function toggleTVPlay(){if(!currentTV){if(filteredTV.length)playTVStream(filteredTV[0].url,filteredTV[0].name,0);return}if(!jonTVIsPaused()){tvUserPaused=true;clearTimeout(tvStartupTimer);clearTimeout(tvRetryTimer);tvRetryTimer=null;jonTVPause();tvStatus("⏸ Paused");return}tvUserPaused=false;try{const resume=jonTVPlay();if(resume&&resume.then)resume.then(setTVConnected).catch(()=>tvNeedTapToPlay())}catch(_){tvNeedTapToPlay()}}
 function reloadTVStream(){if(currentTV)playTVStream(currentTV.url,currentTV.name,currentTVIndex,tvSourceIndex)}
-function setTVVolume(value){const volume=Math.max(0,Math.min(1,Number(value)||0));jonTVVolume(volume);jonTVMuted(volume===0)}
+function setTVVolume(value){const volume=Math.max(0,Math.min(1,Number(value)||0));if(volume>0)window.jonTVLastAudibleVolume=volume;jonTVVolume(volume);jonTVMuted(volume===0);tvPlayer.dispatchEvent(new Event("volumechange"))}
 function setTVSpeed(value){jonTVPlaybackRate(Number(value)||1)}
 function setJONTVMediaIdentity(){
  const channelName=String(currentTV&&currentTV.name||"JON STREAM");
