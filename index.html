@@ -4741,7 +4741,7 @@ function setTVAudioTrack(value){
  try{
   if(jonShakaPlayer&&value!=="-1"){
    const track=jonShakaAudioOptions[Number(value)];
-   if(track)jonShakaPlayer.selectVariantTrack(track,true);
+   if(track){const role=(track.audioRoles||[])[0]||"";if(typeof jonShakaPlayer.selectAudioLanguage==="function")jonShakaPlayer.selectAudioLanguage(track.language,role);else jonShakaPlayer.selectVariantTrack(track,true);}
    return;
   }
   if(v.audioTracks&&value!=='-1'){for(let i=0;i<v.audioTracks.length;i++)v.audioTracks[i].enabled=(String(i)===String(value))}
