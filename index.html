@@ -809,8 +809,24 @@ audio,video{
 \n/* Compact fullscreen channel navigation: icons only, minimal space. */\n#tvVideoFrame .tv-fullscreen-bottom #tvFullscreenPrevious,\n#tvVideoFrame .tv-fullscreen-bottom #tvFullscreenNext{min-width:34px;width:34px;min-height:32px;padding:4px;font-size:15px;line-height:1;flex:0 0 34px}\n</style>
 
 <style id="jonVideoJsLabStyles">
-#tvVideoFrame.jon-videojs-lab-active .video-js{width:100%;height:100%;max-width:100%;max-height:100%;background:#000}
-#tvVideoFrame.jon-videojs-lab-active .video-js video{width:100%;height:100%;object-fit:contain}
+/* Video.js is an invisible compatibility wrapper only: JON Stream owns all visible controls. */
+#tvVideoFrame.jon-videojs-lab-active>.video-js,
+#tvVideoFrame.jon-videojs-lab-active .video-js{
+ position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+ max-width:100%!important;max-height:100%!important;margin:0!important;padding:0!important;
+ background:#000!important;overflow:hidden!important;
+}
+#tvVideoFrame.jon-videojs-lab-active .video-js .vjs-tech{
+ position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+ object-fit:contain!important;
+}
+#tvVideoFrame.jon-videojs-lab-active .video-js .vjs-control-bar,
+#tvVideoFrame.jon-videojs-lab-active .video-js .vjs-big-play-button,
+#tvVideoFrame.jon-videojs-lab-active .video-js .vjs-text-track-display,
+#tvVideoFrame.jon-videojs-lab-active .video-js .vjs-error-display,
+#tvVideoFrame.jon-videojs-lab-active .video-js .vjs-modal-dialog,
+#tvVideoFrame.jon-videojs-lab-active .video-js .vjs-loading-spinner,
+#tvVideoFrame.jon-videojs-lab-active .video-js .vjs-poster{display:none!important;visibility:hidden!important}
 #tvVideoFrame.jon-videojs-lab-active .tv-fullscreen-overlay{z-index:20;pointer-events:none}
 #tvVideoFrame.jon-videojs-lab-active .tv-fullscreen-overlay button,
 #tvVideoFrame.jon-videojs-lab-active .tv-fullscreen-overlay select{pointer-events:auto}
@@ -2345,8 +2361,8 @@ img.jon-ad-media{
    <div class="tv-diagnostics-grid">    <div class="tv-diagnostic"><b>Connection</b><span id="diagConnection">Ready</span></div>
     <div class="tv-diagnostic"><b>Buffer</b><span id="diagBuffer">0s</span></div>
     <div class="tv-diagnostic"><b>Bitrate</b><span id="diagBitrate">—</span></div>
-    <div class="tv-diagnostic"><b>HLS Quality Profile</b><span id="diagHlsProfile">Not measured</span></div>
-    <div class="tv-diagnostic"><b>HLS Channel Scan</b><span id="diagHlsScanned">0 profiles saved</span></div>
+    <div class="tv-diagnostic"><b>Quality Profile</b><span id="diagHlsProfile">Not measured</span></div>
+    <div class="tv-diagnostic"><b>Channel Profiles</b><span id="diagHlsScanned">0 profiles saved</span></div>
     <div class="tv-diagnostic"><b>Latency</b><span id="diagLatency">—</span></div>
     <div class="tv-diagnostic"><b>Network</b><span id="diagNetwork">—</span></div>
     <div class="tv-diagnostic"><b>Reconnects</b><span id="diagReconnects">0</span></div>
@@ -3456,11 +3472,13 @@ async function jonEnsureVideoJs(){
  jonLoadPlayerLabStyle("https://cdn.jsdelivr.net/npm/video.js@8.24.2/dist/video-js.min.css");
  await jonLoadPlayerLabScript("https://cdn.jsdelivr.net/npm/video.js@8.24.2/dist/video.min.js");
  if(typeof window.videojs!=="function")throw new Error("Video.js did not initialize");
- jonVideoJsPlayer=window.videojs(tvPlayer,{
-  controls:true,autoplay:false,preload:"metadata",fluid:false,responsive:true,
-  liveui:true,controlBar:{pictureInPictureToggle:true,remainingTimeDisplay:false}
- });
  tvPlayer.controls=false;
+ jonVideoJsPlayer=window.videojs(tvPlayer,{
+  controls:false,autoplay:false,preload:"metadata",fluid:false,responsive:false,
+  liveui:false,controlBar:false,bigPlayButton:false,loadingSpinner:false,
+  errorDisplay:false,textTrackDisplay:false,posterImage:false,
+  userActions:{click:false,doubleClick:false}
+ });
  const frame=document.getElementById("tvVideoFrame");
  if(frame)frame.classList.add("jon-videojs-lab-active");
  jonVideoJsPlayer.ready(()=>{try{jonVideoJsPlayer.addClass("jon-videojs-lab")}catch(_){}});
@@ -3483,16 +3501,20 @@ async function jonPlayShaka(source,attemptId){
  await jonDestroyShaka();
  const player=new window.shaka.Player(tvPlayer);
  jonShakaPlayer=player;
- await player.load(source);
- if(attemptId!==tvPlayAttemptId){await jonDestroyShaka();return false}
  player.addEventListener("error",event=>{
   const detail=event&&event.detail;
   const critical=detail&&window.shaka&&window.shaka.util&&window.shaka.util.Error&&detail.severity===window.shaka.util.Error.Severity.CRITICAL;
   if(critical&&currentTV&&attemptId===tvPlayAttemptId){
-   tvStatus("⚠️ Shaka playback error"+(detail.code?" ("+detail.code+")":"")+" — recovering...");
+   tvStatus("⚠️ Shaka playback error"+(detail.code?" ("+detail.code+")")+" — recovering...");
    recoverTVStream();
   }
  });
+ ["buffering","adaptation","variantchanged","trackschanged"].forEach(type=>{
+  player.addEventListener(type,()=>{if(attemptId===tvPlayAttemptId){updateTVShakaDiagnostics();updateTVDiagnostics()}});
+ });
+ await player.load(source);
+ if(attemptId!==tvPlayAttemptId){await jonDestroyShaka();return false}
+ try{recordTVShakaProfile(currentTV,player.getVariantTracks()||[]);updateTVShakaDiagnostics()}catch(_){};
  try{await tvPlayer.play();setTVConnected()}catch(_){tvNeedTapToPlay()}
  return true;
 }
@@ -3914,7 +3936,7 @@ function recordTVHLSProfile(channel,levels){
  if(!channel||!Array.isArray(levels)||!levels.length)return;
  const key=getTVChannelOrderId(channel),profiles=readTVHLSProfiles();
  const rates=levels.map(level=>Number(level&&level.bitrate)).filter(rate=>Number.isFinite(rate)&&rate>0);
- profiles[key]={name:String(channel.name||"TV Channel"),count:levels.length,min:rates.length?Math.min(...rates):0,max:rates.length?Math.max(...rates):0,checkedAt:Date.now()};
+ profiles[key]={name:String(channel.name||"TV Channel"),engine:"hls.js",count:levels.length,min:rates.length?Math.min(...rates):0,max:rates.length?Math.max(...rates):0,checkedAt:Date.now()};
  const keys=Object.keys(profiles);
  if(keys.length>400){
   keys.sort((a,b)=>(Number(profiles[a]?.checkedAt)||0)-(Number(profiles[b]?.checkedAt)||0));
@@ -3931,9 +3953,39 @@ function updateTVHLSProfileDiagnostics(){
  const single=profiles.filter(item=>Number(item&&item.count)===1).length;
  const current=currentTV?stored[getTVChannelOrderId(currentTV)]:null;
  const profile=document.getElementById("diagHlsProfile");
- if(profile)profile.textContent=current?(current.count+" variant"+(current.count===1?"":"s")+(current.min&&current.max?" • "+(current.min/1000000).toFixed(2)+"–"+(current.max/1000000).toFixed(2)+" Mbps":"")):"Not measured";
+ if(profile)profile.textContent=current?((current.engine?current.engine+" • ":"")+current.count+" variant"+(current.count===1?"":"s")+(current.min&&current.max?" • "+(current.min/1000000).toFixed(2)+"–"+(current.max/1000000).toFixed(2)+" Mbps":"")):"Not measured";
  const scan=document.getElementById("diagHlsScanned");
  if(scan)scan.textContent=profiles.length+"/"+(Array.isArray(tvChannels)?tvChannels.length:0)+" scanned • "+multi+" multi • "+single+" single";
+}
+/* Shaka diagnostics use Shaka's own public stats/variant APIs. The shared video
+   element remains the source for first-frame, buffer and startup measurements. */
+function recordTVShakaProfile(channel,tracks){
+ if(!channel||!Array.isArray(tracks)||!tracks.length)return;
+ const key=getTVChannelOrderId(channel),profiles=readTVHLSProfiles();
+ const rates=tracks.map(track=>Number(track&&track.bandwidth)).filter(rate=>Number.isFinite(rate)&&rate>0);
+ profiles[key]={name:String(channel.name||"TV Channel"),engine:"Shaka",count:tracks.length,min:rates.length?Math.min(...rates):0,max:rates.length?Math.max(...rates):0,checkedAt:Date.now()};
+ const keys=Object.keys(profiles);
+ if(keys.length>400){keys.sort((a,b)=>(Number(profiles[a]?.checkedAt)||0)-(Number(profiles[b]?.checkedAt)||0));while(keys.length>400)delete profiles[keys.shift()]}
+ try{localStorage.setItem(JON_TV_HLS_PROFILE_KEY,JSON.stringify(profiles))}catch(_){}
+ updateTVHLSProfileDiagnostics();
+}
+function updateTVShakaDiagnostics(){
+ if(!jonShakaPlayer)return false;
+ let stats={},tracks=[];
+ try{stats=jonShakaPlayer.getStats()||{}}catch(_){}
+ try{tracks=jonShakaPlayer.getVariantTracks()||[]}catch(_){}
+ if(tracks.length)recordTVShakaProfile(currentTV,tracks);
+ const active=tracks.find(track=>track&&track.active)||null;
+ const bandwidth=Number(active&&active.bandwidth)||Number(stats.streamBandwidth)||0;
+ tvDiag("diagBitrate",bandwidth>0?(bandwidth/1000000).toFixed(2)+" Mbps":"—");
+ const latency=Number(stats.liveLatency);
+ tvDiag("diagLatency",Number.isFinite(latency)&&latency>=0?latency.toFixed(1)+"s":"—");
+ const dropped=Number(stats.droppedFrames),decoded=Number(stats.decodedFrames);
+ if(Number.isFinite(dropped)&&Number.isFinite(decoded)&&decoded+dropped>0){
+  const total=decoded+dropped;
+  tvDiag("diagDroppedFrames",Math.round(dropped)+" / "+Math.round(total)+" ("+((dropped/total)*100).toFixed(1)+"%)");
+ }
+ return true;
 }
 const TV_RETRY_DELAYS=[3000,15000,30000,3000],TV_MAX_RETRIES=4,TV_STALL_LIMIT_MS=12000;
 
@@ -4085,13 +4137,20 @@ function updateTVDiagnostics(){
   const level=hls.currentLevel>=0?hls.currentLevel:hls.nextLevel;
   if(level>=0&&hls.levels[level]&&hls.levels[level].bitrate)bitrate=(hls.levels[level].bitrate/1000000).toFixed(2)+" Mbps";
   try{if(typeof hls.latency==="number"&&isFinite(hls.latency))latency=hls.latency.toFixed(1)+"s"}catch(_){}
+ }else if(jonShakaPlayer){
+  updateTVShakaDiagnostics();
+  bitrate=document.getElementById("diagBitrate")?.textContent||"—";
+  latency=document.getElementById("diagLatency")?.textContent||"—";
+ }else if(window.jonDashPlayer){
+  try{const kbps=Number(window.jonDashPlayer.getAverageThroughput("video"));if(Number.isFinite(kbps)&&kbps>0)bitrate=(kbps/1000).toFixed(2)+" Mbps"}catch(_){}
  }
  tvDiag("diagBitrate",bitrate);tvDiag("diagLatency",latency);updateTVHLSProfileDiagnostics();
  let dropped="—";
  try{
   const playback=typeof tvPlayer.getVideoPlaybackQuality==="function"?tvPlayer.getVideoPlaybackQuality():null;
-  const total=playback&&Number.isFinite(Number(playback.totalVideoFrames))?Number(playback.totalVideoFrames):Number(tvPlayer.webkitDecodedFrameCount);
-  const count=playback&&Number.isFinite(Number(playback.droppedVideoFrames))?Number(playback.droppedVideoFrames):Number(tvPlayer.webkitDroppedFrameCount);
+  let total=playback&&Number.isFinite(Number(playback.totalVideoFrames))?Number(playback.totalVideoFrames):Number(tvPlayer.webkitDecodedFrameCount);
+  let count=playback&&Number.isFinite(Number(playback.droppedVideoFrames))?Number(playback.droppedVideoFrames):Number(tvPlayer.webkitDroppedFrameCount);
+  if(jonShakaPlayer){try{const stats=jonShakaPlayer.getStats()||{};const sd=Number(stats.droppedFrames),sc=Number(stats.decodedFrames);if(Number.isFinite(sd)&&Number.isFinite(sc)){count=sd;total=sd+sc}}catch(_){}}
   if(Number.isFinite(total)&&total>0&&Number.isFinite(count))dropped=Math.round(count)+" / "+Math.round(total)+" ("+((count/total)*100).toFixed(1)+"%)";
   else if(Number.isFinite(total)&&total>0)dropped="Available; count unsupported";
  }catch(_){}
@@ -4277,7 +4336,7 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
   const fullscreenFrame=document.getElementById("tvVideoFrame");
   if(fullscreenFrame&&(document.fullscreenElement===fullscreenFrame||document.webkitFullscreenElement===fullscreenFrame)&&typeof window.jonShowTVFullscreenOverlay==="function")window.jonShowTVFullscreenOverlay();
  tvDiag("diagSource",tvSourceIndex===0?"Primary":"Backup "+tvSourceIndex);if(resetRetry)tvRetryAttempt=0;clearTimeout(tvReconnectTimer);cleanupPreviousTV();await jonShakaDestroyPromise;
- if(JON_PLAYER_LAB_ENABLED&&JON_PLAYER_LAB_UI){try{await jonEnsureVideoJs()}catch(labError){tvStatus("Video.js UI unavailable — using native controls");tvPlayer.controls=true}}
+ if(JON_PLAYER_LAB_ENABLED&&JON_PLAYER_LAB_UI){try{await jonEnsureVideoJs()}catch(labError){tvPlayer.controls=false;tvStatus("Video.js wrapper unavailable — JON Stream controls retained")}}
  let source=tvSourceList[tvSourceIndex]||currentTV.url;
  if(!source){tvStatus("⚠️ No stream source");return}
  let kind=jonStreamKind(source);
