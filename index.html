@@ -3524,11 +3524,11 @@ async function jonPlayShaka(source,attemptId){
   }
  });
  ["buffering","adaptation","variantchanged","trackschanged"].forEach(type=>{
-  player.addEventListener(type,()=>{if(attemptId===tvPlayAttemptId){updateTVShakaDiagnostics();updateTVDiagnostics()}});
+  player.addEventListener(type,()=>{if(attemptId===tvPlayAttemptId){populateTVQualitySelect();refreshTVExtraTracks();updateTVShakaDiagnostics();updateTVDiagnostics()}});
  });
  await player.load(source);
  if(attemptId!==tvPlayAttemptId){await jonDestroyShaka();return false}
- try{recordTVShakaProfile(currentTV,player.getVariantTracks()||[]);updateTVShakaDiagnostics()}catch(_){};
+ try{recordTVShakaProfile(currentTV,player.getVariantTracks()||[]);populateTVQualitySelect();refreshTVExtraTracks();updateTVShakaDiagnostics();if(tvManualQuality>=0)jonTVApplyShakaQuality()}catch(_){};
  try{await jonTVPlay();setTVConnected()}catch(_){tvNeedTapToPlay()}
  return true;
 }
@@ -4695,12 +4695,14 @@ function toggleMoreControls(type){
 function seekTV(seconds){
  const v=document.getElementById('tvPlayer'); if(!v)return;
  try{
+  const current=jonTVCurrentTime();
   if(v.seekable && v.seekable.length){
-   const target=Math.max(v.seekable.start(0),Math.min(v.currentTime+seconds,v.seekable.end(v.seekable.length-1)));
-   v.currentTime=target;
-  }else if(Number.isFinite(v.duration)){ v.currentTime=Math.max(0,Math.min(v.currentTime+seconds,v.duration)); }
+   const target=Math.max(v.seekable.start(0),Math.min(current+seconds,v.seekable.end(v.seekable.length-1)));
+   jonTVCurrentTime(target);
+  }else if(Number.isFinite(v.duration)){jonTVCurrentTime(Math.max(0,Math.min(current+seconds,v.duration)))}
  }catch(e){}
 }
+let jonShakaAudioOptions=[],jonShakaTextOptions=[];
 function refreshTVExtraTracks(){
  const v=document.getElementById('tvPlayer');
  const a=document.getElementById('tvAudioTrackSelect');
@@ -4708,24 +4710,48 @@ function refreshTVExtraTracks(){
  if(!v||!a||!sub)return;
  a.innerHTML='<option value="-1">Default</option>';
  sub.innerHTML='<option value="-1">Off</option>';
- try{
-  if(v.audioTracks && v.audioTracks.length){
-   for(let i=0;i<v.audioTracks.length;i++){const t=v.audioTracks[i]; const o=document.createElement('option');o.value=i;o.textContent=t.label||t.language||('Track '+(i+1));a.appendChild(o);}
-  }
- }catch(e){}
- try{
-  if(v.textTracks && v.textTracks.length){
-   for(let i=0;i<v.textTracks.length;i++){const t=v.textTracks[i]; const o=document.createElement('option');o.value=i;o.textContent=t.label||t.language||('Subtitle '+(i+1));sub.appendChild(o);}
-  }
- }catch(e){}
+ jonShakaAudioOptions=[];jonShakaTextOptions=[];
+ if(jonShakaPlayer){
+  try{
+   const variants=jonShakaPlayer.getVariantTracks()||[],seen=new Set();
+   variants.forEach(track=>{
+    const language=String(track.language||"").trim(),role=(track.audioRoles||[])[0]||"";
+    const key=language+"|"+role;
+    if(!language||seen.has(key))return;seen.add(key);jonShakaAudioOptions.push(track);
+    const o=document.createElement('option');o.value=String(jonShakaAudioOptions.length-1);o.textContent=track.label||language;a.appendChild(o);
+   });
+  }catch(e){}
+  try{
+   const tracks=jonShakaPlayer.getTextTracks()||[];
+   tracks.forEach(track=>{jonShakaTextOptions.push(track);const o=document.createElement('option');o.value=String(jonShakaTextOptions.length-1);o.textContent=track.label||track.language||('Subtitle '+jonShakaTextOptions.length);sub.appendChild(o)});
+  }catch(e){}
+  return;
+ }
+ try{if(v.audioTracks&&v.audioTracks.length){for(let i=0;i<v.audioTracks.length;i++){const t=v.audioTracks[i],o=document.createElement('option');o.value=i;o.textContent=t.label||t.language||('Track '+(i+1));a.appendChild(o)}}}catch(e){}
+ try{if(v.textTracks&&v.textTracks.length){for(let i=0;i<v.textTracks.length;i++){const t=v.textTracks[i],o=document.createElement('option');o.value=i;o.textContent=t.label||t.language||('Subtitle '+(i+1));sub.appendChild(o)}}}catch(e){}
 }
 function setTVAudioTrack(value){
- const v=document.getElementById('tvPlayer'); if(!v)return;
- try{if(v.audioTracks && value!=='-1'){for(let i=0;i<v.audioTracks.length;i++)v.audioTracks[i].enabled=(String(i)===String(value));}}catch(e){}
+ const v=document.getElementById('tvPlayer');if(!v)return;
+ try{
+  if(jonShakaPlayer&&value!=="-1"){
+   const track=jonShakaAudioOptions[Number(value)];
+   if(track)jonShakaPlayer.selectVariantTrack(track,true);
+   return;
+  }
+  if(v.audioTracks&&value!=='-1'){for(let i=0;i<v.audioTracks.length;i++)v.audioTracks[i].enabled=(String(i)===String(value))}
+ }catch(e){}
 }
 function setTVSubtitle(value){
- const v=document.getElementById('tvPlayer'); if(!v)return;
- try{for(let i=0;i<v.textTracks.length;i++)v.textTracks[i].mode=(String(i)===String(value)?'showing':'disabled');}catch(e){}
+ const v=document.getElementById('tvPlayer');if(!v)return;
+ try{
+  if(jonShakaPlayer){
+   if(value==="-1"){jonShakaPlayer.setTextTrackVisibility(false);return}
+   const track=jonShakaTextOptions[Number(value)];
+   if(track){jonShakaPlayer.selectTextTrack(track);jonShakaPlayer.setTextTrackVisibility(true)}
+   return;
+  }
+  for(let i=0;i<v.textTracks.length;i++)v.textTracks[i].mode=(String(i)===String(value)?'showing':'disabled');
+ }catch(e){}
 }
 document.addEventListener('DOMContentLoaded',()=>{
  const v=document.getElementById('tvPlayer');
