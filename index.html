@@ -3524,6 +3524,18 @@ async function jonPlayShaka(source,attemptId){
  await jonDestroyShaka();
  const player=new window.shaka.Player(tvPlayer);
  jonShakaPlayer=player;
+ const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+ const verySlow=!!(tvLowData||(connection&&(connection.saveData||["slow-2g","2g"].includes(connection.effectiveType))));
+ const slow=verySlow||!!(connection&&connection.effectiveType==="3g");
+ player.configure({
+  streaming:{
+   lowLatencyMode:tvLatencyMode==="low",
+   bufferingGoal:tvLatencyMode==="low"?12:(slow?20:30),
+   rebufferingGoal:tvLatencyMode==="low"?1.5:(slow?3:2),
+   bufferBehind:tvLowData?10:30
+  },
+  abr:{enabled:true,defaultBandwidthEstimate:verySlow?300000:(slow?500000:1000000)}
+ });
  player.addEventListener("error",event=>{
   const detail=event&&event.detail;
   const critical=detail&&window.shaka&&window.shaka.util&&window.shaka.util.Error&&detail.severity===window.shaka.util.Error.Severity.CRITICAL;
@@ -4606,12 +4618,26 @@ function populateTVQualitySelect(){const s=document.getElementById("tvQualitySel
 function setTVManualQuality(value){tvManualQuality=Number(value);if(hls&&tvManualQuality<0)hls.autoLevelCapping=-1;clearTimeout(tvAbrCapTimer);tvAbrCapTimer=null;applyTVQuality()}
 function applyTVQuality(){if(hls){if(tvManualQuality>=0&&tvManualQuality<hls.levels.length)hls.currentLevel=tvManualQuality;else{hls.autoLevelCapping=-1;hls.currentLevel=-1}return}if(jonShakaPlayer)jonTVApplyShakaQuality()}
 function lowerTVAutoQualityOnBuffer(){
+ if(jonShakaPlayer&&tvManualQuality<0){
+  try{
+   const tracks=jonTVQualityTracks(),active=tracks.find(track=>track&&track.active);
+   const activeRate=Number(active&&active.bandwidth)||Infinity;
+   const lower=tracks.filter(track=>Number(track.bandwidth)>0&&Number(track.bandwidth)<activeRate).sort((a,b)=>Number(b.bandwidth)-Number(a.bandwidth))[0];
+   if(lower){jonShakaPlayer.configure({abr:{enabled:false}});jonShakaPlayer.selectVariantTrack(lower,true);clearTimeout(tvAbrCapTimer);tvAbrCapTimer=null}
+  }catch(_){}
+  return;
+ }
  if(!hls||!hls.levels||hls.levels.length<2||(tvManualQuality>=0&&tvManualQuality<hls.levels.length))return;
  clearTimeout(tvAbrCapTimer);tvAbrCapTimer=null;
  const cap=typeof hls.autoLevelCapping==="number"&&hls.autoLevelCapping>=0?hls.autoLevelCapping:hls.levels.length-1;
  hls.autoLevelCapping=Math.max(0,cap-1);
 }
 function scheduleTVAutoQualityRestore(){
+ if(jonShakaPlayer&&tvManualQuality<0){
+  clearTimeout(tvAbrCapTimer);
+  tvAbrCapTimer=setTimeout(()=>{tvAbrCapTimer=null;if(jonShakaPlayer&&currentTV&&tvManualQuality<0){try{jonShakaPlayer.configure({abr:{enabled:true}})}catch(_){}}},30000);
+  return;
+ }
  if(!hls||(tvManualQuality>=0&&tvManualQuality<hls.levels.length)||typeof hls.autoLevelCapping!=="number"||hls.autoLevelCapping<0)return;
  clearTimeout(tvAbrCapTimer);
  tvAbrCapTimer=setTimeout(()=>{tvAbrCapTimer=null;if(hls&&currentTV&&!(tvManualQuality>=0&&tvManualQuality<hls.levels.length))hls.autoLevelCapping=-1},30000);
