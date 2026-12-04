@@ -3427,7 +3427,6 @@ const JON_PLAYER_LAB_ENGINE=JON_PLAYER_LAB_PARAMS.get("jonEngine")||"native";
 let jonVideoJsPlayer=null;
 let jonShakaPlayer=null;
 let jonShakaDestroyPromise=Promise.resolve();
-let jonPlayerLabLibraries={videojs:null,shaka:null};
 
 function jonLoadPlayerLabScript(src){
  return new Promise((resolve,reject)=>{
@@ -3484,15 +3483,16 @@ async function jonPlayShaka(source,attemptId){
  await jonDestroyShaka();
  const player=new window.shaka.Player(tvPlayer);
  jonShakaPlayer=player;
+ await player.load(source);
+ if(attemptId!==tvPlayAttemptId){await jonDestroyShaka();return false}
  player.addEventListener("error",event=>{
-  if(currentTV&&attemptId===tvPlayAttemptId){
-   const detail=event&&event.detail;
-   tvStatus("⚠️ Shaka playback error"+(detail&&detail.code?" ("+detail.code+")":"")+" — recovering...");
+  const detail=event&&event.detail;
+  const critical=detail&&window.shaka&&window.shaka.util&&window.shaka.util.Error&&detail.severity===window.shaka.util.Error.Severity.CRITICAL;
+  if(critical&&currentTV&&attemptId===tvPlayAttemptId){
+   tvStatus("⚠️ Shaka playback error"+(detail.code?" ("+detail.code+")":"")+" — recovering...");
    recoverTVStream();
   }
  });
- await player.load(source);
- if(attemptId!==tvPlayAttemptId){await jonDestroyShaka();return false}
  try{await tvPlayer.play();setTVConnected()}catch(_){tvNeedTapToPlay()}
  return true;
 }
