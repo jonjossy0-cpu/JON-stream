@@ -4599,7 +4599,8 @@ async function pictureInPictureTV(){
   if(document.pictureInPictureElement){await document.exitPictureInPicture();return}
   if(!document.pictureInPictureEnabled||tvPlayer.readyState<=0)return;
   setJONTVMediaIdentity();
-  await tvPlayer.requestPictureInPicture();
+  if(jonTVVideoJsActive()&&typeof jonVideoJsPlayer.requestPictureInPicture==="function")await jonVideoJsPlayer.requestPictureInPicture();
+  else await tvPlayer.requestPictureInPicture();
  }catch(e){}
 }
 function setTVLatencyMode(mode){
@@ -4621,7 +4622,8 @@ function lowerTVAutoQualityOnBuffer(){
  if(jonShakaPlayer&&tvManualQuality<0){
   try{
    const tracks=jonTVQualityTracks(),active=tracks.find(track=>track&&track.active);
-   const activeRate=Number(active&&active.bandwidth)||Infinity;
+   if(!active||!(Number(active.bandwidth)>0))return;
+   const activeRate=Number(active.bandwidth);
    const lower=tracks.filter(track=>Number(track.bandwidth)>0&&Number(track.bandwidth)<activeRate).sort((a,b)=>Number(b.bandwidth)-Number(a.bandwidth))[0];
    if(lower){jonShakaPlayer.configure({abr:{enabled:false}});jonShakaPlayer.selectVariantTrack(lower,true);clearTimeout(tvAbrCapTimer);tvAbrCapTimer=null}
   }catch(_){}
