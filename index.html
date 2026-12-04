@@ -2367,6 +2367,7 @@ img.jon-ad-media{
     <div class="tv-diagnostic"><b>Network</b><span id="diagNetwork">—</span></div>
     <div class="tv-diagnostic"><b>Reconnects</b><span id="diagReconnects">0</span></div>
     <div class="tv-diagnostic"><b>Source</b><span id="diagSource">Primary</span></div>
+    <div class="tv-diagnostic"><b>Engine</b><span id="diagEngine">HTML5 Video</span></div>
     <div class="tv-diagnostic"><b>Health</b><span id="diagHealth">100%</span></div>
     <div class="tv-diagnostic"><b>Startup</b><span id="diagStartup">—</span></div>
     <div class="tv-diagnostic"><b>Buffer Events</b><span id="diagBufferEvents">0</span></div>
@@ -3505,7 +3506,7 @@ async function jonPlayShaka(source,attemptId){
   const detail=event&&event.detail;
   const critical=detail&&window.shaka&&window.shaka.util&&window.shaka.util.Error&&detail.severity===window.shaka.util.Error.Severity.CRITICAL;
   if(critical&&currentTV&&attemptId===tvPlayAttemptId){
-   tvStatus("⚠️ Shaka playback error"+(detail.code?" ("+detail.code+")")+" — recovering...");
+   tvStatus("⚠️ Shaka playback error"+(detail.code?" ("+detail.code+")":"")+" — recovering...");
    recoverTVStream();
   }
  });
@@ -4129,6 +4130,7 @@ function getTVNetwork(){
 function updateTVDiagnostics(){
  updateTVFullscreenNetwork();
  if(!currentTV)return;
+ tvDiag("diagEngine",getTVActiveEngine());
  let buffer=0;
  try{if(tvPlayer.buffered.length)buffer=Math.max(0,tvPlayer.buffered.end(tvPlayer.buffered.length-1)-tvPlayer.currentTime)}catch(_){}
  tvDiag("diagBuffer",buffer.toFixed(1)+"s");tvDiag("diagNetwork",getTVNetwork());tvDiag("diagReconnects",tvRetryAttempt);
