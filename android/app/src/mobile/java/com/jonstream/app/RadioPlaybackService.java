@@ -5,6 +5,12 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
@@ -34,6 +40,9 @@ public final class RadioPlaybackService extends MediaSessionService {
     public static final String EXTRA_TITLE = "com.jonstream.app.radio.TITLE";
     public static final String EXTRA_MIME_TYPE = "com.jonstream.app.radio.MIME_TYPE";
     public static final String EXTRA_VOLUME = "com.jonstream.app.radio.VOLUME";
+    public static final String EXTRA_ARTWORK_URI = "com.jonstream.app.radio.ARTWORK_URI";
+    public static final String EXTRA_PLAYLIST_JSON = "com.jonstream.app.radio.PLAYLIST_JSON";
+    public static final String EXTRA_STATION_INDEX = "com.jonstream.app.radio.STATION_INDEX";
     public static final String EXTRA_EVENT = "com.jonstream.app.radio.EVENT_TYPE";
     public static final String EXTRA_ERROR = "com.jonstream.app.radio.ERROR";
 
@@ -170,20 +179,72 @@ public final class RadioPlaybackService extends MediaSessionService {
         if (title == null || title.trim().isEmpty()) title = "JON Stream Radio";
 
         String mimeType = intent.getStringExtra(EXTRA_MIME_TYPE);
-        MediaItem.Builder item = new MediaItem.Builder()
-                .setUri(uri)
-                .setMediaMetadata(new MediaMetadata.Builder()
-                        .setTitle(title.trim())
-                        .setArtist("JON MEDIA SERVICE")
-                        .setAlbumTitle("JON Stream • Live Radio")
-                        .build());
-        if (mimeType != null && !mimeType.trim().isEmpty()) {
-            item.setMimeType(mimeType.trim());
+        String artwork = intent.getStringExtra(EXTRA_ARTWORK_URI);
+        String playlistJson = intent.getStringExtra(EXTRA_PLAYLIST_JSON);
+        int stationIndex = intent.getIntExtra(EXTRA_STATION_INDEX, 0);
+        List<MediaItem> queue = buildStationQueue(playlistJson);
+        if (queue != null && !queue.isEmpty() && stationIndex >= 0 && stationIndex < queue.size()) {
+            player.setMediaItems(queue, stationIndex, C.TIME_UNSET);
+        } else {
+            player.setMediaItem(buildMediaItem(uri, title, mimeType, artwork));
         }
-
-        player.setMediaItem(item.build());
         player.prepare();
         player.play();
+    }
+
+    private List<MediaItem> buildStationQueue(String raw) {
+        if (raw == null || raw.length() > 65536) return null;
+        try {
+            JSONArray stations = new JSONArray(raw);
+            if (stations.length() == 0 || stations.length() > 100) return null;
+            List<MediaItem> items = new ArrayList<>();
+            for (int i = 0; i < stations.length(); i++) {
+                JSONObject station = stations.optJSONObject(i);
+                if (station == null) return null;
+                String url = station.optString("url", "");
+                Uri uri = Uri.parse(url);
+                if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                        || uri.getUserInfo() != null) return null;
+                String name = station.optString("name", "JON Stream Radio");
+                String logo = station.optString("logo", "");
+                Uri artwork = null;
+                if (!logo.isEmpty()) {
+                    Uri candidate = Uri.parse(logo);
+                    if ("https".equalsIgnoreCase(candidate.getScheme()) && candidate.getHost() != null) {
+                        artwork = candidate;
+                    }
+                }
+                items.add(buildMediaItem(uri, name, inferMimeType(url, station.optBoolean("premiumHls")), artwork == null ? null : artwork.toString()));
+            }
+            return items;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private String inferMimeType(String rawUrl, boolean premiumHls) {
+        String clean = rawUrl == null ? "" : rawUrl.toLowerCase().split("\\?")[0];
+        if (premiumHls || clean.endsWith(".m3u8") || clean.endsWith(".m3u")) return "application/x-mpegURL";
+        if (clean.endsWith(".mp3")) return "audio/mpeg";
+        if (clean.endsWith(".aac")) return "audio/aac";
+        if (clean.endsWith(".m4a") || clean.endsWith(".mp4")) return "audio/mp4";
+        if (clean.endsWith(".ogg") || clean.endsWith(".opus")) return "audio/ogg";
+        return "";
+    }
+
+    private MediaItem buildMediaItem(Uri uri, String title, String mimeType, String artwork) {
+        MediaMetadata.Builder metadata = new MediaMetadata.Builder()
+                .setTitle(title == null || title.trim().isEmpty() ? "JON Stream Radio" : title.trim())
+                .setArtist("JON MEDIA SERVICE")
+                .setAlbumTitle("JON Stream • Live Radio");
+        if (artwork != null && !artwork.trim().isEmpty()) {
+            metadata.setArtworkUri(Uri.parse(artwork));
+        }
+        MediaItem.Builder item = new MediaItem.Builder()
+                .setUri(uri)
+                .setMediaMetadata(metadata.build());
+        if (mimeType != null && !mimeType.trim().isEmpty()) item.setMimeType(mimeType.trim());
+        return item.build();
     }
 
     @Override
