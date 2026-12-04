@@ -315,7 +315,7 @@ button:active{transform:scale(.98)}
 .logo{
  width:clamp(68px,13vw,96px);
  height:clamp(68px,13vw,96px);
- object-fit:contain;
+  object-fit:contain!important;
  border-radius:20px;
  display:block;
  margin:0 auto;
@@ -687,7 +687,7 @@ audio,video{
 .tv-logo{
  width:48px;
  height:48px;
- object-fit:contain;
+  object-fit:contain!important;
  border-radius:10px;
  background:#fff;
  flex-shrink:0;
@@ -1537,7 +1537,7 @@ img.jon-ad-media{
  display:block;
  width:auto!important;height:auto!important;
  max-width:82px;max-height:82px;
- object-fit:contain;
+  object-fit:contain!important;
  object-position:center;
  padding:3px;
  border:0!important;
@@ -4519,7 +4519,7 @@ function stopTV(){
  tvSourceList=[];
  destroyTVEngine();
  try{
-  tvPlayer.pause();
+  jonTVPause();
   tvPlayer.removeAttribute("src");
   tvPlayer.load();
  }catch(_){}
@@ -7055,8 +7055,8 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
   if(gate&&!gate.hidden){if(pendingChannel)attemptPlay(pendingChannel.channel.url,pendingChannel.channel.name,pendingChannel.index);return;}
   if(typeof currentTV!=="undefined"&&currentTV){
    const player=tvPlayer;
-   if(player&&!player.paused){tvUserPaused=true;clearTimeout(tvStartupTimer);clearTimeout(tvRetryTimer);tvRetryTimer=null;player.pause();if(typeof tvStatus==="function")tvStatus("⏸ Paused");}
-   else if(player){tvUserPaused=false;try{const resume=player.play();if(resume&&resume.then)resume.then(()=>{if(typeof setTVConnected==="function")setTVConnected()}).catch(()=>{if(typeof tvNeedTapToPlay==="function")tvNeedTapToPlay()})}catch(_){if(typeof tvNeedTapToPlay==="function")tvNeedTapToPlay()}}
+   if(player&&!jonTVIsPaused()){tvUserPaused=true;clearTimeout(tvStartupTimer);clearTimeout(tvRetryTimer);tvRetryTimer=null;jonTVPause();if(typeof tvStatus==="function")tvStatus("⏸ Paused");}
+   else if(player){tvUserPaused=false;try{const resume=jonTVPlay();if(resume&&resume.then)resume.then(()=>{if(typeof setTVConnected==="function")setTVConnected()}).catch(()=>{if(typeof tvNeedTapToPlay==="function")tvNeedTapToPlay()})}catch(_){if(typeof tvNeedTapToPlay==="function")tvNeedTapToPlay()}}
    return;
   }
   const index=selectedChannelIndex>=0?selectedChannelIndex:(typeof currentTVIndex==="number"?currentTVIndex:0);
