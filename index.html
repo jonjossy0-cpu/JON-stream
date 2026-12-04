@@ -818,7 +818,7 @@ audio,video{
 }
 #tvVideoFrame.jon-videojs-lab-active .video-js .vjs-tech{
  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
- object-fit:contain;
+ object-fit:var(--jon-tv-fit,contain)!important;
 }
 #tvVideoFrame.jon-videojs-lab-active .video-js .vjs-control-bar,
 #tvVideoFrame.jon-videojs-lab-active .video-js .vjs-big-play-button,
@@ -828,6 +828,13 @@ audio,video{
 #tvVideoFrame.jon-videojs-lab-active .video-js .vjs-loading-spinner,
 #tvVideoFrame.jon-videojs-lab-active .video-js .vjs-poster{display:none!important;visibility:hidden!important}
 #tvVideoFrame.jon-videojs-lab-active .tv-fullscreen-overlay{z-index:20;pointer-events:none}
+/* Keep JON Stream transport/action controls above the mini-player media layer. */
+#tvPlayerBox .video-js{z-index:0!important}
+#tvPlayerBox .tv-controls,
+#tvPlayerBox .advanced-media-player,
+#tvPlayerBox .jon-player-actions,
+#tvPlayerBox .more-controls-panel{position:relative;z-index:5}
+#tvPlayerBox .tv-fullscreen-overlay{z-index:30!important}
 #tvVideoFrame.jon-videojs-lab-active .tv-fullscreen-overlay button,
 #tvVideoFrame.jon-videojs-lab-active .tv-fullscreen-overlay select{pointer-events:auto}
 </style>
@@ -1174,7 +1181,7 @@ img.jon-ad-media{
 #tvVideoFrame:fullscreen{position:relative;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100vw;height:100vh;max-height:100vh;min-height:100vh;margin:0;padding:0;border-radius:0;overflow:hidden;background:#000}
 #tvVideoFrame:fullscreen #tvPlayer{display:block;width:100%;height:100%;max-height:100%;margin:auto;object-fit:contain}
 #tvVideoFrame:fullscreen>.video-js,#tvVideoFrame:fullscreen .video-js{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important}
-#tvVideoFrame:fullscreen .video-js .vjs-tech{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:auto!important;object-fit:contain!important}
+#tvVideoFrame:fullscreen .video-js .vjs-tech{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:auto!important;object-fit:var(--jon-tv-fit,contain)!important}
 #tvVideoFrame:fullscreen .tv-fullscreen-overlay{display:flex}
 #tvFullscreenNetwork{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:38px;width:auto;height:32px;padding:4px 7px;flex:0 0 auto;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:rgba(5,15,30,.72);color:#22c55e;font-size:10px;font-weight:800;line-height:1}
 #tvFullscreenNetwork .jon-network-bars{display:block;width:22px;height:18px;overflow:visible}
@@ -6241,7 +6248,16 @@ if(authPanel){
  video.addEventListener("volumechange",syncFullscreenControls);
  window.setTVFit=function(value){
   const fitValue=["contain","cover","fill"].includes(value)?value:"contain";
-  video.style.objectFit=fitValue;
+  /* Apply the selected fit to both the native media element and Video.js tech layer. */
+  video.style.setProperty("object-fit",fitValue,"important");
+  if(frame){
+   frame.style.setProperty("--jon-tv-fit",fitValue);
+   frame.querySelectorAll(".video-js .vjs-tech").forEach(function(layer){
+    layer.style.setProperty("object-fit",fitValue,"important");
+    layer.style.setProperty("width","100%","important");
+    layer.style.setProperty("height","100%","important");
+   });
+  }
   if(fit)fit.value=fitValue;
   if(fsFit)fsFit.value=fitValue;
  };
