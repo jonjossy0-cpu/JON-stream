@@ -89,7 +89,7 @@ public final class RadioPlaybackService extends MediaSessionService {
             public void onPlayerError(androidx.media3.common.PlaybackException error) {
                 RadioCrashDiagnostics.record(RadioPlaybackService.this,
                         "MEDIA3 PLAYER ERROR code=" + (error == null ? "unknown" : error.errorCode)
-                                + " name=" + (error == null ? "unknown" : error.errorCodeName), error);
+                                + " message=" + (error == null ? "unknown" : error.getMessage()), error);
                 sendEvent("error", error == null ? "Playback failed" : error.getMessage());
             }
         });
