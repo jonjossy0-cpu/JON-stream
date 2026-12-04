@@ -3510,8 +3510,8 @@ if(JON_PLAYER_LAB_ENABLED){
   JON_PLAYER_LAB_UI?jonEnsureVideoJs():Promise.resolve(),
   JON_PLAYER_LAB_ENGINE==="shaka"?jonEnsureShaka():Promise.resolve()
  ]).catch(error=>console.warn("JON Player Lab prewarm failed:",error));
- if(typeof window.requestIdleCallback==="function")window.requestIdleCallback(warmPlayerLab,{timeout:1200});
- else window.setTimeout(warmPlayerLab,250);
+ /* Start async library downloads before a channel is selected. */
+ window.setTimeout(warmPlayerLab,0);
 }
 async function jonDestroyShaka(){
  if(!jonShakaPlayer)return jonShakaDestroyPromise;
