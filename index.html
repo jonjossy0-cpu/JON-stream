@@ -2345,7 +2345,6 @@ img.jon-ad-media{
     <div class="tv-diagnostic"><b>Source</b><span id="diagSource">Primary</span></div>
     <div class="tv-diagnostic"><b>Health</b><span id="diagHealth">100%</span></div>
     <div class="tv-diagnostic"><b>Startup (Playing)</b><span id="diagStartup">—</span></div>
-    <div class="tv-diagnostic"><b>Startup Mode</b><span id="diagStartupMode">Auto</span></div>
     <div class="tv-diagnostic"><b>Manifest</b><span id="diagManifest">—</span></div>
     <div class="tv-diagnostic"><b>First Fragment</b><span id="diagFirstFragment">—</span></div>
     <div class="tv-diagnostic"><b>First Frame</b><span id="diagFirstFrame">—</span></div>
@@ -4074,9 +4073,6 @@ function startTVDiagnostics(){
  },3000);
 }
 function configureHLS(){
- const startupTestLevel=new URLSearchParams(window.location.search).get("tvStartLevel");
- const startupABTest=startupTestLevel==="0";
- const mode=document.getElementById("diagStartupMode");if(mode)mode.textContent=startupABTest?"A/B: Level 0":"Auto";
  const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
  const verySlow=tvLowData||(c&&(c.saveData||["slow-2g","2g"].includes(c.effectiveType)));
  const slow=verySlow||(c&&c.effectiveType==="3g");
@@ -4088,7 +4084,7 @@ function configureHLS(){
   maxMaxBufferLength:tvLatencyMode==="low"?24:(slow?48:60),
   backBufferLength:tvLatencyMode==="low"?10:(slow?12:30),
   maxBufferSize:slow?20*1000*1000:60*1000*1000,
-  startLevel:startupABTest?0:-1,
+  startLevel:-1,
   testBandwidth:true,
   abrBandWidthFactor:verySlow?0.6:(slow?0.7:0.95),
   abrBandWidthUpFactor:verySlow?0.4:(slow?0.5:0.7),
@@ -4229,7 +4225,7 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
  if(isM3U8&&window.Hls&&Hls.isSupported()){
   hls=new Hls(configureHLS());hls.attachMedia(tvPlayer);
   hls.on(Hls.Events.MEDIA_ATTACHED,()=>{try{hls.loadSource(source)}catch(_){recoverTVStream()}});
-  hls.on(Hls.Events.MANIFEST_PARSED,()=>{recordTVStartupMilestone("manifest");recordTVHLSProfile(currentTV,hls.levels);updateQuality();populateTVQualitySelect();if(!(new URLSearchParams(window.location.search).get("tvStartLevel")==="0"&&tvManualQuality<0))applyTVQuality();try{tvPlayer.play().then(setTVConnected).catch(()=>tvNeedTapToPlay())}catch(_){tvStatus("▶ Tap PLAY")}});
+  hls.on(Hls.Events.MANIFEST_PARSED,()=>{recordTVStartupMilestone("manifest");recordTVHLSProfile(currentTV,hls.levels);updateQuality();populateTVQualitySelect();applyTVQuality();try{tvPlayer.play().then(setTVConnected).catch(()=>tvNeedTapToPlay())}catch(_){tvStatus("▶ Tap PLAY")}});
   hls.on(Hls.Events.LEVEL_SWITCHED,()=>{updateQuality();populateTVQualitySelect();updateTVDiagnostics()});
   hls.on(Hls.Events.FRAG_BUFFERED,()=>{updateTVFullscreenNetwork()});
   hls.on(Hls.Events.FRAG_LOADED,(event,data)=>{if(!data||!data.frag||!data.frag.type||data.frag.type==="main")recordTVStartupMilestone("fragment");recordTVFragmentThroughput(data)});
