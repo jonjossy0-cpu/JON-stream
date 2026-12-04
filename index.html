@@ -2509,8 +2509,25 @@ function loadRadioCurrentSource(){
   else if(cleanUrl.endsWith(".m4a") || cleanUrl.endsWith(".mp4")) mime="audio/mp4";
   else if(cleanUrl.endsWith(".ogg") || cleanUrl.endsWith(".opus")) mime="audio/ogg";
   window.__jonNativeRadioActive=true;
-  const stationIndex=stations.indexOf(currentStation);
-  const stationQueue=stations.map(station=>({
+  // Build the lock-screen queue from the same live catalog that already
+  // merges Admin App radio records through the public app-data event.
+  // Keep Premium stations out of the hardware/media-session queue unless
+  // Premium entitlement has been confirmed, so Next/Previous cannot bypass
+  // the normal in-app Premium gate.
+  const premiumQueueAllowed=!!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed);
+  let playableStations=stations.filter(station=>
+   String(station.accessTier||"free").toLowerCase()!=="premium"||premiumQueueAllowed
+  );
+  // Media3 queue validation is intentionally bounded. Always keep the
+  // selected station in the queue even if the catalog exceeds that bound.
+  if(playableStations.length>100){
+   const selectedIndex=playableStations.indexOf(currentStation);
+   playableStations=selectedIndex>=100
+    ?[currentStation,...playableStations.filter(station=>station!==currentStation).slice(0,99)]
+    :playableStations.slice(0,100);
+  }
+  const stationIndex=playableStations.indexOf(currentStation);
+  const stationQueue=playableStations.map(station=>({
    name:String(station.name||"JON Stream Radio"),
    url:String(station.url||""),
    logo:String(station.logo||""),
