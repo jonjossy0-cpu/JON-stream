@@ -95,6 +95,8 @@ public class MainActivity extends Activity {
     };
     private static final String HOME = "https://appassets.androidplatform.net/assets/index.html";
     private String lastKnownUrl = HOME;
+    // Remember the last JON Stream page separately from Inbox navigation.
+    private String lastStreamUrl = HOME;
     private WebViewAssetLoader assetLoader;
     private final StringBuilder numberBuffer = new StringBuilder();
     private final Handler handler = new Handler();
@@ -240,8 +242,14 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(createAppWebViewClient());
 
         setContentView(root);
+        if (savedInstanceState != null) {
+            String restoredStreamUrl = savedInstanceState.getString("last_stream_url");
+            if (restoredStreamUrl != null && (restoredStreamUrl.startsWith(HOME)
+                    || isInboxUrl(Uri.parse(restoredStreamUrl)))) lastStreamUrl = restoredStreamUrl;
+        }
         if (savedInstanceState != null && savedInstanceState.getBundle("webview_state") != null) {
-            webView.restoreState(savedInstanceState.getBundle("webview_state"));
+            WebBackForwardList restored = webView.restoreState(savedInstanceState.getBundle("webview_state"));
+            if (restored == null) loadHome();
         } else {
             loadHome();
         }
@@ -293,12 +301,18 @@ public class MainActivity extends Activity {
 
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
-                if (url != null && (url.startsWith(HOME) || isInboxUrl(Uri.parse(url)))) lastKnownUrl = url;
+                if (url != null && (url.startsWith(HOME) || isInboxUrl(Uri.parse(url)))) {
+                    lastKnownUrl = url;
+                    if (!isInboxUrl(Uri.parse(url))) lastStreamUrl = url;
+                }
             }
 
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (url != null && (url.startsWith(HOME) || isInboxUrl(Uri.parse(url)))) lastKnownUrl = url;
+                if (url != null && (url.startsWith(HOME) || isInboxUrl(Uri.parse(url)))) {
+                    lastKnownUrl = url;
+                    if (!isInboxUrl(Uri.parse(url))) lastStreamUrl = url;
+                }
                 if (isInboxUrl(Uri.parse(url))) {
                     requestInboxNotificationPermissionIfNeeded();
                     dispatchAndroidPermissionStatus();
@@ -1051,9 +1065,20 @@ public class MainActivity extends Activity {
             "(function(){try{return typeof window.__jonHandleNativeBack==='function'&&window.__jonHandleNativeBack();}catch(e){return false;}})()",
             value -> {
                 backHandlingPending = false;
-                if (isFinishing() || isDestroyed()) return;
+                if (isFinishing() || isDestroyed() || webView == null) return;
                 if ("true".equals(value)) return;
-                if (webView != null && webView.canGoBack()) webView.goBack();
+                Uri current = Uri.parse(webView.getUrl() == null ? "" : webView.getUrl());
+                if (isInboxUrl(current)) {
+                    // Keep the launcher Activity alive when Inbox has no WebView history.
+                    if (webView.canGoBack()) webView.goBack();
+                    else {
+                        String target = lastStreamUrl;
+                        if (target == null || isInboxUrl(Uri.parse(target))) target = HOME;
+                        webView.loadUrl(target);
+                    }
+                    return;
+                }
+                if (webView.canGoBack()) webView.goBack();
                 else super.onBackPressed();
             });
     }
@@ -1063,6 +1088,7 @@ public class MainActivity extends Activity {
         Bundle webState = new Bundle();
         if (webView != null) webView.saveState(webState);
         outState.putBundle("webview_state", webState);
+        outState.putString("last_stream_url", lastStreamUrl);
         super.onSaveInstanceState(outState);
     }
 
