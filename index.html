@@ -2344,7 +2344,10 @@ img.jon-ad-media{
     <div class="tv-diagnostic"><b>Reconnects</b><span id="diagReconnects">0</span></div>
     <div class="tv-diagnostic"><b>Source</b><span id="diagSource">Primary</span></div>
     <div class="tv-diagnostic"><b>Health</b><span id="diagHealth">100%</span></div>
-    <div class="tv-diagnostic"><b>Startup</b><span id="diagStartup">—</span></div>
+    <div class="tv-diagnostic"><b>Startup (Playing)</b><span id="diagStartup">—</span></div>
+    <div class="tv-diagnostic"><b>Manifest</b><span id="diagManifest">—</span></div>
+    <div class="tv-diagnostic"><b>First Fragment</b><span id="diagFirstFragment">—</span></div>
+    <div class="tv-diagnostic"><b>First Frame</b><span id="diagFirstFrame">—</span></div>
     <div class="tv-diagnostic"><b>Buffer Events</b><span id="diagBufferEvents">0</span></div>
     <div class="tv-diagnostic"><b>Buffer Time</b><span id="diagBufferTime">0s</span></div>
      <div class="tv-diagnostic"><b>Dropped Frames</b><span id="diagDroppedFrames">—</span></div>
@@ -3796,9 +3799,17 @@ async function checkTVStreamHealth(url,name){
 let tvRetryAttempt=0,tvRetryTimer=null,tvStallTimer=null,tvDiagnosticsTimer=null,tvStartupTimer=null,tvPlayAttemptId=0;
 let tvLastFrameAt=0,tvFrameMonitorId=null,tvLastStallRecoveryAt=0,tvFullscreenCandidateLevel="",tvFullscreenCandidateCount=0;
 let tvPerfChannelKey="",tvPerfStartedAt=0,tvPerfFirstPlayingAt=0,tvPerfBufferCount=0,tvPerfBufferingStartedAt=0,tvPerfBufferingMs=0;
+let tvPerfManifestAt=0,tvPerfFirstFragmentAt=0,tvPerfFirstFrameAt=0;
+function recordTVStartupMilestone(kind,at=Date.now()){
+ if(!tvPerfStartedAt||!Number.isFinite(at))return;
+ const elapsed=Math.max(0,(at-tvPerfStartedAt)/1000).toFixed(2)+"s";
+ if(kind==="manifest"&&!tvPerfManifestAt){tvPerfManifestAt=at;tvDiag("diagManifest",elapsed)}
+ if(kind==="fragment"&&!tvPerfFirstFragmentAt){tvPerfFirstFragmentAt=at;tvDiag("diagFirstFragment",elapsed)}
+ if(kind==="frame"&&!tvPerfFirstFrameAt){tvPerfFirstFrameAt=at;tvDiag("diagFirstFrame",elapsed)}
+}
 function resetTVPerformance(key){
- tvPerfChannelKey=key;tvPerfStartedAt=key?Date.now():0;tvPerfFirstPlayingAt=0;tvPerfBufferCount=0;tvPerfBufferingStartedAt=0;tvPerfBufferingMs=0;
- tvDiag("diagStartup","—");tvDiag("diagBufferEvents","0");tvDiag("diagBufferTime","0s");
+ tvPerfChannelKey=key;tvPerfStartedAt=key?Date.now():0;tvPerfFirstPlayingAt=0;tvPerfBufferCount=0;tvPerfBufferingStartedAt=0;tvPerfBufferingMs=0;tvPerfManifestAt=0;tvPerfFirstFragmentAt=0;tvPerfFirstFrameAt=0;
+ tvDiag("diagStartup","—");tvDiag("diagManifest","—");tvDiag("diagFirstFragment","—");tvDiag("diagFirstFrame","—");tvDiag("diagBufferEvents","0");tvDiag("diagBufferTime","0s");
 }
 function updateTVPerformance(){
  if(!tvPerfStartedAt)return;
@@ -4023,6 +4034,7 @@ function startTVFrameMonitor(){
  const onFrame=()=>{
   if(!currentTV)return;
   tvLastFrameAt=Date.now();
+  recordTVStartupMilestone("frame",tvLastFrameAt);
   try{tvFrameMonitorId=tvPlayer.requestVideoFrameCallback(onFrame)}catch(_){tvFrameMonitorId=null}
  };
  try{tvFrameMonitorId=tvPlayer.requestVideoFrameCallback(onFrame)}catch(_){tvFrameMonitorId=null}
@@ -4213,10 +4225,10 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
  if(isM3U8&&window.Hls&&Hls.isSupported()){
   hls=new Hls(configureHLS());hls.attachMedia(tvPlayer);
   hls.on(Hls.Events.MEDIA_ATTACHED,()=>{try{hls.loadSource(source)}catch(_){recoverTVStream()}});
-  hls.on(Hls.Events.MANIFEST_PARSED,()=>{recordTVHLSProfile(currentTV,hls.levels);updateQuality();populateTVQualitySelect();applyTVQuality();try{tvPlayer.play().then(setTVConnected).catch(()=>tvNeedTapToPlay())}catch(_){tvStatus("▶ Tap PLAY")}});
+  hls.on(Hls.Events.MANIFEST_PARSED,()=>{recordTVStartupMilestone("manifest");recordTVHLSProfile(currentTV,hls.levels);updateQuality();populateTVQualitySelect();applyTVQuality();try{tvPlayer.play().then(setTVConnected).catch(()=>tvNeedTapToPlay())}catch(_){tvStatus("▶ Tap PLAY")}});
   hls.on(Hls.Events.LEVEL_SWITCHED,()=>{updateQuality();populateTVQualitySelect();updateTVDiagnostics()});
   hls.on(Hls.Events.FRAG_BUFFERED,()=>{updateTVFullscreenNetwork()});
-  hls.on(Hls.Events.FRAG_LOADED,(event,data)=>{recordTVFragmentThroughput(data)});
+  hls.on(Hls.Events.FRAG_LOADED,(event,data)=>{if(!data||!data.frag||!data.frag.type||data.frag.type==="main")recordTVStartupMilestone("fragment");recordTVFragmentThroughput(data)});
   hls.on(Hls.Events.ERROR,(event,data)=>{if(!data||!data.fatal)return;tvStatus("🔄 Recovering stream...");if(data.type===Hls.ErrorTypes.MEDIA_ERROR){try{hls.recoverMediaError();return}catch(_){} }recoverTVStream()});
  }else if(isM3U8&&tvPlayer.canPlayType("application/vnd.apple.mpegurl")){
   tvPlayer.src=source;tvPlayer.addEventListener("loadedmetadata",()=>{try{tvPlayer.play().then(setTVConnected).catch(()=>tvNeedTapToPlay())}catch(_){}},{once:true});
@@ -4424,6 +4436,7 @@ function syncTVPlayPauseButton(){
  const fs=document.getElementById("tvFullscreenPlay");if(fs)fs.textContent=paused?"▶ Play":"⏸ Pause";
 }
 tvPlayer.addEventListener("play",syncTVPlayPauseButton);tvPlayer.addEventListener("pause",syncTVPlayPauseButton);syncTVPlayPauseButton();
+if(typeof tvPlayer.requestVideoFrameCallback!=="function")tvPlayer.addEventListener("loadeddata",()=>recordTVStartupMilestone("frame"),{passive:true});
 /* TV EVENTS - recovery, never delete a channel */
 tvPlayer.addEventListener("playing",()=>{clearTimeout(tvStartupTimer);if(tvPerfStartedAt&&!tvPerfFirstPlayingAt)tvPerfFirstPlayingAt=Date.now();if(tvPerfBufferingStartedAt){tvPerfBufferingMs+=Date.now()-tvPerfBufferingStartedAt;tvPerfBufferingStartedAt=0}updateTVPerformance();scheduleTVAutoQualityRestore();tvLastProgress=tvPlayer.currentTime||0;tvLastProgressAt=Date.now();tvLastStallRecoveryAt=0;setTVConnected()});
 tvPlayer.addEventListener("waiting",()=>{if(currentTV){if(tvPerfFirstPlayingAt&&!tvPerfBufferingStartedAt){tvPerfBufferingStartedAt=Date.now();tvPerfBufferCount++}updateTVPerformance();lowerTVAutoQualityOnBuffer();tvStatus("⏳ Buffering...")}});
