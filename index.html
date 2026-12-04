@@ -810,18 +810,29 @@ audio,video{
 
 <style id="jonVideoJsLabStyles">
 /* Video.js is an invisible compatibility wrapper only: JON Stream owns all visible controls. */
+/* Remove Video.js intrinsic 16:9 padding: the wrapper must inherit the full frame canvas. */
 #tvVideoFrame.jon-videojs-lab-active>.video-js,
 #tvVideoFrame.jon-videojs-lab-active .video-js{
- position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
- min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;
- aspect-ratio:auto!important;margin:0!important;padding:0!important;z-index:1!important;
- background:#000!important;overflow:hidden!important;
+ position:absolute!important;inset:0!important;display:block!important;
+ width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;
+ max-width:none!important;max-height:none!important;aspect-ratio:auto!important;
+ padding:0!important;padding-top:0!important;margin:0!important;box-sizing:border-box!important;
+ z-index:1!important;background:#000!important;overflow:hidden!important;
 }
-#tvVideoFrame.jon-videojs-lab-active .video-js .vjs-tech{
- position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
- min-width:100%!important;min-height:100%!important;max-width:none!important;max-height:none!important;
- aspect-ratio:auto!important;object-fit:var(--jon-tv-fit,contain)!important;
+/* Keep the actual media element tied to the same full-screen canvas and selected fit mode. */
+#tvVideoFrame.jon-videojs-lab-active .video-js .vjs-tech,
+#tvVideoFrame.jon-videojs-lab-active #tvPlayer{
+ position:absolute!important;inset:0!important;display:block!important;
+ width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;
+ max-width:none!important;max-height:none!important;aspect-ratio:auto!important;
+ padding:0!important;margin:0!important;box-sizing:border-box!important;
+ object-fit:var(--jon-tv-fit,contain)!important;
 }
+/* JON Stream's own controls must stay above sponsor cards and the ticker on the home mini-player too. */
+#tvVideoFrame.jon-videojs-lab-active .tv-fullscreen-overlay{z-index:200!important;pointer-events:none}
+#tvVideoFrame.jon-videojs-lab-active .tv-fullscreen-overlay button,
+#tvVideoFrame.jon-videojs-lab-active .tv-fullscreen-overlay select,
+#tvVideoFrame.jon-videojs-lab-active .tv-fullscreen-overlay label{pointer-events:auto}
 #tvVideoFrame.jon-videojs-lab-active .video-js .vjs-control-bar,
 #tvVideoFrame.jon-videojs-lab-active .video-js .vjs-big-play-button,
 #tvVideoFrame.jon-videojs-lab-active .video-js .vjs-text-track-display,
