@@ -37,6 +37,7 @@ import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
 import androidx.webkit.WebViewAssetLoader;
 import android.webkit.WebView;
+import android.webkit.WebBackForwardList;
 import android.webkit.JavascriptInterface;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -244,8 +245,7 @@ public class MainActivity extends Activity {
         setContentView(root);
         if (savedInstanceState != null) {
             String restoredStreamUrl = savedInstanceState.getString("last_stream_url");
-            if (restoredStreamUrl != null && (restoredStreamUrl.startsWith(HOME)
-                    || isInboxUrl(Uri.parse(restoredStreamUrl)))) lastStreamUrl = restoredStreamUrl;
+            if (restoredStreamUrl != null && restoredStreamUrl.startsWith(HOME)) lastStreamUrl = restoredStreamUrl;
         }
         if (savedInstanceState != null && savedInstanceState.getBundle("webview_state") != null) {
             WebBackForwardList restored = webView.restoreState(savedInstanceState.getBundle("webview_state"));
