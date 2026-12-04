@@ -68,6 +68,12 @@ public final class RadioPlaybackService extends MediaSessionService {
         mediaSession = new MediaSession.Builder(this, player)
                 .setSessionActivity(sessionActivity)
                 .build();
+        // This service is started directly by the app's JavaScript bridge and does not
+        // require a MediaController to bind first. Register the session explicitly so
+        // MediaSessionService can manage its media notification and foreground state.
+        addSession(mediaSession);
+        RadioCrashDiagnostics.record(this,
+                "Radio MediaSession registered=" + isSessionAdded(mediaSession), null);
 
         player.addListener(new Player.Listener() {
             @Override
@@ -102,10 +108,19 @@ public final class RadioPlaybackService extends MediaSessionService {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        int result = super.onStartCommand(intent, flags, startId);
-        if (intent == null || intent.getAction() == null) return result;
+        String action = intent == null ? null : intent.getAction();
+        boolean appRadioCommand = ACTION_PLAY.equals(action)
+                || ACTION_PAUSE.equals(action)
+                || ACTION_RESUME.equals(action)
+                || ACTION_STOP.equals(action)
+                || ACTION_SET_VOLUME.equals(action);
 
-        String action = intent.getAction();
+        // MediaSessionService treats unknown start intents as invalid media-button
+        // actions and may stop itself. Pass null for our app-owned commands while still
+        // invoking the superclass lifecycle implementation.
+        int result = super.onStartCommand(appRadioCommand ? null : intent, flags, startId);
+        if (intent == null || action == null) return result;
+
         RadioCrashDiagnostics.record(this, "RadioPlaybackService onStartCommand action=" + action, null);
         if (ACTION_PLAY.equals(action)) {
             playStation(intent);
