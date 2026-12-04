@@ -4088,7 +4088,27 @@ function updateTVFullscreenNetwork(){
  try{for(let i=0;i<tvPlayer.buffered.length;i++){const from=tvPlayer.buffered.start(i),to=tvPlayer.buffered.end(i);if(tvPlayer.currentTime>=from-0.25&&tvPlayer.currentTime<=to+0.25){buffer=Math.max(0,to-tvPlayer.currentTime);break}}}catch(_){}
  let required=0;
  if(hls){const idx=hls.currentLevel>=0?hls.currentLevel:hls.nextLevel;if(idx>=0&&hls.levels[idx])required=(hls.levels[idx].bitrate||0)/1000000}
+ else if(jonShakaPlayer){try{const active=(jonShakaPlayer.getVariantTracks()||[]).find(track=>track&&track.active);if(active&&Number(active.bandwidth)>0)required=Number(active.bandwidth)/1000000}catch(_){}}
  tvFullscreenRequiredMbps=required||null;
+ /* Shaka exposes an estimated bandwidth, not the exact fragment-transfer
+    throughput used by the hls.js/mpegts/dash measurement paths. Keep its
+    provenance explicit instead of mislabelling it as a direct measurement. */
+ if(jonShakaPlayer){
+  try{
+   const stats=jonShakaPlayer.getStats()||{},estimate=Number(stats.estimatedBandwidth)/1000000;
+   if(Number.isFinite(estimate)&&estimate>0){
+    const ratio=required>0?estimate/required:null;
+    let level,label;
+    if(buffer<1||(ratio!==null&&ratio<0.9)){level="bad";label="Bad"}
+    else if((ratio!==null&&ratio<1.4)||estimate<3){level="weak";label="Weak"}
+    else if((ratio!==null&&ratio<2)||estimate<6){level="good";label="Good"}
+    else{level="very-good";label="Very Good"}
+    const stable=stabilizeTVFullscreenLevel(level,buffer);tvFullscreenPlaybackLevel=stable;
+    paintTVFullscreenNetworkAlternating(stable,"~"+estimate.toFixed(1)+" Mbps",tvFullscreenLevelLabel(stable),"Shaka estimated bandwidth (not direct fragment throughput)"+(required?" • active variant "+required.toFixed(2)+" Mbps":"")+" • "+buffer.toFixed(1)+"s buffer");
+    return;
+   }
+  }catch(_){}
+ }
  const fresh=tvFullscreenMeasuredMbps!==null&&(Date.now()-tvFullscreenSpeedAt)<45000;
  if(!fresh){
   const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
