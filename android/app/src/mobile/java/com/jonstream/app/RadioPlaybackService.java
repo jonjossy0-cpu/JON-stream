@@ -56,6 +56,9 @@ public final class RadioPlaybackService extends MediaSessionService {
         RadioCrashDiagnostics.record(this, "RadioPlaybackService onCreate", null);
 
         player = new ExoPlayer.Builder(this).build();
+        // Keep a live radio station selected when its stream ends; explicit
+        // media-session Next/Previous actions still move through the station queue.
+        player.setRepeatMode(Player.REPEAT_MODE_ONE);
         player.setAudioAttributes(
                 new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
