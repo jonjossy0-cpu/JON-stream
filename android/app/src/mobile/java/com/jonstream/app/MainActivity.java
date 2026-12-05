@@ -425,6 +425,20 @@ public class MainActivity extends Activity {
                 if (isInboxUrl(Uri.parse(url))) {
                     requestInboxNotificationPermissionIfNeeded();
                     dispatchAndroidPermissionStatus();
+                    // The "Back to Stream" link is required by the Mini App, but
+                    // the APK uses its native Back handling to close this Inbox WebView.
+                    // Hide it only inside the dedicated APK Inbox WebView.
+                    if (view == inboxWebView) {
+                        view.evaluateJavascript(
+                                "(function(){var id='jon-apk-hide-back-stream';" +
+                                "if(!document.getElementById(id)){" +
+                                "var s=document.createElement('style');s.id=id;" +
+                                "s.textContent='.back-stream{display:none!important;visibility:hidden!important;pointer-events:none!important}';" +
+                                "(document.head||document.documentElement).appendChild(s);" +
+                                "}})();",
+                                null
+                        );
+                    }
                 }
             }
 
