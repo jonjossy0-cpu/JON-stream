@@ -116,6 +116,7 @@ public final class RadioPlaybackService extends MediaSessionService {
             @Override
             public void onMediaItemTransition(MediaItem mediaItem, int reason) {
                 persistPlayerState();
+                sendEvent("station_changed", null);
             }
 
             @Override
