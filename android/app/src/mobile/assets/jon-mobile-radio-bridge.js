@@ -403,6 +403,10 @@
   });
   window.addEventListener("offline", function () {
     if (!nativeRadio || !currentStation) return;
+    try {
+      const state = JSON.parse(bridge.getRadioState() || "{}");
+      if (!state.playWhenReady && !state.isPlaying && !state.isBuffering) return;
+    } catch (_) {}
     clearNativeReconnect(false);
     setRadioStatus("🔴 Network offline — waiting...");
     updateNativeRadioDiagnostics("Offline");
@@ -411,7 +415,7 @@
     if (!nativeRadio || !currentStation) return;
     try {
       const state = JSON.parse(bridge.getRadioState() || "{}");
-      if (!state.isPlaying && !state.isBuffering) scheduleNativeReconnect();
+      if (state.playWhenReady && !state.isPlaying && !state.isBuffering) scheduleNativeReconnect();
       else syncFromNative();
     } catch (_) {
       scheduleNativeReconnect();
