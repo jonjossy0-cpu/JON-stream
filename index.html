@@ -1962,6 +1962,46 @@ img.jon-ad-media{
 }
 </style>
 
+
+<style id="jonFullscreenViewportCompatibility">
+/* Fullscreen sizing for Chromium, Android WebView and prefixed WebKit fullscreen. */
+#tvVideoFrame:fullscreen,
+#tvVideoFrame:-webkit-full-screen{
+  position:fixed!important;inset:0!important;display:block!important;
+  box-sizing:border-box!important;width:100vw!important;height:100vh!important;
+  min-width:100vw!important;min-height:100vh!important;max-width:100vw!important;max-height:100vh!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  overflow:hidden!important;background:#000!important;isolation:isolate!important;
+}
+@supports (height:100dvh){
+  #tvVideoFrame:fullscreen,#tvVideoFrame:-webkit-full-screen{height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important}
+}
+#tvVideoFrame:fullscreen>#tvPlayer,
+#tvVideoFrame:-webkit-full-screen>#tvPlayer{
+  position:absolute!important;inset:0!important;display:block!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-width:100%!important;max-height:100%!important;margin:0!important;padding:0!important;
+  object-fit:var(--jon-tv-fit,contain)!important;object-position:center!important;background:#000!important;
+}
+#tvVideoFrame:fullscreen>.video-js,
+#tvVideoFrame:fullscreen .video-js,
+#tvVideoFrame:-webkit-full-screen>.video-js,
+#tvVideoFrame:-webkit-full-screen .video-js{
+  position:absolute!important;inset:0!important;display:block!important;
+  width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;
+  max-width:100%!important;max-height:100%!important;margin:0!important;padding:0!important;
+  overflow:hidden!important;background:#000!important;
+}
+#tvVideoFrame:fullscreen .video-js .vjs-tech,
+#tvVideoFrame:-webkit-full-screen .video-js .vjs-tech{
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  min-width:100%!important;min-height:100%!important;max-width:100%!important;max-height:100%!important;
+  margin:0!important;object-fit:var(--jon-tv-fit,contain)!important;object-position:center!important;
+}
+#tvVideoFrame:fullscreen .tv-fullscreen-overlay,
+#tvVideoFrame:-webkit-full-screen .tv-fullscreen-overlay{position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
+</style>
+
 </head>
 
 <body>
