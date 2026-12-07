@@ -7,6 +7,11 @@
   let nativeTimerInterval = null;
   let nativeTimerEndAt = 0;
   let syncing = false;
+  let nativeReconnectTimer = null;
+  let nativeBufferingTimer = null;
+  let nativeReconnectAttempts = 0;
+  const NATIVE_RETRY_DELAYS = [10000, 15000, 20000, 30000];
+  const NATIVE_MAX_RETRIES = 8;
 
   const originalSelectStation = window.selectStation;
   const originalPlayCurrent = window.playCurrent;
@@ -19,6 +24,80 @@
 
   function stationList() {
     try { return Array.isArray(stations) ? stations : []; } catch (_) { return []; }
+  }
+
+  function setRadioStatus(message, isReady) {
+    const status = document.getElementById("radioStatus");
+    if (!status) return;
+    status.textContent = message;
+    // The main JON Stream player uses a white Ready state before playback starts.
+    status.style.color = isReady ? "#ffffff" : "";
+  }
+
+  function updateNativeRadioDiagnostics(connection) {
+    const connectionNode = document.getElementById("radioDiagConnection");
+    const reconnectNode = document.getElementById("radioDiagReconnects");
+    const networkNode = document.getElementById("radioDiagNetwork");
+    if (connectionNode && connection) connectionNode.textContent = connection;
+    if (reconnectNode) reconnectNode.textContent = String(nativeReconnectAttempts);
+    if (networkNode) networkNode.textContent = navigator.onLine ? "Online" : "Offline";
+  }
+
+  function clearNativeReconnect(resetAttempts) {
+    if (nativeReconnectTimer !== null) clearTimeout(nativeReconnectTimer);
+    if (nativeBufferingTimer !== null) clearTimeout(nativeBufferingTimer);
+    nativeReconnectTimer = null;
+    nativeBufferingTimer = null;
+    if (resetAttempts) nativeReconnectAttempts = 0;
+    updateNativeRadioDiagnostics();
+  }
+
+  function getNativeRetryDelay() {
+    const modeControl = document.getElementById("radioLatencyMode");
+    const mode = modeControl ? modeControl.value : "balanced";
+    const multiplier = mode === "low" ? 0.8 : mode === "data" ? 1.2 : 1;
+    const base = NATIVE_RETRY_DELAYS[Math.min(nativeReconnectAttempts, NATIVE_RETRY_DELAYS.length - 1)];
+    return Math.round(base * multiplier);
+  }
+
+  function scheduleNativeReconnect() {
+    if (!nativeRadio || !currentStation || nativeReconnectTimer !== null) return;
+    if (!navigator.onLine) {
+      setRadioStatus("🔴 Network offline — waiting...");
+      updateNativeRadioDiagnostics("Offline");
+      return;
+    }
+    if (nativeReconnectAttempts >= NATIVE_MAX_RETRIES) {
+      setRadioStatus("⚠️ Stream unavailable — retry protection active");
+      updateNativeRadioDiagnostics("Unavailable");
+      return;
+    }
+
+    if (nativeBufferingTimer !== null) clearTimeout(nativeBufferingTimer);
+    nativeBufferingTimer = null;
+    const delay = getNativeRetryDelay();
+    nativeReconnectAttempts += 1;
+    updateNativeRadioDiagnostics("Reconnecting");
+    setRadioStatus("🔄 Reconnecting in " + Math.round(delay / 1000) + "s...");
+    nativeReconnectTimer = setTimeout(function () {
+      nativeReconnectTimer = null;
+      if (!nativeRadio || !currentStation) return;
+      if (!navigator.onLine) {
+        setRadioStatus("🔴 Network offline — waiting...");
+        updateNativeRadioDiagnostics("Offline");
+        return;
+      }
+      const list = stationList();
+      let index = list.indexOf(currentStation);
+      if (index < 0) index = list.findIndex(item => item && item.url === currentStation.url);
+      if (index < 0) index = 0;
+      if (!requestNativePlayback(currentStation, index)) {
+        scheduleNativeReconnect();
+        return;
+      }
+      setRadioStatus("🔄 Connecting...");
+      updateNativeRadioDiagnostics("Connecting");
+    }, delay);
   }
 
   function setTimerDisplay() {
@@ -96,7 +175,11 @@
       if (!nativeRadio) {
         if (state.timerEndAt === 0 && state.url === "") {
           const label = document.getElementById("nowPlaying");
-          if (label && !window.currentStation) label.textContent = "Select a radio station";
+          if (label && !currentStation) {
+            label.textContent = "Select a radio station";
+            setRadioStatus("⚪ Ready", true);
+            updateNativeRadioDiagnostics("Ready");
+          }
         }
         return;
       }
@@ -119,11 +202,30 @@
       const status = document.getElementById("radioStatus");
       if (label) label.innerHTML = "🔴 Now Playing: <b>" + escapeHTML(station.name || state.title || "JON FM ETHIOPIA") + "</b>";
       // Connection status is independent from the Play/Pause control.
-      // Only show a state when native playback reports a real connection phase.
-      if (status) {
-        if (state.isPlaying) status.textContent = "🟢 Connected";
-        else if (state.isBuffering) status.textContent = "⏳ Buffering...";
-        else if (state.playWhenReady) status.textContent = "🔄 Connecting...";
+      // A pending retry takes precedence over the player's transient error state.
+      if (nativeReconnectTimer !== null) {
+        updateNativeRadioDiagnostics("Reconnecting");
+      } else if (state.isPlaying) {
+        clearNativeReconnect(true);
+        setRadioStatus("🟢 Connected");
+        updateNativeRadioDiagnostics("Connected");
+      } else if (state.isBuffering) {
+        setRadioStatus("⏳ Buffering...");
+        updateNativeRadioDiagnostics("Buffering");
+        if (nativeBufferingTimer !== null) clearTimeout(nativeBufferingTimer);
+        nativeBufferingTimer = setTimeout(function () {
+          nativeBufferingTimer = null;
+          try {
+            const latest = JSON.parse(bridge.getRadioState() || "{}");
+            if (nativeRadio && latest.isBuffering) scheduleNativeReconnect();
+          } catch (_) {}
+        }, 30000);
+      } else if (state.playWhenReady) {
+        setRadioStatus("🔄 Connecting...");
+        updateNativeRadioDiagnostics("Connecting");
+      } else {
+        setRadioStatus("⏸ Paused");
+        updateNativeRadioDiagnostics("Paused");
       }
       clearBrowserMediaSession();
     } catch (_) {
@@ -143,11 +245,9 @@
     return "";
   }
 
-  function playNativeStation(index) {
+  function requestNativePlayback(station, index) {
     const list = stationList();
-    const station = list[index];
     if (!station || !/^https:\/\//i.test(String(station.url || ""))) return false;
-
     const queue = list.map(item => ({
       url: String(item && item.url || ""),
       name: String(item && item.name || "JON FM ETHIOPIA"),
@@ -158,7 +258,7 @@
       queue.every(item => /^https:\/\//i.test(item.url));
     const queueJson = queueIsSafe ? JSON.stringify(queue) : "";
     const queueIndex = queueIsSafe ? index : 0;
-    const accepted = bridge.playRadio(
+    return bridge.playRadio(
       station.url,
       station.name || "JON FM ETHIOPIA",
       nativeMimeType(station.url, station),
@@ -167,7 +267,14 @@
       queueJson,
       queueIndex
     );
-    if (!accepted) return false;
+  }
+
+  function playNativeStation(index) {
+    const list = stationList();
+    const station = list[index];
+    if (!station || !/^https:\/\//i.test(String(station.url || ""))) return false;
+    clearNativeReconnect(true);
+    if (!requestNativePlayback(station, index)) return false;
 
     nativeRadio = true;
     currentStation = station;
@@ -187,7 +294,8 @@
     const label = document.getElementById("nowPlaying");
     const status = document.getElementById("radioStatus");
     if (label) label.innerHTML = "🔴 Now Playing: <b>" + escapeHTML(station.name || "JON FM ETHIOPIA") + "</b>";
-    if (status) status.textContent = "🔄 Connecting...";
+    setRadioStatus("🔄 Connecting...");
+    updateNativeRadioDiagnostics("Connecting");
     clearBrowserMediaSession();
     return true;
   }
@@ -200,9 +308,10 @@
 
   window.playCurrent = function () {
     if (nativeRadio) {
+      clearNativeReconnect(false);
       bridge.resumeRadio();
-      const status = document.getElementById("radioStatus");
-      if (status) status.textContent = "🔄 Connecting...";
+      setRadioStatus("🔄 Connecting...");
+      updateNativeRadioDiagnostics("Connecting");
       return;
     }
     return originalPlayCurrent && originalPlayCurrent.apply(this, arguments);
@@ -210,7 +319,10 @@
 
   window.pauseRadio = function () {
     if (nativeRadio) {
+      clearNativeReconnect(false);
       bridge.pauseRadio();
+      setRadioStatus("⏸ Paused");
+      updateNativeRadioDiagnostics("Paused");
       // Pause is a playback-control state, not a connection-status label.
       return;
     }
@@ -219,6 +331,7 @@
 
   window.stopRadio = function () {
     if (nativeRadio) {
+      clearNativeReconnect(true);
       bridge.stopRadio();
       nativeRadio = false;
       applyTimer(0);
@@ -257,35 +370,30 @@
 
   window.__jonNativeRadioEvent = function (event, message) {
     if (event === "error" && nativeRadio) {
-      const index = stationList().indexOf(currentStation);
-      bridge.stopRadio();
-      nativeRadio = false;
-      applyTimer(0);
-      if (originalSelectStation && index >= 0) originalSelectStation(index);
-      const status = document.getElementById("radioStatus");
-      if (status) status.textContent = message || "Native Radio unavailable — using Web Radio";
+      scheduleNativeReconnect();
       return;
     }
     if (event === "timer_expired" || event === "stopped") {
+      clearNativeReconnect(true);
       nativeRadio = false;
       applyTimer(0);
       clearBrowserMediaSession();
-      const status = document.getElementById("radioStatus");
-      if (status) status.textContent = "⚪ Stopped";
+      setRadioStatus("⚪ Stopped");
+      updateNativeRadioDiagnostics("Stopped");
       const label = document.getElementById("nowPlaying");
       if (label) label.textContent = "Radio stopped";
       return;
     }
     syncFromNative();
     if (event === "buffering") {
-      const status = document.getElementById("radioStatus");
-      if (status) status.textContent = "⏳ Buffering...";
+      setRadioStatus("⏳ Buffering...");
+      updateNativeRadioDiagnostics("Buffering");
     } else if (event === "playing") {
-      const status = document.getElementById("radioStatus");
-      if (status) status.textContent = "🟢 Connected";
+      clearNativeReconnect(true);
+      setRadioStatus("🟢 Connected");
+      updateNativeRadioDiagnostics("Connected");
     }
-    // "paused" is intentionally not written to radioStatus:
-    // Play/Pause belongs to the playback control, not the connection status.
+    // Paused is reflected separately from the Play/Pause transport control.
   };
 
   window.addEventListener("pageshow", syncFromNative);
@@ -293,6 +401,27 @@
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) syncFromNative();
   });
+  window.addEventListener("offline", function () {
+    if (!nativeRadio || !currentStation) return;
+    clearNativeReconnect(false);
+    setRadioStatus("🔴 Network offline — waiting...");
+    updateNativeRadioDiagnostics("Offline");
+  });
+  window.addEventListener("online", function () {
+    if (!nativeRadio || !currentStation) return;
+    try {
+      const state = JSON.parse(bridge.getRadioState() || "{}");
+      if (!state.isPlaying && !state.isBuffering) scheduleNativeReconnect();
+      else syncFromNative();
+    } catch (_) {
+      scheduleNativeReconnect();
+    }
+  });
+
+  if (!currentStation) {
+    setRadioStatus("⚪ Ready", true);
+    updateNativeRadioDiagnostics("Ready");
+  }
 
   let attempts = 0;
   function restoreWhenReady() {
