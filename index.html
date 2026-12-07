@@ -4051,7 +4051,7 @@ function updateCurrentTVHealthFromPlayer(state,title){
 }
 
 function tvDiag(id,value){const e=document.getElementById(id);if(e)e.textContent=String(value)}
-let tvFullscreenPlaybackLevel="unknown",tvFullscreenMeasuredMbps=null,tvFullscreenRequiredMbps=null,tvFullscreenSpeedAt=0,tvFullscreenSamples=[];
+let tvFullscreenPlaybackLevel="unknown",tvFullscreenMeasuredMbps=null,tvFullscreenRequiredMbps=null,tvFullscreenSpeedAt=0,tvFullscreenSamples=[],tvFullscreenSampleSource="";
 function paintTVFullscreenNetwork(level,label,detail){
  const badge=document.getElementById("tvFullscreenNetwork");if(!badge)return;
  badge.dataset.level=level;badge.title="TV stream bandwidth: "+detail;
@@ -4067,21 +4067,22 @@ function paintTVFullscreenNetworkAlternating(level,mbpsLabel,qualityLabel,detail
 /* Measure only media fragments that the active player already downloads.
    No speed-test files, polling downloads, or additional network requests. */
 function resetTVFullscreenNetworkMeasurement(){
- tvFullscreenSamples=[];tvFullscreenMeasuredMbps=null;tvFullscreenRequiredMbps=null;tvFullscreenSpeedAt=0;
+ tvFullscreenSamples=[];tvFullscreenMeasuredMbps=null;tvFullscreenRequiredMbps=null;tvFullscreenSpeedAt=0;tvFullscreenSampleSource="";
  tvFullscreenPlaybackLevel="unknown";tvFullscreenCandidateLevel="";tvFullscreenCandidateCount=0;
  paintTVFullscreenNetwork("unknown","— Mbps • Waiting","Waiting for the active TV stream measurement");
 }
-function recordTVMeasuredMbps(value){
+function recordTVMeasuredMbps(value,source){
  const mbps=Number(value);
  if(!Number.isFinite(mbps)||mbps<=0||mbps>1000)return;
  const now=Date.now();
  tvFullscreenSamples=tvFullscreenSamples.filter(sample=>now-sample.at<45000);
- tvFullscreenSamples.push({mbps,at:now});
+ tvFullscreenSamples.push({mbps,at:now,source:String(source||"Player measurement")});
  if(tvFullscreenSamples.length>5)tvFullscreenSamples.shift();
  const ordered=tvFullscreenSamples.map(sample=>sample.mbps).sort((a,b)=>a-b);
  const middle=Math.floor(ordered.length/2);
  tvFullscreenMeasuredMbps=ordered.length%2?ordered[middle]:(ordered[middle-1]+ordered[middle])/2;
  tvFullscreenSpeedAt=now;
+ tvFullscreenSampleSource=String(source||"Player measurement");
 }
 function recordTVFragmentThroughput(data){
  const stats=data&&data.stats,frag=data&&data.frag,loading=stats&&stats.loading;
@@ -4089,7 +4090,7 @@ function recordTVFragmentThroughput(data){
  if(frag&&frag.type&&frag.type!=="main")return;
  const bytes=Number(stats.loaded),start=Number(loading.start),end=Number(loading.end),elapsed=end-start;
  if(bytes<=0||!Number.isFinite(start)||!Number.isFinite(end)||elapsed<20||elapsed>120000)return;
- recordTVMeasuredMbps((bytes*8)/(elapsed*1000));
+ recordTVMeasuredMbps((bytes*8)/(elapsed*1000),"HLS segment throughput");
 }
 function stabilizeTVFullscreenLevel(level,buffer){
  if(!level)return tvFullscreenPlaybackLevel;
@@ -4109,6 +4110,24 @@ function stabilizeTVFullscreenLevel(level,buffer){
 function tvFullscreenLevelLabel(level){
  return level==="very-good"?"Very Good":level==="good"?"Good":level==="weak"?"Weak":level==="bad"?"Bad":"Checking";
 }
+function getTVRequiredBitrateMbps(){
+ try{
+  if(hls&&Array.isArray(hls.levels)){
+   const idx=hls.currentLevel>=0?hls.currentLevel:hls.nextLevel;
+   const rate=idx>=0&&hls.levels[idx]?Number(hls.levels[idx].bitrate):0;
+   if(rate>0)return rate/1000000;
+  }
+  if(jonShakaPlayer){
+   const active=(jonShakaPlayer.getVariantTracks()||[]).find(track=>track&&track.active);
+   if(active&&Number(active.bandwidth)>0)return Number(active.bandwidth)/1000000;
+  }
+  if(window.jonDashPlayer&&typeof window.jonDashPlayer.getCurrentRepresentationForType==="function"){
+   const rep=window.jonDashPlayer.getCurrentRepresentationForType("video");
+   if(rep&&Number(rep.bandwidth)>0)return Number(rep.bandwidth)/1000000;
+  }
+ }catch(_){}
+ return 0;
+}
 function updateTVFullscreenNetwork(){
  if(navigator.onLine===false){tvFullscreenPlaybackLevel="bad";paintTVFullscreenNetwork("bad","— Mbps • Offline","Device is offline; no stream data is being transferred");return}
  if(!currentTV||!tvPlayer||tvPlayer.ended){
@@ -4120,66 +4139,48 @@ function updateTVFullscreenNetwork(){
  if(tvPlayer.error){tvFullscreenPlaybackLevel="bad";paintTVFullscreenNetwork("bad","— Mbps • Bad","The active TV stream reported a playback error");return}
  let buffer=0;
  try{for(let i=0;i<tvPlayer.buffered.length;i++){const from=tvPlayer.buffered.start(i),to=tvPlayer.buffered.end(i);if(tvPlayer.currentTime>=from-0.25&&tvPlayer.currentTime<=to+0.25){buffer=Math.max(0,to-tvPlayer.currentTime);break}}}catch(_){}
- let required=0;
- if(hls){const idx=hls.currentLevel>=0?hls.currentLevel:hls.nextLevel;if(idx>=0&&hls.levels[idx])required=(hls.levels[idx].bitrate||0)/1000000}
- else if(jonShakaPlayer){try{const active=(jonShakaPlayer.getVariantTracks()||[]).find(track=>track&&track.active);if(active&&Number(active.bandwidth)>0)required=Number(active.bandwidth)/1000000}catch(_){}}
+ const required=getTVRequiredBitrateMbps();
  tvFullscreenRequiredMbps=required||null;
- /* Shaka exposes an estimated bandwidth, not the exact fragment-transfer
-    throughput used by the hls.js/mpegts/dash measurement paths. Keep its
-    provenance explicit instead of mislabelling it as a direct measurement. */
- if(jonShakaPlayer){
-  try{
+ /* Normalize each engine into one shared bandwidth sample. Sources remain
+    explicit: segment/transport throughput is measured; Shaka and browser
+    downlink values are estimates and are labelled as such. */
+ try{
+  if(jonShakaPlayer){
    const stats=jonShakaPlayer.getStats()||{},estimate=Number(stats.estimatedBandwidth)/1000000;
-   if(Number.isFinite(estimate)&&estimate>0){
-    const ratio=required>0?estimate/required:null;
-    let level,label;
-    if(buffer<1||(ratio!==null&&ratio<0.9)){level="bad";label="Bad"}
-    else if((ratio!==null&&ratio<1.4)||estimate<3){level="weak";label="Weak"}
-    else if((ratio!==null&&ratio<2)||estimate<6){level="good";label="Good"}
-    else{level="very-good";label="Very Good"}
-    const stable=stabilizeTVFullscreenLevel(level,buffer);tvFullscreenPlaybackLevel=stable;
-    paintTVFullscreenNetworkAlternating(stable,"~"+estimate.toFixed(1)+" Mbps",tvFullscreenLevelLabel(stable),"Shaka estimated bandwidth (not direct fragment throughput)"+(required?" • active variant "+required.toFixed(2)+" Mbps":"")+" • "+buffer.toFixed(1)+"s buffer");
-    return;
-   }
-  }catch(_){}
- }
+   if(estimate>0)recordTVMeasuredMbps(estimate,"Shaka estimated bandwidth");
+  }else if(window.jonDashPlayer&&typeof window.jonDashPlayer.getAverageThroughput==="function"){
+   const kbps=Number(window.jonDashPlayer.getAverageThroughput("video"));
+   if(kbps>0)recordTVMeasuredMbps(kbps/1000,"DASH throughput estimate");
+  }
+ }catch(_){}
  const fresh=tvFullscreenMeasuredMbps!==null&&(Date.now()-tvFullscreenSpeedAt)<45000;
+ let measured=fresh?tvFullscreenMeasuredMbps:0,source=fresh?tvFullscreenSampleSource:"";
  if(!fresh){
   const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
   const estimate=connection?Number(connection.downlink):0;
-  if(Number.isFinite(estimate)&&estimate>0){
-   const ratio=required>0?estimate/required:null;
-   let estimateLevel,estimateLabel;
-   if(buffer<1||(ratio!==null&&ratio<0.9)){estimateLevel="bad";estimateLabel="Bad"}
-   else if((ratio!==null&&ratio<1.4)||estimate<3){estimateLevel="weak";estimateLabel="Weak"}
-   else if((ratio!==null&&ratio<2)||estimate<6){estimateLevel="good";estimateLabel="Good"}
-   else{estimateLevel="very-good";estimateLabel="Very Good"}
-   const stableEstimateLevel=stabilizeTVFullscreenLevel(estimateLevel,buffer);
-   tvFullscreenPlaybackLevel=stableEstimateLevel;
-   paintTVFullscreenNetworkAlternating(stableEstimateLevel,"~"+estimate.toFixed(1)+" Mbps",tvFullscreenLevelLabel(stableEstimateLevel),"Browser network estimate, not a direct stream measurement"+(required?" • channel bitrate "+required.toFixed(2)+" Mbps":"")+" • "+buffer.toFixed(1)+"s buffer");
-   return;
-  }
+  if(Number.isFinite(estimate)&&estimate>0){measured=estimate;source="Browser network estimate"}
+ }
+ if(!(measured>0)){
   tvFullscreenPlaybackLevel=buffer<1?"bad":"unknown";
-  const label=buffer<1?"— Mbps • Bad":"— Mbps • Checking";
-  paintTVFullscreenNetwork(tvFullscreenPlaybackLevel,label,"Waiting for completed fragments from the active TV stream"+(required?" • channel bitrate "+required.toFixed(2)+" Mbps":""));
+  paintTVFullscreenNetwork(tvFullscreenPlaybackLevel,buffer<1?"— Mbps • Bad":"— Mbps • Checking","Waiting for bandwidth information from the active player"+(required?" • channel bitrate "+required.toFixed(2)+" Mbps":""));
   return;
  }
- const measured=tvFullscreenMeasuredMbps,ratio=required>0?measured/required:null;
- let level,label;
- if(buffer<1.5||(ratio!==null&&ratio<0.9)){level="bad";label="Bad"}
- else if(buffer<3||(ratio!==null&&ratio<1.4)){level="weak";label="Weak"}
- else if(buffer<8||(ratio!==null&&ratio<2)){level="good";label="Good"}
- else{level="very-good";label="Very Good"}
+ const ratio=required>0?measured/required:null;
+ let level;
+ if(buffer<1.5||(ratio!==null&&ratio<0.9)){level="bad"}
+ else if(buffer<3||(ratio!==null&&ratio<1.4)){level="weak"}
+ else if(buffer<8||(ratio!==null&&ratio<2)){level="good"}
+ else{level="very-good"}
  if(ratio===null){
-  if(measured<1.5){level="bad";label="Bad"}
-  else if(measured<3){level="weak";label="Weak"}
-  else if(measured<6){level="good";label="Good"}
-  else{level="very-good";label="Very Good"}
+  if(measured<1.5)level="bad";
+  else if(measured<3)level="weak";
+  else if(measured<6)level="good";
+  else level="very-good";
  }
- const stableLevel=stabilizeTVFullscreenLevel(level,buffer);
- tvFullscreenPlaybackLevel=stableLevel;
- const compared=ratio===null?"active channel bitrate not exposed":"channel bitrate "+required.toFixed(2)+" Mbps • headroom "+ratio.toFixed(1)+"×";
- paintTVFullscreenNetworkAlternating(stableLevel,measured.toFixed(1)+" Mbps",tvFullscreenLevelLabel(stableLevel),measured.toFixed(2)+" Mbps measured from active TV fragments • "+compared+" • "+buffer.toFixed(1)+"s buffer");
+ const stable=stabilizeTVFullscreenLevel(level,buffer);tvFullscreenPlaybackLevel=stable;
+ const provenance=/estimate/i.test(source)?"estimated":"measured";
+ const detail=measured.toFixed(2)+" Mbps "+provenance+" via "+source+(required?" • channel bitrate "+required.toFixed(2)+" Mbps • headroom "+ratio.toFixed(1)+"×":" • active bitrate not exposed")+" • "+buffer.toFixed(1)+"s buffer";
+ paintTVFullscreenNetworkAlternating(stable,(provenance==="estimated"?"~":"")+measured.toFixed(1)+" Mbps",tvFullscreenLevelLabel(stable),detail);
 }
 function getTVNetwork(){
  const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
@@ -4194,24 +4195,34 @@ function updateTVDiagnostics(){
  try{if(tvPlayer.buffered.length)buffer=Math.max(0,tvPlayer.buffered.end(tvPlayer.buffered.length-1)-tvPlayer.currentTime)}catch(_){}
  tvDiag("diagBuffer",buffer.toFixed(1)+"s");tvDiag("diagNetwork",getTVNetwork());tvDiag("diagReconnects",tvRetryAttempt);
  let bitrate="—",latency="—";
- if(hls){
-  const level=hls.currentLevel>=0?hls.currentLevel:hls.nextLevel;
-  if(level>=0&&hls.levels[level]&&hls.levels[level].bitrate)bitrate=(hls.levels[level].bitrate/1000000).toFixed(2)+" Mbps";
-  try{if(typeof hls.latency==="number"&&isFinite(hls.latency))latency=hls.latency.toFixed(1)+"s"}catch(_){}
- }else if(jonShakaPlayer){
-  updateTVShakaDiagnostics();
-  bitrate=document.getElementById("diagBitrate")?.textContent||"—";
-  latency=document.getElementById("diagLatency")?.textContent||"—";
- }else if(window.jonDashPlayer){
-  try{const kbps=Number(window.jonDashPlayer.getAverageThroughput("video"));if(Number.isFinite(kbps)&&kbps>0)bitrate=(kbps/1000).toFixed(2)+" Mbps"}catch(_){}
- }
+ try{
+  if(hls){
+   const level=hls.currentLevel>=0?hls.currentLevel:hls.nextLevel;
+   if(level>=0&&hls.levels[level]&&hls.levels[level].bitrate)bitrate=(hls.levels[level].bitrate/1000000).toFixed(2)+" Mbps";
+   if(typeof hls.latency==="number"&&Number.isFinite(hls.latency))latency=hls.latency.toFixed(1)+"s";
+  }else if(jonShakaPlayer){
+   const tracks=jonShakaPlayer.getVariantTracks()||[],active=tracks.find(track=>track&&track.active);
+   const rate=Number(active&&active.bandwidth);
+   if(rate>0)bitrate=(rate/1000000).toFixed(2)+" Mbps";
+   const stats=jonShakaPlayer.getStats()||{},liveLatency=Number(stats.liveLatency);
+   if(Number.isFinite(liveLatency)&&liveLatency>=0)latency=liveLatency.toFixed(1)+"s";
+   if(tracks.length)recordTVShakaProfile(currentTV,tracks);
+  }else if(window.jonDashPlayer){
+   const rep=typeof window.jonDashPlayer.getCurrentRepresentationForType==="function"?window.jonDashPlayer.getCurrentRepresentationForType("video"):null;
+   if(rep&&Number(rep.bandwidth)>0)bitrate=(Number(rep.bandwidth)/1000000).toFixed(2)+" Mbps";
+   if(typeof window.jonDashPlayer.getCurrentLiveLatency==="function"){
+    const liveLatency=Number(window.jonDashPlayer.getCurrentLiveLatency());
+    if(Number.isFinite(liveLatency)&&liveLatency>=0)latency=liveLatency.toFixed(1)+"s";
+   }
+  }
+ }catch(_){}
  tvDiag("diagBitrate",bitrate);tvDiag("diagLatency",latency);updateTVHLSProfileDiagnostics();
  let dropped="—";
  try{
   const playback=typeof tvPlayer.getVideoPlaybackQuality==="function"?tvPlayer.getVideoPlaybackQuality():null;
   let total=playback&&Number.isFinite(Number(playback.totalVideoFrames))?Number(playback.totalVideoFrames):Number(tvPlayer.webkitDecodedFrameCount);
   let count=playback&&Number.isFinite(Number(playback.droppedVideoFrames))?Number(playback.droppedVideoFrames):Number(tvPlayer.webkitDroppedFrameCount);
-  if(jonShakaPlayer){try{const stats=jonShakaPlayer.getStats()||{};const sd=Number(stats.droppedFrames),sc=Number(stats.decodedFrames);if(Number.isFinite(sd)&&Number.isFinite(sc)){count=sd;total=sd+sc}}catch(_){}}
+  if(jonShakaPlayer){try{const stats=jonShakaPlayer.getStats()||{},sd=Number(stats.droppedFrames),sc=Number(stats.decodedFrames);if(Number.isFinite(sd)&&Number.isFinite(sc)){count=sd;total=sd+sc}}catch(_){}}
   if(Number.isFinite(total)&&total>0&&Number.isFinite(count))dropped=Math.round(count)+" / "+Math.round(total)+" ("+((count/total)*100).toFixed(1)+"%)";
   else if(Number.isFinite(total)&&total>0)dropped="Available; count unsupported";
  }catch(_){}
@@ -4434,10 +4445,10 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
  }else if(!shakaStarted&&isM3U8&&tvPlayer.canPlayType("application/vnd.apple.mpegurl")){
   tvPlayer.src=source;tvPlayer.addEventListener("loadedmetadata",()=>{try{jonTVPlay().then(setTVConnected).catch(()=>tvNeedTapToPlay())}catch(_){}},{once:true});
  }else if(!shakaStarted&&(kind==="flv"||kind==="ts")&&window.mpegts&&mpegts.isSupported()){
-  try{window.jonMpegtsPlayer=mpegts.createPlayer({type:kind==="flv"?"flv":"mpegts",url:source,isLive:true},{enableWorker:true,enableStashBuffer:true,stashInitialSize:384});window.jonMpegtsPlayer.attachMediaElement(tvPlayer);window.jonMpegtsPlayer.on(mpegts.Events.ERROR,()=>recoverTVStream());window.jonMpegtsPlayer.on(mpegts.Events.STATISTICS_INFO,(stats)=>{if(stats&&Number.isFinite(Number(stats.speed))&&Number(stats.speed)>0)recordTVMeasuredMbps(Number(stats.speed)*8/1000)});window.jonMpegtsPlayer.load();window.jonMpegtsPlayer.play().catch(()=>tvNeedTapToPlay());}
+  try{window.jonMpegtsPlayer=mpegts.createPlayer({type:kind==="flv"?"flv":"mpegts",url:source,isLive:true},{enableWorker:true,enableStashBuffer:true,stashInitialSize:384});window.jonMpegtsPlayer.attachMediaElement(tvPlayer);window.jonMpegtsPlayer.on(mpegts.Events.ERROR,()=>recoverTVStream());window.jonMpegtsPlayer.on(mpegts.Events.STATISTICS_INFO,(stats)=>{if(stats&&Number.isFinite(Number(stats.speed))&&Number(stats.speed)>0)recordTVMeasuredMbps(Number(stats.speed)*8/1000,"MPEG-TS transport throughput")});window.jonMpegtsPlayer.load();window.jonMpegtsPlayer.play().catch(()=>tvNeedTapToPlay());}
   catch(_){tvStatus("⚠️ MPEG-TS/FLV player failed");recoverTVStream()}
  }else if(!shakaStarted&&kind==="dash"&&window.dashjs){
-  try{window.jonDashPlayer=dashjs.MediaPlayer().create();window.jonDashPlayer.initialize(tvPlayer,source,true);window.jonDashPlayer.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED,()=>{setTVConnected();updateTVDiagnostics()});window.jonDashPlayer.on(dashjs.MediaPlayer.events.PLAYBACK_PROGRESS,()=>{try{const kbps=window.jonDashPlayer.getAverageThroughput("video");if(Number.isFinite(Number(kbps))&&Number(kbps)>0)recordTVMeasuredMbps(Number(kbps)/1000)}catch(_){}});window.jonDashPlayer.on(dashjs.MediaPlayer.events.ERROR,()=>recoverTVStream());}
+  try{window.jonDashPlayer=dashjs.MediaPlayer().create();window.jonDashPlayer.initialize(tvPlayer,source,true);window.jonDashPlayer.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED,()=>{setTVConnected();updateTVDiagnostics()});window.jonDashPlayer.on(dashjs.MediaPlayer.events.PLAYBACK_PROGRESS,()=>{try{const kbps=window.jonDashPlayer.getAverageThroughput("video");if(Number.isFinite(Number(kbps))&&Number(kbps)>0)recordTVMeasuredMbps(Number(kbps)/1000,"DASH throughput estimate")}catch(_){}});window.jonDashPlayer.on(dashjs.MediaPlayer.events.ERROR,()=>recoverTVStream());}
   catch(_){tvStatus("⚠️ DASH player failed");recoverTVStream()}
  }else if(!shakaStarted&&kind==="webrtc"){
   tvStatus("⚠️ WebRTC requires a compatible WebRTC player/signaling source");tvDiag("diagSource","WebRTC — player/signaling required");
@@ -4659,30 +4670,49 @@ function populateTVQualitySelect(){const s=document.getElementById("tvQualitySel
 function setTVManualQuality(value){tvManualQuality=Number(value);if(hls&&tvManualQuality<0)hls.autoLevelCapping=-1;clearTimeout(tvAbrCapTimer);tvAbrCapTimer=null;applyTVQuality()}
 function applyTVQuality(){if(hls){if(tvManualQuality>=0&&tvManualQuality<hls.levels.length)hls.currentLevel=tvManualQuality;else{hls.autoLevelCapping=-1;hls.currentLevel=-1}return}if(jonShakaPlayer)jonTVApplyShakaQuality()}
 function lowerTVAutoQualityOnBuffer(){
- if(jonShakaPlayer&&tvManualQuality<0){
+ if(tvManualQuality>=0)return;
+ if(jonShakaPlayer){
   try{
    const tracks=jonTVQualityTracks(),active=tracks.find(track=>track&&track.active);
    if(!active||!(Number(active.bandwidth)>0))return;
-   const activeRate=Number(active.bandwidth);
-   const lower=tracks.filter(track=>Number(track.bandwidth)>0&&Number(track.bandwidth)<activeRate).sort((a,b)=>Number(b.bandwidth)-Number(a.bandwidth))[0];
+   const lower=tracks.filter(track=>Number(track.bandwidth)>0&&Number(track.bandwidth)<Number(active.bandwidth)).sort((a,b)=>Number(b.bandwidth)-Number(a.bandwidth))[0];
    if(lower){jonShakaPlayer.configure({abr:{enabled:false}});jonShakaPlayer.selectVariantTrack(lower,true);clearTimeout(tvAbrCapTimer);tvAbrCapTimer=null}
   }catch(_){}
   return;
  }
- if(!hls||!hls.levels||hls.levels.length<2||(tvManualQuality>=0&&tvManualQuality<hls.levels.length))return;
- clearTimeout(tvAbrCapTimer);tvAbrCapTimer=null;
- const cap=typeof hls.autoLevelCapping==="number"&&hls.autoLevelCapping>=0?hls.autoLevelCapping:hls.levels.length-1;
- hls.autoLevelCapping=Math.max(0,cap-1);
+ if(hls&&hls.levels&&hls.levels.length>1){
+  clearTimeout(tvAbrCapTimer);tvAbrCapTimer=null;
+  const cap=typeof hls.autoLevelCapping==="number"&&hls.autoLevelCapping>=0?hls.autoLevelCapping:hls.levels.length-1;
+  hls.autoLevelCapping=Math.max(0,cap-1);return;
+ }
+ /* DASH exposes adaptive quality controls; MPEG-TS and native single-track
+    streams keep their own engine behavior because they expose no safe variant
+    selector to the shared JON quality control. */
+ if(window.jonDashPlayer){
+  try{
+   const player=window.jonDashPlayer,levels=player.getBitrateInfoListFor("video")||[],current=Number(player.getQualityFor("video"));
+   if(levels.length>1&&Number.isFinite(current)&&current>0){
+    player.setAutoSwitchQualityFor("video",false);
+    player.setQualityFor("video",Math.max(0,current-1),true);
+    clearTimeout(tvAbrCapTimer);tvAbrCapTimer=null;
+   }
+  }catch(_){}
+ }
 }
 function scheduleTVAutoQualityRestore(){
- if(jonShakaPlayer&&tvManualQuality<0){
+ if(tvManualQuality>=0)return;
+ if(jonShakaPlayer){
   clearTimeout(tvAbrCapTimer);
-  tvAbrCapTimer=setTimeout(()=>{tvAbrCapTimer=null;if(jonShakaPlayer&&currentTV&&tvManualQuality<0){try{jonShakaPlayer.configure({abr:{enabled:true}})}catch(_){}}},30000);
-  return;
+  tvAbrCapTimer=setTimeout(()=>{tvAbrCapTimer=null;if(jonShakaPlayer&&currentTV&&tvManualQuality<0){try{jonShakaPlayer.configure({abr:{enabled:true}})}catch(_){}}},30000);return;
  }
- if(!hls||(tvManualQuality>=0&&tvManualQuality<hls.levels.length)||typeof hls.autoLevelCapping!=="number"||hls.autoLevelCapping<0)return;
- clearTimeout(tvAbrCapTimer);
- tvAbrCapTimer=setTimeout(()=>{tvAbrCapTimer=null;if(hls&&currentTV&&!(tvManualQuality>=0&&tvManualQuality<hls.levels.length))hls.autoLevelCapping=-1},30000);
+ if(hls&&typeof hls.autoLevelCapping==="number"&&hls.autoLevelCapping>=0){
+  clearTimeout(tvAbrCapTimer);
+  tvAbrCapTimer=setTimeout(()=>{tvAbrCapTimer=null;if(hls&&currentTV&&tvManualQuality<0)hls.autoLevelCapping=-1},30000);return;
+ }
+ if(window.jonDashPlayer){
+  clearTimeout(tvAbrCapTimer);
+  tvAbrCapTimer=setTimeout(()=>{tvAbrCapTimer=null;if(window.jonDashPlayer&&currentTV&&tvManualQuality<0){try{window.jonDashPlayer.setAutoSwitchQualityFor("video",true)}catch(_){}}},30000);
+ }
 }
 function syncTVPlayPauseButton(){
  const b=document.getElementById("tvPlayPauseBtn"),paused=jonTVIsPaused();
