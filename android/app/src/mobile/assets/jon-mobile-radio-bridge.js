@@ -88,7 +88,9 @@
       const label = document.getElementById("nowPlaying");
       const status = document.getElementById("radioStatus");
       if (label) label.innerHTML = "🔴 Now Playing: <b>" + escapeHTML(station.name || state.title || "JON FM ETHIOPIA") + "</b>";
-      if (status) status.textContent = state.isPlaying ? "🟢 Connected" : "⏸ Paused";
+      if (status) status.textContent = state.isPlaying
+        ? "🟢 Connected"
+        : (state.isBuffering || state.playWhenReady ? "🔄 Connecting..." : "⏸ Paused");
       clearBrowserMediaSession();
     } catch (_) {
       // Keep the existing WebView Radio path available if native state cannot be read.
@@ -242,7 +244,10 @@
       return;
     }
     syncFromNative();
-    if (event === "playing") {
+    if (event === "buffering") {
+      const status = document.getElementById("radioStatus");
+      if (status) status.textContent = "🔄 Connecting...";
+    } else if (event === "playing") {
       const status = document.getElementById("radioStatus");
       if (status) status.textContent = "🟢 Connected";
     } else if (event === "paused") {
