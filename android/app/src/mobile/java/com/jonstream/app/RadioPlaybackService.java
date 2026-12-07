@@ -100,7 +100,7 @@ public final class RadioPlaybackService extends MediaSessionService {
             public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == Player.STATE_BUFFERING) sendEvent("buffering", null);
                 else if (playbackState == Player.STATE_READY) {
-                    sendEvent(player.getPlayWhenReady() ? "playing" : "paused", null);
+                    sendEvent(player.isPlaying() ? "playing" : "paused", null);
                 } else if (playbackState == Player.STATE_ENDED) sendEvent("stopped", null);
                 persistPlayerState();
             }
@@ -108,7 +108,8 @@ public final class RadioPlaybackService extends MediaSessionService {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 persistPlayerState();
-                if (player.getPlaybackState() == Player.STATE_READY) {
+                if (player.getPlaybackState() == Player.STATE_READY
+                        || player.getPlaybackState() == Player.STATE_BUFFERING) {
                     sendEvent(isPlaying ? "playing" : "paused", null);
                 }
             }
@@ -228,9 +229,10 @@ public final class RadioPlaybackService extends MediaSessionService {
         String title = item == null ? "" : String.valueOf(item.mediaMetadata.title == null ? "" : item.mediaMetadata.title);
         String url = item == null || item.localConfiguration == null ? "" : item.localConfiguration.uri.toString();
         getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit()
-                .putBoolean("isPlaying", player.getPlayWhenReady()
-                        && player.getPlaybackState() != Player.STATE_IDLE
-                        && player.getPlaybackState() != Player.STATE_ENDED)
+                // "Connected" must reflect actual audio output, not merely a play request.
+                .putBoolean("isPlaying", player.isPlaying())
+                .putBoolean("isBuffering", player.getPlaybackState() == Player.STATE_BUFFERING)
+                .putBoolean("playWhenReady", player.getPlayWhenReady())
                 .putString("stationTitle", title)
                 .putString("stationUrl", url)
                 .putInt("stationIndex", Math.max(0, player.getCurrentMediaItemIndex()))
