@@ -4,6 +4,8 @@ import android.app.PendingIntent;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -35,6 +37,10 @@ public final class RadioPlaybackService extends MediaSessionService {
     public static final String ACTION_RESUME = "com.jonstream.app.radio.RESUME";
     public static final String ACTION_EVENT = "com.jonstream.app.radio.EVENT";
     public static final String ACTION_SET_VOLUME = "com.jonstream.app.radio.SET_VOLUME";
+    public static final String ACTION_TIMER_START = "com.jonstream.app.radio.TIMER_START";
+    public static final String ACTION_TIMER_CANCEL = "com.jonstream.app.radio.TIMER_CANCEL";
+    public static final String EXTRA_TIMER_MINUTES = "com.jonstream.app.radio.TIMER_MINUTES";
+    private static final String RADIO_PREFS = "jon_radio_state";
 
     public static final String EXTRA_URL = "com.jonstream.app.radio.URL";
     public static final String EXTRA_TITLE = "com.jonstream.app.radio.TITLE";
@@ -48,6 +54,8 @@ public final class RadioPlaybackService extends MediaSessionService {
 
     private ExoPlayer player;
     private MediaSession mediaSession;
+    private final Handler timerHandler = new Handler(Looper.getMainLooper());
+    private final Runnable sleepTimerRunnable = this::finishSleepTimer;
 
     @Override
     public void onCreate() {
@@ -94,13 +102,20 @@ public final class RadioPlaybackService extends MediaSessionService {
                 else if (playbackState == Player.STATE_READY) {
                     sendEvent(player.getPlayWhenReady() ? "playing" : "paused", null);
                 } else if (playbackState == Player.STATE_ENDED) sendEvent("stopped", null);
+                persistPlayerState();
             }
 
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
+                persistPlayerState();
                 if (player.getPlaybackState() == Player.STATE_READY) {
                     sendEvent(isPlaying ? "playing" : "paused", null);
                 }
+            }
+
+            @Override
+            public void onMediaItemTransition(MediaItem mediaItem, int reason) {
+                persistPlayerState();
             }
 
             @Override
@@ -111,6 +126,7 @@ public final class RadioPlaybackService extends MediaSessionService {
                 sendEvent("error", error == null ? "Playback failed" : error.getMessage());
             }
         });
+        restoreSleepTimer();
     }
 
     @Override
@@ -125,7 +141,9 @@ public final class RadioPlaybackService extends MediaSessionService {
                 || ACTION_PAUSE.equals(action)
                 || ACTION_RESUME.equals(action)
                 || ACTION_STOP.equals(action)
-                || ACTION_SET_VOLUME.equals(action);
+                || ACTION_SET_VOLUME.equals(action)
+                || ACTION_TIMER_START.equals(action)
+                || ACTION_TIMER_CANCEL.equals(action);
 
         // MediaSessionService treats unknown start intents as invalid media-button
         // actions and may stop itself. Pass null for our app-owned commands while still
@@ -141,10 +159,12 @@ public final class RadioPlaybackService extends MediaSessionService {
         } else if (ACTION_RESUME.equals(action)) {
             if (player != null) player.play();
         } else if (ACTION_STOP.equals(action)) {
+            cancelSleepTimer();
             if (player != null) {
                 player.stop();
                 player.clearMediaItems();
             }
+            persistPlayerState();
             sendEvent("stopped", null);
             stopSelf(startId);
         } else if (ACTION_SET_VOLUME.equals(action)) {
@@ -152,6 +172,11 @@ public final class RadioPlaybackService extends MediaSessionService {
                 float volume = intent.getFloatExtra(EXTRA_VOLUME, 1f);
                 player.setVolume(Math.max(0f, Math.min(1f, volume)));
             }
+        } else if (ACTION_TIMER_START.equals(action)) {
+            startSleepTimer(intent.getIntExtra(EXTRA_TIMER_MINUTES, 0));
+        } else if (ACTION_TIMER_CANCEL.equals(action)) {
+            cancelSleepTimer();
+            sendEvent("timer_cancelled", null);
         }
         return result;
     }
@@ -193,6 +218,65 @@ public final class RadioPlaybackService extends MediaSessionService {
         }
         player.prepare();
         player.play();
+        persistPlayerState();
+    }
+
+    private void persistPlayerState() {
+        if (player == null) return;
+        MediaItem item = player.getCurrentMediaItem();
+        String title = item == null ? "" : String.valueOf(item.mediaMetadata.title == null ? "" : item.mediaMetadata.title);
+        String url = item == null || item.localConfiguration == null ? "" : item.localConfiguration.uri.toString();
+        getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit()
+                .putBoolean("isPlaying", player.getPlayWhenReady()
+                        && player.getPlaybackState() != Player.STATE_IDLE
+                        && player.getPlaybackState() != Player.STATE_ENDED)
+                .putString("stationTitle", title)
+                .putString("stationUrl", url)
+                .putInt("stationIndex", Math.max(0, player.getCurrentMediaItemIndex()))
+                .apply();
+    }
+
+    private void startSleepTimer(int minutes) {
+        if (player == null || player.getMediaItemCount() == 0 || minutes < 1 || minutes > 720) return;
+        long endAt = System.currentTimeMillis() + minutes * 60_000L;
+        getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit().putLong("timerEndAt", endAt).apply();
+        scheduleSleepTimer(endAt);
+        sendEvent("timer_started", null);
+    }
+
+    private void restoreSleepTimer() {
+        long endAt = getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).getLong("timerEndAt", 0L);
+        if (endAt > 0L) scheduleSleepTimer(endAt);
+    }
+
+    private void scheduleSleepTimer(long endAt) {
+        timerHandler.removeCallbacks(sleepTimerRunnable);
+        long remaining = endAt - System.currentTimeMillis();
+        if (remaining <= 0L) timerHandler.post(sleepTimerRunnable);
+        else timerHandler.postDelayed(sleepTimerRunnable, remaining);
+    }
+
+    private void cancelSleepTimer() {
+        timerHandler.removeCallbacks(sleepTimerRunnable);
+        getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit().remove("timerEndAt").apply();
+    }
+
+    private void finishSleepTimer() {
+        long endAt = getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).getLong("timerEndAt", 0L);
+        if (endAt <= 0L) return;
+        if (System.currentTimeMillis() < endAt) {
+            scheduleSleepTimer(endAt);
+            return;
+        }
+        cancelSleepTimer();
+        if (player != null) {
+            player.stop();
+            player.clearMediaItems();
+        }
+        getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit().putBoolean("isPlaying", false).apply();
+        sendEvent("timer_expired", null);
+        sendEvent("stopped", null);
+        stopSelf();
     }
 
     private List<MediaItem> buildStationQueue(String raw) {
@@ -263,6 +347,7 @@ public final class RadioPlaybackService extends MediaSessionService {
     @Override
     public void onDestroy() {
         RadioCrashDiagnostics.record(this, "RadioPlaybackService onDestroy", null);
+        timerHandler.removeCallbacks(sleepTimerRunnable);
         if (mediaSession != null) {
             mediaSession.release();
             mediaSession = null;
