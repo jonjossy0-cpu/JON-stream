@@ -925,6 +925,8 @@ public class MainActivity extends Activity {
                 boolean running = isNativeRadioServiceRunning();
                 state.put("serviceRunning", running);
                 state.put("isPlaying", running && prefs.getBoolean("isPlaying", false));
+                state.put("isBuffering", running && prefs.getBoolean("isBuffering", false));
+                state.put("playWhenReady", running && prefs.getBoolean("playWhenReady", false));
                 state.put("title", prefs.getString("stationTitle", ""));
                 state.put("url", prefs.getString("stationUrl", ""));
                 state.put("stationIndex", prefs.getInt("stationIndex", 0));
