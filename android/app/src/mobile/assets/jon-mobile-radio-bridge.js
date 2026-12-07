@@ -169,6 +169,8 @@
     try {
       const state = JSON.parse(bridge.getRadioState() || "{}");
       nativeRadio = !!state.serviceRunning && !!state.url;
+      window.__jonNativeRadioActive = nativeRadio;
+      window.__jonNativeRadioPlaying = nativeRadio && !!state.isPlaying;
       applyTimer(state.serviceRunning ? state.timerEndAt : 0);
       if (nativeRadio) setRadioTransportButton(!!state.isPlaying);
 
@@ -277,6 +279,8 @@
     if (!requestNativePlayback(station, index)) return false;
 
     nativeRadio = true;
+    window.__jonNativeRadioActive = true;
+    window.__jonNativeRadioPlaying = false;
     currentStation = station;
     // Keep the native playback path in sync with the in-app station title and logo.
     try {
@@ -309,9 +313,14 @@
   window.playCurrent = function () {
     if (nativeRadio) {
       clearNativeReconnect(false);
-      bridge.resumeRadio();
-      setRadioStatus("🔄 Connecting...");
-      updateNativeRadioDiagnostics("Connecting");
+      const accepted = bridge.resumeRadio();
+      if (accepted) {
+        window.__jonNativeRadioActive = true;
+        window.__jonNativeRadioPlaying = false;
+        setRadioStatus("🔄 Connecting...");
+        updateNativeRadioDiagnostics("Connecting");
+        setRadioTransportButton(false);
+      }
       return;
     }
     return originalPlayCurrent && originalPlayCurrent.apply(this, arguments);
@@ -320,13 +329,41 @@
   window.pauseRadio = function () {
     if (nativeRadio) {
       clearNativeReconnect(false);
-      bridge.pauseRadio();
-      setRadioStatus("⏸ Paused");
-      updateNativeRadioDiagnostics("Paused");
+      const accepted = bridge.pauseRadio();
+      if (accepted) {
+        window.__jonNativeRadioActive = true;
+        window.__jonNativeRadioPlaying = false;
+        setRadioStatus("⏸ Paused");
+        updateNativeRadioDiagnostics("Paused");
+        setRadioTransportButton(false);
+      }
       // Pause is a playback-control state, not a connection-status label.
       return;
     }
     return originalPauseRadio && originalPauseRadio.apply(this, arguments);
+  };
+
+  // The Preview bridge owns native playback state; the HTML audio element is
+  // deliberately paused, so route the transport toggle from ExoPlayer state.
+  window.toggleRadioPlayback = function () {
+    if (!nativeRadio) {
+      if (typeof originalPlayCurrent === "function") {
+        return originalPlayCurrent.apply(this, arguments);
+      }
+      return;
+    }
+    let isPlaying = false;
+    let playWhenReady = false;
+    try {
+      const state = JSON.parse(bridge.getRadioState() || "{}");
+      isPlaying = !!state.isPlaying;
+      playWhenReady = !!state.playWhenReady;
+    } catch (_) {}
+    if (isPlaying || playWhenReady) window.pauseRadio();
+    else window.playCurrent();
+    if (typeof window.updateRadioTransportButton === "function") {
+      window.updateRadioTransportButton();
+    }
   };
 
   window.stopRadio = function () {
