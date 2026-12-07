@@ -76,6 +76,15 @@
       if (!station) station = { name: state.title || "JON FM ETHIOPIA", url: state.url, logo: "" };
       currentStation = station;
 
+      // Restore the in-app Radio Player artwork as well as its text/status.
+      // The native notification already carries the station artwork; the WebView
+      // must refresh its own hero image when it reconnects to the native session.
+      try {
+        if (typeof renderRadioStationIdentity === "function") {
+          renderRadioStationIdentity(station);
+        }
+      } catch (_) {}
+
       const label = document.getElementById("nowPlaying");
       const status = document.getElementById("radioStatus");
       if (label) label.innerHTML = "🔴 Now Playing: <b>" + escapeHTML(station.name || state.title || "JON FM ETHIOPIA") + "</b>";
