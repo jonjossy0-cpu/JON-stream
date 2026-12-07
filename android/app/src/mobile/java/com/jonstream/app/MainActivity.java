@@ -900,6 +900,39 @@ public class MainActivity extends Activity {
             return sendRadioCommand(RadioPlaybackService.ACTION_SET_VOLUME, volume);
         }
 
+        @JavascriptInterface
+        public boolean startRadioTimer(int minutes) {
+            try {
+                if (!isNativeRadioServiceRunning() || minutes < 1 || minutes > 720) return false;
+                Intent intent = new Intent(MainActivity.this, RadioPlaybackService.class);
+                intent.setAction(RadioPlaybackService.ACTION_TIMER_START);
+                intent.putExtra(RadioPlaybackService.EXTRA_TIMER_MINUTES, minutes);
+                startService(intent);
+                return true;
+            } catch (Exception ignored) { return false; }
+        }
+
+        @JavascriptInterface
+        public boolean cancelRadioTimer() {
+            return sendRadioCommand(RadioPlaybackService.ACTION_TIMER_CANCEL, 0f);
+        }
+
+        @JavascriptInterface
+        public String getRadioState() {
+            JSONObject state = new JSONObject();
+            try {
+                android.content.SharedPreferences prefs = getSharedPreferences("jon_radio_state", MODE_PRIVATE);
+                boolean running = isNativeRadioServiceRunning();
+                state.put("serviceRunning", running);
+                state.put("isPlaying", running && prefs.getBoolean("isPlaying", false));
+                state.put("title", prefs.getString("stationTitle", ""));
+                state.put("url", prefs.getString("stationUrl", ""));
+                state.put("stationIndex", prefs.getInt("stationIndex", 0));
+                state.put("timerEndAt", running ? prefs.getLong("timerEndAt", 0L) : 0L);
+            } catch (Exception ignored) {}
+            return state.toString();
+        }
+
         private boolean sendRadioCommand(String action, float value) {
             try {
                 Intent intent = new Intent(MainActivity.this, RadioPlaybackService.class);
