@@ -1,0 +1,257 @@
+(function () {
+  "use strict";
+  const bridge = window.JONNativePlayer;
+  if (!bridge || typeof bridge.playRadio !== "function" || typeof bridge.getRadioState !== "function") return;
+
+  let nativeRadio = false;
+  let nativeTimerInterval = null;
+  let nativeTimerEndAt = 0;
+  let syncing = false;
+
+  const originalSelectStation = window.selectStation;
+  const originalPlayCurrent = window.playCurrent;
+  const originalPauseRadio = window.pauseRadio;
+  const originalStopRadio = window.stopRadio;
+  const originalChangeVolume = window.changeVolume;
+  const originalStartTimer = window.startTimer;
+  const originalCancelTimer = window.cancelTimer;
+
+  function stationList() {
+    try { return Array.isArray(stations) ? stations : []; } catch (_) { return []; }
+  }
+
+  function setTimerDisplay() {
+    const display = document.getElementById("timerDisplay");
+    if (!display) return;
+    const remaining = Math.max(0, nativeTimerEndAt - Date.now());
+    if (!remaining) {
+      display.textContent = "Timer OFF";
+      if (nativeTimerInterval !== null) clearInterval(nativeTimerInterval);
+      nativeTimerInterval = null;
+      return;
+    }
+    const total = Math.ceil(remaining / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    display.textContent = "⏱️ " + String(h).padStart(2, "0") + ":" +
+      String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+
+  function applyTimer(endAt) {
+    nativeTimerEndAt = Number(endAt) > Date.now() ? Number(endAt) : 0;
+    if (nativeTimerInterval !== null) clearInterval(nativeTimerInterval);
+    nativeTimerInterval = null;
+    setTimerDisplay();
+    if (nativeTimerEndAt) nativeTimerInterval = setInterval(setTimerDisplay, 1000);
+  }
+
+  function clearBrowserMediaSession() {
+    try {
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.metadata = null;
+        navigator.mediaSession.playbackState = "none";
+      }
+    } catch (_) {}
+  }
+
+  function syncFromNative() {
+    if (syncing) return;
+    syncing = true;
+    try {
+      const state = JSON.parse(bridge.getRadioState() || "{}");
+      nativeRadio = !!state.serviceRunning && !!state.url;
+      applyTimer(state.serviceRunning ? state.timerEndAt : 0);
+
+      if (!nativeRadio) {
+        if (state.timerEndAt === 0 && state.url === "") {
+          const label = document.getElementById("nowPlaying");
+          if (label && !window.currentStation) label.textContent = "Select a radio station";
+        }
+        return;
+      }
+
+      const list = stationList();
+      let station = list.find(item => item && item.url === state.url) || null;
+      if (!station) station = { name: state.title || "JON FM ETHIOPIA", url: state.url, logo: "" };
+      currentStation = station;
+
+      const label = document.getElementById("nowPlaying");
+      const status = document.getElementById("radioStatus");
+      if (label) label.innerHTML = "🔴 Now Playing: <b>" + escapeHTML(station.name || state.title || "JON FM ETHIOPIA") + "</b>";
+      if (status) status.textContent = state.isPlaying ? "🟢 Connected" : "⏸ Paused";
+      clearBrowserMediaSession();
+    } catch (_) {
+      // Keep the existing WebView Radio path available if native state cannot be read.
+    } finally {
+      syncing = false;
+    }
+  }
+
+  function nativeMimeType(url, station) {
+    const clean = String(url || "").toLowerCase().split("?")[0];
+    if ((station && station.premiumHls) || clean.endsWith(".m3u8") || clean.endsWith(".m3u")) return "application/x-mpegURL";
+    if (clean.endsWith(".mp3")) return "audio/mpeg";
+    if (clean.endsWith(".aac")) return "audio/aac";
+    if (clean.endsWith(".m4a") || clean.endsWith(".mp4")) return "audio/mp4";
+    if (clean.endsWith(".ogg") || clean.endsWith(".opus")) return "audio/ogg";
+    return "";
+  }
+
+  function playNativeStation(index) {
+    const list = stationList();
+    const station = list[index];
+    if (!station || !/^https:\/\//i.test(String(station.url || ""))) return false;
+
+    const queue = list.map(item => ({
+      url: String(item && item.url || ""),
+      name: String(item && item.name || "JON FM ETHIOPIA"),
+      logo: String(item && item.logo || ""),
+      premiumHls: !!(item && item.premiumHls)
+    }));
+    const queueIsSafe = queue.length > 0 && queue.length <= 100 &&
+      queue.every(item => /^https:\/\//i.test(item.url));
+    const queueJson = queueIsSafe ? JSON.stringify(queue) : "";
+    const queueIndex = queueIsSafe ? index : 0;
+    const accepted = bridge.playRadio(
+      station.url,
+      station.name || "JON FM ETHIOPIA",
+      nativeMimeType(station.url, station),
+      Number(radioPlayer && radioPlayer.volume),
+      station.logo || "",
+      queueJson,
+      queueIndex
+    );
+    if (!accepted) return false;
+
+    nativeRadio = true;
+    currentStation = station;
+    try { clearTimeout(reconnectTimer); } catch (_) {}
+    try { if (typeof clearRadioAdvancedTimers === "function") clearRadioAdvancedTimers(); } catch (_) {}
+    try {
+      radioPlayer.pause();
+      radioPlayer.removeAttribute("src");
+      radioPlayer.load();
+    } catch (_) {}
+    const label = document.getElementById("nowPlaying");
+    const status = document.getElementById("radioStatus");
+    if (label) label.innerHTML = "🔴 Now Playing: <b>" + escapeHTML(station.name || "JON FM ETHIOPIA") + "</b>";
+    if (status) status.textContent = "🔄 Connecting...";
+    clearBrowserMediaSession();
+    return true;
+  }
+
+  window.selectStation = function (index) {
+    if (playNativeStation(Number(index))) return;
+    nativeRadio = false;
+    return originalSelectStation && originalSelectStation.apply(this, arguments);
+  };
+
+  window.playCurrent = function () {
+    if (nativeRadio) {
+      bridge.resumeRadio();
+      const status = document.getElementById("radioStatus");
+      if (status) status.textContent = "🔄 Connecting...";
+      return;
+    }
+    return originalPlayCurrent && originalPlayCurrent.apply(this, arguments);
+  };
+
+  window.pauseRadio = function () {
+    if (nativeRadio) {
+      bridge.pauseRadio();
+      const status = document.getElementById("radioStatus");
+      if (status) status.textContent = "⏸ Paused";
+      return;
+    }
+    return originalPauseRadio && originalPauseRadio.apply(this, arguments);
+  };
+
+  window.stopRadio = function () {
+    if (nativeRadio) {
+      bridge.stopRadio();
+      nativeRadio = false;
+      applyTimer(0);
+      clearBrowserMediaSession();
+    }
+    return originalStopRadio && originalStopRadio.apply(this, arguments);
+  };
+
+  window.changeVolume = function () {
+    const result = originalChangeVolume && originalChangeVolume.apply(this, arguments);
+    if (nativeRadio) bridge.setRadioVolume(Number(radioPlayer.volume));
+    return result;
+  };
+
+  window.startTimer = function (minutes) {
+    if (nativeRadio) {
+      if (bridge.startRadioTimer(Number(minutes))) {
+        try {
+          const state = JSON.parse(bridge.getRadioState() || "{}");
+          applyTimer(state.timerEndAt);
+        } catch (_) {}
+      }
+      return;
+    }
+    return originalStartTimer && originalStartTimer.apply(this, arguments);
+  };
+
+  window.cancelTimer = function () {
+    if (nativeRadio) {
+      bridge.cancelRadioTimer();
+      applyTimer(0);
+      return;
+    }
+    return originalCancelTimer && originalCancelTimer.apply(this, arguments);
+  };
+
+  window.__jonNativeRadioEvent = function (event, message) {
+    if (event === "error" && nativeRadio) {
+      const index = stationList().indexOf(currentStation);
+      bridge.stopRadio();
+      nativeRadio = false;
+      applyTimer(0);
+      if (originalSelectStation && index >= 0) originalSelectStation(index);
+      const status = document.getElementById("radioStatus");
+      if (status) status.textContent = message || "Native Radio unavailable — using Web Radio";
+      return;
+    }
+    if (event === "timer_expired" || event === "stopped") {
+      nativeRadio = false;
+      applyTimer(0);
+      clearBrowserMediaSession();
+      const status = document.getElementById("radioStatus");
+      if (status) status.textContent = "⚪ Stopped";
+      const label = document.getElementById("nowPlaying");
+      if (label) label.textContent = "Radio stopped";
+      return;
+    }
+    syncFromNative();
+    if (event === "playing") {
+      const status = document.getElementById("radioStatus");
+      if (status) status.textContent = "🟢 Connected";
+    } else if (event === "paused") {
+      const status = document.getElementById("radioStatus");
+      if (status) status.textContent = "⏸ Paused";
+    }
+  };
+
+  window.addEventListener("pageshow", syncFromNative);
+  window.addEventListener("focus", syncFromNative);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) syncFromNative();
+  });
+
+  let attempts = 0;
+  function restoreWhenReady() {
+    syncFromNative();
+    if (!nativeRadio && attempts++ < 12 && stationList().length === 0) {
+      setTimeout(restoreWhenReady, 500);
+    }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", restoreWhenReady, { once: true });
+  } else {
+    setTimeout(restoreWhenReady, 0);
+  }
+})();
