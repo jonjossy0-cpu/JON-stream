@@ -135,6 +135,12 @@
 
     nativeRadio = true;
     currentStation = station;
+    // Keep the native playback path in sync with the in-app station title and logo.
+    try {
+      if (typeof renderRadioStationIdentity === "function") {
+        renderRadioStationIdentity(station);
+      }
+    } catch (_) {}
     try { clearTimeout(reconnectTimer); } catch (_) {}
     try { if (typeof clearRadioAdvancedTimers === "function") clearRadioAdvancedTimers(); } catch (_) {}
     try {
