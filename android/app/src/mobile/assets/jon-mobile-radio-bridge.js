@@ -12,6 +12,7 @@
   const originalPlayCurrent = window.playCurrent;
   const originalPauseRadio = window.pauseRadio;
   const originalStopRadio = window.stopRadio;
+  const originalUpdateRadioTransportButton = window.updateRadioTransportButton;
   const originalChangeVolume = window.changeVolume;
   const originalStartTimer = window.startTimer;
   const originalCancelTimer = window.cancelTimer;
@@ -55,6 +56,34 @@
     } catch (_) {}
   }
 
+  // The APK plays Radio through ExoPlayer, so the HTML audio element is paused
+  // by design. Drive the visible PLAY/PAUSE control from the native player state.
+  function setRadioTransportButton(isPlaying) {
+    const button = document.getElementById("radioPlayToggle");
+    const icon = document.getElementById("radioPlayToggleIcon");
+    const label = document.getElementById("radioPlayToggleLabel");
+    if (!button || !icon || !label) return;
+    icon.textContent = isPlaying ? "Ⅱ" : "▶";
+    label.textContent = isPlaying ? "PAUSE" : "PLAY";
+    button.setAttribute("aria-label", isPlaying ? "Pause radio" : "Play radio");
+    button.setAttribute("aria-pressed", isPlaying ? "true" : "false");
+  }
+
+  window.updateRadioTransportButton = function () {
+    if (nativeRadio) {
+      try {
+        const state = JSON.parse(bridge.getRadioState() || "{}");
+        setRadioTransportButton(!!state.isPlaying);
+      } catch (_) {
+        setRadioTransportButton(false);
+      }
+      return;
+    }
+    if (typeof originalUpdateRadioTransportButton === "function") {
+      return originalUpdateRadioTransportButton.apply(this, arguments);
+    }
+  };
+
   function syncFromNative() {
     if (syncing) return;
     syncing = true;
@@ -62,6 +91,7 @@
       const state = JSON.parse(bridge.getRadioState() || "{}");
       nativeRadio = !!state.serviceRunning && !!state.url;
       applyTimer(state.serviceRunning ? state.timerEndAt : 0);
+      if (nativeRadio) setRadioTransportButton(!!state.isPlaying);
 
       if (!nativeRadio) {
         if (state.timerEndAt === 0 && state.url === "") {
