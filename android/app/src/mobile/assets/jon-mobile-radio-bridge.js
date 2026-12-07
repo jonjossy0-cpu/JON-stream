@@ -88,9 +88,13 @@
       const label = document.getElementById("nowPlaying");
       const status = document.getElementById("radioStatus");
       if (label) label.innerHTML = "🔴 Now Playing: <b>" + escapeHTML(station.name || state.title || "JON FM ETHIOPIA") + "</b>";
-      if (status) status.textContent = state.isPlaying
-        ? "🟢 Connected"
-        : (state.isBuffering || state.playWhenReady ? "🔄 Connecting..." : "⏸ Paused");
+      // Connection status is independent from the Play/Pause control.
+      // Only show a state when native playback reports a real connection phase.
+      if (status) {
+        if (state.isPlaying) status.textContent = "🟢 Connected";
+        else if (state.isBuffering) status.textContent = "⏳ Buffering...";
+        else if (state.playWhenReady) status.textContent = "🔄 Connecting...";
+      }
       clearBrowserMediaSession();
     } catch (_) {
       // Keep the existing WebView Radio path available if native state cannot be read.
@@ -177,8 +181,7 @@
   window.pauseRadio = function () {
     if (nativeRadio) {
       bridge.pauseRadio();
-      const status = document.getElementById("radioStatus");
-      if (status) status.textContent = "⏸ Paused";
+      // Pause is a playback-control state, not a connection-status label.
       return;
     }
     return originalPauseRadio && originalPauseRadio.apply(this, arguments);
@@ -246,14 +249,13 @@
     syncFromNative();
     if (event === "buffering") {
       const status = document.getElementById("radioStatus");
-      if (status) status.textContent = "🔄 Connecting...";
+      if (status) status.textContent = "⏳ Buffering...";
     } else if (event === "playing") {
       const status = document.getElementById("radioStatus");
       if (status) status.textContent = "🟢 Connected";
-    } else if (event === "paused") {
-      const status = document.getElementById("radioStatus");
-      if (status) status.textContent = "⏸ Paused";
     }
+    // "paused" is intentionally not written to radioStatus:
+    // Play/Pause belongs to the playback control, not the connection status.
   };
 
   window.addEventListener("pageshow", syncFromNative);
