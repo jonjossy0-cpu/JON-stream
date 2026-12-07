@@ -3452,6 +3452,7 @@ const JON_PLAYER_LAB_UI=JON_PLAYER_LAB_PARAMS.get("jonUI")==="videojs";
 const JON_PLAYER_LAB_ENGINE=JON_PLAYER_LAB_PARAMS.get("jonEngine")||"native";
 let jonVideoJsPlayer=null;
 let jonShakaPlayer=null;
+function jonPlayerLabFullscreenActive(){const frame=document.getElementById("tvVideoFrame");return !!(frame&&(document.fullscreenElement===frame||document.webkitFullscreenElement===frame))}
 let jonShakaDestroyPromise=Promise.resolve();
 
 function jonLoadPlayerLabScript(src){
@@ -3477,7 +3478,7 @@ function jonLoadPlayerLabStyle(href){
  document.head.appendChild(link);
 }
 async function jonEnsureVideoJs(){
- if(!JON_PLAYER_LAB_ENABLED||!JON_PLAYER_LAB_UI)return;
+ if(!JON_PLAYER_LAB_ENABLED||!JON_PLAYER_LAB_UI||!jonPlayerLabFullscreenActive())return;
  if(jonVideoJsPlayer&&!jonVideoJsPlayer.isDisposed())return;
  jonLoadPlayerLabStyle("https://cdn.jsdelivr.net/npm/video.js@8.24.2/dist/video-js.min.css");
  await jonLoadPlayerLabScript("https://cdn.jsdelivr.net/npm/video.js@8.24.2/dist/video.min.js");
@@ -3487,7 +3488,7 @@ async function jonEnsureVideoJs(){
   controls:false,autoplay:false,preload:"metadata",fluid:false,responsive:false,
   liveui:false,controlBar:false,bigPlayButton:false,loadingSpinner:false,
   errorDisplay:false,textTrackDisplay:false,posterImage:false,
-  userActions:{click:false,doubleClick:false}
+  userActions:{click:false,doubleClick:false},restoreEl:true
  });
  const frame=document.getElementById("tvVideoFrame");
  if(frame)frame.classList.add("jon-videojs-lab-active");
@@ -3511,15 +3512,7 @@ function jonTVVolume(value){try{if(jonTVVideoJsActive()){if(value===undefined)re
 function jonTVPlaybackRate(value){try{if(jonTVVideoJsActive()){if(value===undefined)return jonVideoJsPlayer.playbackRate();jonVideoJsPlayer.playbackRate(value);return value}if(value===undefined)return tvPlayer.playbackRate;tvPlayer.playbackRate=value;return value}catch(_){return value===undefined?(Number(tvPlayer.playbackRate)||1):value}}
 function jonTVQualityTracks(){if(!jonShakaPlayer)return [];try{return jonShakaPlayer.getVariantTracks()||[]}catch(_){return []}}
 function jonTVApplyShakaQuality(){if(!jonShakaPlayer)return false;try{if(tvManualQuality<0){jonShakaPlayer.configure({abr:{enabled:true}});return true}const track=jonTVQualityTracks()[tvManualQuality];if(!track)return false;jonShakaPlayer.configure({abr:{enabled:false}});jonShakaPlayer.selectVariantTrack(track,true);return true}catch(error){console.warn("JON Shaka quality selection failed:",error);return false}}
-/* Warm optional lab libraries before the first channel request. */
-if(JON_PLAYER_LAB_ENABLED){
- const warmPlayerLab=()=>Promise.all([
-  JON_PLAYER_LAB_UI?jonEnsureVideoJs():Promise.resolve(),
-  JON_PLAYER_LAB_ENGINE==="shaka"?jonEnsureShaka():Promise.resolve()
- ]).catch(error=>console.warn("JON Player Lab prewarm failed:",error));
- /* Start async library downloads before a channel is selected. */
- window.setTimeout(warmPlayerLab,0);
-}
+/* Player Lab libraries are loaded on demand only while the TV frame is fullscreen. */
 async function jonDestroyShaka(){
  if(!jonShakaPlayer)return jonShakaDestroyPromise;
  const player=jonShakaPlayer;jonShakaPlayer=null;
@@ -4404,7 +4397,7 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
   const fullscreenFrame=document.getElementById("tvVideoFrame");
   if(fullscreenFrame&&(document.fullscreenElement===fullscreenFrame||document.webkitFullscreenElement===fullscreenFrame)&&typeof window.jonShowTVFullscreenOverlay==="function")window.jonShowTVFullscreenOverlay();
  tvDiag("diagSource",tvSourceIndex===0?"Primary":"Backup "+tvSourceIndex);if(resetRetry)tvRetryAttempt=0;clearTimeout(tvReconnectTimer);cleanupPreviousTV();await jonShakaDestroyPromise;
- if(JON_PLAYER_LAB_ENABLED&&JON_PLAYER_LAB_UI){try{await jonEnsureVideoJs()}catch(labError){tvPlayer.controls=false;tvStatus("Video.js wrapper unavailable — JON Stream controls retained")}}
+ if(JON_PLAYER_LAB_ENABLED&&JON_PLAYER_LAB_UI&&jonPlayerLabFullscreenActive()){try{await jonEnsureVideoJs()}catch(labError){tvPlayer.controls=false;tvStatus("Video.js wrapper unavailable — JON Stream controls retained")}}
  let source=tvSourceList[tvSourceIndex]||currentTV.url;
  if(!source){tvStatus("⚠️ No stream source");return}
  let kind=jonStreamKind(source);
@@ -4427,7 +4420,7 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
  },18000);
  const isM3U8=kind==="hls";
  let shakaStarted=false;
- if(JON_PLAYER_LAB_ENABLED&&JON_PLAYER_LAB_ENGINE==="shaka"&&(kind==="hls"||kind==="dash")){
+ if(JON_PLAYER_LAB_ENABLED&&JON_PLAYER_LAB_ENGINE==="shaka"&&jonPlayerLabFullscreenActive()&&(kind==="hls"||kind==="dash")){
   try{shakaStarted=await jonPlayShaka(source,startupAttemptId)}catch(shakaError){tvStatus("Shaka test failed — falling back to the existing engine");await jonDestroyShaka()}
  }
  if(!shakaStarted&&isM3U8&&window.Hls&&Hls.isSupported()){
@@ -4476,6 +4469,46 @@ function toggleTVMute(){jonTVMuted(!jonTVMuted())}
 function stopTV(){clearTimeout(tvReconnectTimer);clearTimeout(tvStartupTimer);tvPlayAttemptId++;currentTV=null;tvSourceList=[];destroyTVEngine();jonTVPause();tvPlayer.removeAttribute("src");tvPlayer.load();resetTVPerformance("");document.getElementById("tvPlayerTitle").innerHTML="📺 TV stopped";tvStatus("⚪ Stopped");tvDiag("diagSource","None");tvDiag("diagBuffer","0s")}
 async function fullscreenTV(){const target=document.getElementById("tvVideoFrame")||tvPlayer;const fs=document.fullscreenElement||document.webkitFullscreenElement;if(!target)return;if(fs){try{if(document.exitFullscreen)await document.exitFullscreen();else if(document.webkitExitFullscreen)await document.webkitExitFullscreen()}catch(_){}}else{try{if(target.requestFullscreen)await target.requestFullscreen();else if(target.webkitRequestFullscreen)await target.webkitRequestFullscreen()}catch(_){}}}
 
+/* Fullscreen-only Player Lab handoff. The existing JON Stream controls remain the sole control surface. */
+(function(){
+ let active=jonPlayerLabFullscreenActive();
+ let switching=false;
+ let lastSwitchAt=0;
+ async function handoff(){
+  const next=jonPlayerLabFullscreenActive();
+  if(next===active||switching||!currentTV||!currentTV.url)return;
+  const now=Date.now();if(now-lastSwitchAt<500)return;lastSwitchAt=now;
+  switching=true;
+  const wasPaused=jonTVIsPaused();
+  const time=Math.max(0,Number(jonTVCurrentTime())||0);
+  const muted=jonTVMuted(),volume=jonTVVolume(),rate=jonTVPlaybackRate();
+  const channel={...currentTV};
+  const index=Number.isInteger(currentTVIndex)?currentTVIndex:0;
+  active=next;
+  if(!next&&jonTVVideoJsActive()){
+   try{jonVideoJsPlayer.dispose()}catch(_){}
+   jonVideoJsPlayer=null;
+   const frame=document.getElementById("tvVideoFrame");
+   if(frame)frame.classList.remove("jon-videojs-lab-active");
+   const restored=frame&&frame.querySelector("video");
+   if(restored&&restored!==tvPlayer){try{restored.id="tvPlayer"}catch(_){}}
+  }
+  const restore=()=>{
+   try{tvPlayer.muted=muted;tvPlayer.volume=volume;tvPlayer.playbackRate=rate;if(Number.isFinite(time)&&time>0)tvPlayer.currentTime=time}catch(_){}
+   if(wasPaused){jonTVPause();tvUserPaused=true}
+   else{tvUserPaused=false;jonTVPlay().catch(()=>tvNeedTapToPlay())}
+  };
+  tvPlayer.addEventListener("loadedmetadata",restore,{once:true});
+  try{
+   await playTVStream(channel.url,channel.name,index,0,false,false);
+   if(tvPlayer.readyState>=1)restore();
+   window.setTimeout(()=>{if(tvPlayer.readyState>=1)restore()},1800);
+  }catch(error){console.warn("JON fullscreen player handoff failed:",error)}
+  finally{switching=false}
+ }
+ document.addEventListener("fullscreenchange",()=>window.setTimeout(handoff,80));
+ document.addEventListener("webkitfullscreenchange",()=>window.setTimeout(handoff,80));
+})(); 
 /* TV QUALITY */
 function updateQuality(){
  const box=document.getElementById("videoQuality");
