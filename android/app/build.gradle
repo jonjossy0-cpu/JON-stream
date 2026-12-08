@@ -79,7 +79,7 @@ dependencies {
     mobileImplementation 'androidx.media3:media3-exoplayer-dash:1.9.4'
     mobileImplementation 'androidx.media3:media3-ui:1.9.4'
     mobileImplementation 'androidx.media3:media3-session:1.9.4'
-    tvImplementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+    tvImplementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
     tvImplementation 'androidx.browser:browser:1.8.0'
 }
 
