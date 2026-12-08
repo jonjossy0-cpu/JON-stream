@@ -3099,6 +3099,8 @@ function jonEthiopianHoliday(date){
   [12,9,"የብሔር፣ ብሔረሰቦችና ሕዝቦች ቀን","🇪🇹","Ethiopian Nations, Nationalities and Peoples’ Day"]
  ];
  national.forEach(item=>{if(item[0]===g.month&&item[1]===g.day)add(item[2],item[3],item[4]);});
+ // Nations, Nationalities and Peoples’ Day is Hidar 29 in the Ethiopian calendar.
+ if(p.month===3&&p.day===29)add("የብሔር፣ ብሔረሰቦችና ሕዝቦች ቀን","🇪🇹","Ethiopian Nations, Nationalities and Peoples’ Day — Hidar 29");
  // Major movable Ethiopian Orthodox feasts, calculated from the Julian Pascha.
  const year=g.year;
  const a=year%4,b=year%7,c=year%19,d=(19*c+15)%30,e=(2*a+4*b-d+34)%7;
