@@ -3348,7 +3348,6 @@ function jonWorldHoliday(date){
   ["12-24","🎄","CHRISTMAS EVE","The evening before Christmas"],
   ["12-25","🎄","CHRISTMAS DAY","Season of light, joy and giving"],
   ["12-26","🎁","BOXING DAY","A public holiday in several countries"],
-  ["12-26","🕯️","KWANZAA BEGINS","Celebrating African heritage and culture"],
   ["12-27","🦠","INTERNATIONAL DAY OF EPIDEMIC PREPAREDNESS","Strengthening preparedness for epidemics"],
   ["12-28","🎬","INTERNATIONAL CINEMA DAY (COMMUNITY OBSERVANCE)","A cinema celebration observed by some film communities"],
   ["08-29","🎮","GAMING DAY (COMMUNITY OBSERVANCE)","A popular community celebration of video games"]
@@ -3383,7 +3382,8 @@ function jonWorldHoliday(date){
   if(pp.month===1&&pp.day===1)events.push(jonHolidayItem("NOWRUZ • PERSIAN NEW YEAR","🌱","Celebrating the Persian New Year"));
   const hp=new Intl.DateTimeFormat("en-u-ca-hebrew",{timeZone:"UTC",month:"long",day:"numeric"}).formatToParts(date);
   const hd=Number(hp.find(part=>part.type==="day")?.value||0),hm=hp.find(part=>part.type==="month")?.value||"";
-  if(hm==="Kislev"&&hd===25)events.push(jonHolidayItem("HANUKKAH BEGINS","🕎","The Jewish Festival of Lights"));
+  if((hm==="Kislev"&&hd>=25)||(hm==="Tevet"&&hd<=3))events.push(jonHolidayItem("HANUKKAH • FESTIVAL OF LIGHTS","🕎","Jewish eight-day Festival of Lights"));
+  if((m===12&&d>=26)||(m===1&&d===1))events.push(jonHolidayItem("KWANZAA","🕯️","Seven-day celebration of African heritage and culture"));
  }catch(error){}
  const lunarFestivalDates={
   2026:{holi:"03-04",diwali:"11-08"},2027:{holi:"03-23",diwali:"10-29"},
