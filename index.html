@@ -408,7 +408,7 @@ button:active{transform:scale(.98)}
 @keyframes jonCalendarOrbit{to{transform:rotate(360deg)}}
 .world-map-art{position:absolute;inset:5px 0 0;width:100%;height:100%;color:#76b9ff;pointer-events:none;z-index:-1}
 .calendar-event{display:flex;align-items:center;justify-content:center;gap:7px;margin:10px auto 0;padding:6px 8px;max-width:100%;width:max-content;border-radius:999px;border:1px solid rgba(90,159,255,.42);background:rgba(8,23,42,.72);color:#d8eaff;font-size:10px;font-weight:900;letter-spacing:.35px;text-shadow:0 0 9px rgba(56,147,255,.4)}
-.calendar-event-icon{font-size:14px}
+.calendar-event-icon{font-size:14px}.calendar-event>span:last-child{min-width:0;white-space:normal;text-align:center}
 .calendar-event-note{margin-top:5px;color:#a9c2df;font-size:10px;line-height:1.35;text-align:center}
 .jon-calendar-card.is-holiday{border-color:rgba(255,194,83,.72);box-shadow:inset 0 0 28px rgba(255,171,54,.12),0 0 20px rgba(255,170,50,.2),0 0 14px rgba(0,102,255,.18)}
 .jon-calendar-card.is-holiday .calendar-event{border-color:rgba(255,195,91,.65);color:#ffe5b5;box-shadow:0 0 13px rgba(255,180,65,.14)}
@@ -3194,6 +3194,7 @@ function jonEthiopianHoliday(date){
   [49,"ጰራቅሊጦስ • Pentecost","🔥","Celebrating the descent of the Holy Spirit"]
  ];
  movable.forEach(item=>{if(jonSameUtcDay(new Date(Date.UTC(g.year,g.month-1,g.day)),jonAddUtcDays(easter,item[0])))events.push(jonHolidayItem(item[1],item[2],item[3]));});
+ if(p.month===2&&p.day<=7&&new Intl.DateTimeFormat("en",{timeZone:"Africa/Addis_Ababa",weekday:"short"}).format(date)==="Mon")events.push(jonHolidayItem("የኢትዮጵያ ባንዲራ ቀን • Ethiopian National Flag Day","🇪🇹","Observed on the first Monday of Tikimt"));
  if(p.month===12&&p.day===1)events.push(jonHolidayItem("ጾመ ፍልሰታ • Filseta Fast Begins","🙏","The beginning of the Dormition fast"));
  if(p.month===12&&p.day===16)events.push(jonHolidayItem("ፍልሰታ • Assumption of Mary","🌸","The Feast of the Dormition of the Virgin Mary"));
  if(p.day===12)events.push(jonHolidayItem("ቅዱስ ሚካኤል • Saint Michael’s Day","👼","Monthly Ethiopian Orthodox commemoration"));
@@ -3229,6 +3230,7 @@ function jonWorldHoliday(date){
   ["02-04","🎗️","WORLD CANCER DAY","Raising awareness about cancer"],
   ["02-04","🤝","INTERNATIONAL DAY OF HUMAN FRATERNITY","Promoting human solidarity"],
   ["02-06","🧡","ZERO TOLERANCE FOR FEMALE GENITAL MUTILATION","Protecting the rights and health of girls and women"],
+  ["02-10","🌾","WORLD PULSES DAY","Promoting the nutritional and environmental value of pulses"],
   ["02-11","👩‍🔬","INTERNATIONAL DAY OF WOMEN AND GIRLS IN SCIENCE","Celebrating women in science"],
   ["02-13","📻","WORLD RADIO DAY","Celebrating radio as a global medium"],
   ["02-14","❤️","VALENTINE’S DAY","A day celebrating love and friendship"],
@@ -3333,6 +3335,7 @@ function jonWorldHoliday(date){
   ["12-01","🎗️","WORLD AIDS DAY","Raising awareness about HIV and AIDS"],
   ["12-03","♿","INTERNATIONAL DAY OF PERSONS WITH DISABILITIES","Promoting inclusion and accessibility"],
   ["12-05","🤝","INTERNATIONAL VOLUNTEER DAY","Recognizing volunteers"],
+  ["12-05","🌱","WORLD SOIL DAY","Promoting healthy soils and sustainable land management"],
   ["12-06","🎅","SANTA CLAUS DAY","Popular seasonal celebration"],
   ["12-07","✈️","INTERNATIONAL CIVIL AVIATION DAY","Recognizing civil aviation"],
   ["12-09","⚖️","INTERNATIONAL ANTI-CORRUPTION DAY","Promoting integrity and accountability"],
@@ -3345,7 +3348,9 @@ function jonWorldHoliday(date){
   ["12-25","🎄","CHRISTMAS DAY","Season of light, joy and giving"],
   ["12-26","🎁","BOXING DAY","A public holiday in several countries"],
   ["12-26","🕯️","KWANZAA BEGINS","Celebrating African heritage and culture"],
-  ["12-27","🦠","INTERNATIONAL DAY OF EPIDEMIC PREPAREDNESS","Strengthening preparedness for epidemics"]
+  ["12-27","🦠","INTERNATIONAL DAY OF EPIDEMIC PREPAREDNESS","Strengthening preparedness for epidemics"],
+  ["12-28","🎬","INTERNATIONAL CINEMA DAY (COMMUNITY OBSERVANCE)","A cinema celebration observed by some film communities"],
+  ["08-29","🎮","GAMING DAY (COMMUNITY OBSERVANCE)","A popular community celebration of video games"]
  ];
  fixed.forEach(item=>{const [month,day]=item[0].split("-").map(Number);if(month===m&&day===d)events.push(jonHolidayItem(item[2],item[1],item[3]));});
  const westernEaster=jonWesternEaster(year);
@@ -3358,6 +3363,14 @@ function jonWorldHoliday(date){
   [39,"☁️","ASCENSION DAY (WESTERN)","Christian observance of the Ascension"],
   [49,"🔥","PENTECOST (WESTERN)","Christian celebration of Pentecost"]
  ].forEach(item=>{if(jonSameUtcDay(date,jonAddUtcDays(westernEaster,item[0])))events.push(jonHolidayItem(item[1],item[2],item[3]));});
+ const girlsInIct=jonNthWeekday(year,4,4,4);
+ if(jonSameUtcDay(date,girlsInIct))events.push(jonHolidayItem("INTERNATIONAL GIRLS IN ICT DAY","👩‍💻","Encouraging girls and young women to pursue information and communication technology"));
+ const cleanup=jonNthWeekday(year,9,6,3);
+ if(jonSameUtcDay(date,cleanup))events.push(jonHolidayItem("WORLD CLEANUP DAY","🧹","A global community action to clean up the environment"));
+ const maritime=jonLastWeekday(year,9,4);
+ if(jonSameUtcDay(date,maritime))events.push(jonHolidayItem("WORLD MARITIME DAY","⚓","Recognizing the importance of maritime safety and shipping"));
+ const philosophy=jonNthWeekday(year,11,4,3);
+ if(jonSameUtcDay(date,philosophy))events.push(jonHolidayItem("WORLD PHILOSOPHY DAY","📚","Encouraging philosophical reflection and dialogue"));
  const thanksgiving=jonNthWeekday(year,11,4,4);
  if(jonSameUtcDay(date,thanksgiving))events.push(jonHolidayItem("THANKSGIVING DAY","🦃","A major annual celebration in the United States"));
  if(jonSameUtcDay(date,jonAddUtcDays(thanksgiving,1)))events.push(jonHolidayItem("BLACK FRIDAY","🛍️","A major shopping day following US Thanksgiving"));
@@ -3394,7 +3407,7 @@ function jonSetCalendarEvent(cardId,eventId,noteId,event,defaultIcon,defaultTitl
  const events=Array.isArray(event)?event:(event?[event]:[]);
  if(events.length)card.classList.add("is-holiday");
  if(events.length){
-  eventNode.innerHTML=events.map(item=>'<span class="calendar-event-icon">'+item.icon+'</span><span>'+item.name+'</span>').join("");
+  eventNode.innerHTML='<span class="calendar-event-icon">'+events.map(item=>item.icon).join(" ") +'</span><span>'+events.map(item=>item.name).join(" • ") +'</span>';
   noteNode.textContent=events.map(item=>item.note).filter(Boolean).join(" • ");
  }else{
   eventNode.innerHTML='<span class="calendar-event-icon">'+defaultIcon+'</span><span>'+defaultTitle+'</span>';
