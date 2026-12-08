@@ -3147,7 +3147,7 @@ function jonOrthodoxEaster(year){
  const a=year%4,b=year%7,c=year%19,d=(19*c+15)%30,e=(2*a+4*b-d+34)%7;
  const month=Math.floor((d+e+114)/31),day=((d+e+114)%31)+1;
  const result=new Date(Date.UTC(year,month-1,day));
- result.setUTCDate(result.getUTCDate()+(year>=2100?14:13));
+ result.setUTCDate(result.getUTCDate()+Math.floor(year/100)-Math.floor(year/400)-2);
  return result;
 }
 function jonWesternEaster(year){
@@ -3178,9 +3178,6 @@ function jonEthiopianHoliday(date){
  fixed.forEach(item=>{if(p.month===item[0]&&p.day===item[1])events.push(jonHolidayItem(item[2],item[3],item[4]));});
  const gregorianFixed=[
   [2,20,"የኢትዮጵያ ሰማዕታት ቀን • Ethiopian Martyrs’ Day","🕯️","National memorial day"],
-  [3,2,"የአድዋ ድል በዓል • Adwa Victory Day","🇪🇹","National anniversary of the Battle of Adwa"],
-  [5,1,"የሠራተኞች ቀን • International Workers’ Day","👷","Recognizing workers and their contributions"],
-  [5,5,"የአርበኞች ድል ቀን • Patriots’ Victory Day","🕊️","National anniversary honoring Ethiopia’s patriots"],
   [12,9,"የብሔር ብሔረሰቦች ቀን • Ethiopian National Unity Day","🇪🇹","Remembering Ethiopia’s nations, nationalities and peoples"]
  ];
  gregorianFixed.forEach(item=>{if(g.month===item[0]&&g.day===item[1])events.push(jonHolidayItem(item[2],item[3],item[4]));});
@@ -3362,28 +3359,31 @@ function jonWorldHoliday(date){
   [49,"🔥","PENTECOST (WESTERN)","Christian celebration of Pentecost"]
  ].forEach(item=>{if(jonSameUtcDay(date,jonAddUtcDays(westernEaster,item[0])))events.push(jonHolidayItem(item[1],item[2],item[3]));});
  const thanksgiving=jonNthWeekday(year,11,4,4);
- if(jonSameUtcDay(date,thanksgiving))events.push(jonHolidayItem("🦃","THANKSGIVING DAY","A major annual celebration in the United States"));
- if(jonSameUtcDay(date,jonAddUtcDays(thanksgiving,1)))events.push(jonHolidayItem("🛍️","BLACK FRIDAY","A major shopping day following US Thanksgiving"));
- if(jonSameUtcDay(date,jonAddUtcDays(thanksgiving,4)))events.push(jonHolidayItem("💻","CYBER MONDAY","A major online shopping day"));
+ if(jonSameUtcDay(date,thanksgiving))events.push(jonHolidayItem("THANKSGIVING DAY","🦃","A major annual celebration in the United States"));
+ if(jonSameUtcDay(date,jonAddUtcDays(thanksgiving,1)))events.push(jonHolidayItem("BLACK FRIDAY","🛍️","A major shopping day following US Thanksgiving"));
+ if(jonSameUtcDay(date,jonAddUtcDays(thanksgiving,4)))events.push(jonHolidayItem("CYBER MONDAY","💻","A major online shopping day"));
  try{
   const cp=jonCalendarParts(date,"UTC","chinese","en");
-  if(cp.month===1&&cp.day===1)events.push(jonHolidayItem("🎊","CHINESE NEW YEAR","Lunar New Year; date changes each year"));
+  if(cp.month===1&&cp.day===1)events.push(jonHolidayItem("CHINESE NEW YEAR","🎊","Lunar New Year; date changes each year"));
   const pp=jonCalendarParts(date,"UTC","persian","en");
-  if(pp.month===1&&pp.day===1)events.push(jonHolidayItem("🌱","NOWRUZ • PERSIAN NEW YEAR","Celebrating the Persian New Year"));
+  if(pp.month===1&&pp.day===1)events.push(jonHolidayItem("NOWRUZ • PERSIAN NEW YEAR","🌱","Celebrating the Persian New Year"));
   const hp=new Intl.DateTimeFormat("en-u-ca-hebrew",{timeZone:"UTC",month:"long",day:"numeric"}).formatToParts(date);
   const hd=Number(hp.find(part=>part.type==="day")?.value||0),hm=hp.find(part=>part.type==="month")?.value||"";
-  if(hm==="Kislev"&&hd===25)events.push(jonHolidayItem("🕎","HANUKKAH BEGINS","The Jewish Festival of Lights"));
+  if(hm==="Kislev"&&hd===25)events.push(jonHolidayItem("HANUKKAH BEGINS","🕎","The Jewish Festival of Lights"));
  }catch(error){}
  const lunarFestivalDates={
   2026:{holi:"03-04",diwali:"11-08"},2027:{holi:"03-23",diwali:"10-29"},
   2028:{holi:"03-11",diwali:"10-17"},2029:{holi:"03-01",diwali:"11-05"},
   2030:{holi:"03-20",diwali:"10-26"},2031:{holi:"03-09",diwali:"11-14"},
   2032:{holi:"03-27",diwali:"11-02"},2033:{holi:"03-16",diwali:"10-22"},
-  2034:{holi:"03-05",diwali:"11-10"},2035:{holi:"03-24",diwali:"10-30"}
+  2034:{holi:"03-05",diwali:"11-10"},2035:{holi:"03-24",diwali:"10-30"},
+  2036:{holi:"03-13",diwali:"11-17"},2037:{holi:"03-02",diwali:"11-06"},
+  2038:{holi:"03-21",diwali:"10-27"},2039:{holi:"03-11",diwali:"11-15"},
+  2040:{holi:"03-29",diwali:"11-03"}
  };
  const lunarYear=lunarFestivalDates[year];
- if(lunarYear&&lunarYear.holi===String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0"))events.push(jonHolidayItem("🎨","HOLI • FESTIVAL OF COLOURS","Hindu spring festival; dates may vary by regional calendar"));
- if(lunarYear&&lunarYear.diwali===String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0"))events.push(jonHolidayItem("🪔","DIWALI • FESTIVAL OF LIGHTS","Hindu festival; dates may vary by regional calendar"));
+ if(lunarYear&&lunarYear.holi===String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0"))events.push(jonHolidayItem("HOLI • FESTIVAL OF COLOURS","🎨","Hindu spring festival; dates may vary by regional calendar"));
+ if(lunarYear&&lunarYear.diwali===String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0"))events.push(jonHolidayItem("DIWALI • FESTIVAL OF LIGHTS","🪔","Hindu festival; dates may vary by regional calendar"));
  return events;
 }
 function jonSetCalendarEvent(cardId,eventId,noteId,event,defaultIcon,defaultTitle,defaultNote,classes){
