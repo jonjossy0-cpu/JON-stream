@@ -408,7 +408,7 @@ button:active{transform:scale(.98)}
 @keyframes jonCalendarOrbit{to{transform:rotate(360deg)}}
 .world-map-art{position:absolute;inset:5px 0 0;width:100%;height:100%;color:#76b9ff;pointer-events:none;z-index:-1}
 .calendar-event{display:flex;align-items:center;justify-content:center;gap:7px;margin:10px auto 0;padding:6px 8px;max-width:100%;width:max-content;border-radius:999px;border:1px solid rgba(90,159,255,.42);background:rgba(8,23,42,.72);color:#d8eaff;font-size:10px;font-weight:900;letter-spacing:.35px;text-shadow:0 0 9px rgba(56,147,255,.4)}
-.calendar-event-icon{font-size:14px}
+.calendar-event-icon{font-size:14px}.calendar-event>span:last-child{min-width:0;white-space:normal;text-align:center}
 .calendar-event-note{margin-top:5px;color:#a9c2df;font-size:10px;line-height:1.35;text-align:center}
 .jon-calendar-card.is-holiday{border-color:rgba(255,194,83,.72);box-shadow:inset 0 0 28px rgba(255,171,54,.12),0 0 20px rgba(255,170,50,.2),0 0 14px rgba(0,102,255,.18)}
 .jon-calendar-card.is-holiday .calendar-event{border-color:rgba(255,195,91,.65);color:#ffe5b5;box-shadow:0 0 13px rgba(255,180,65,.14)}
@@ -3140,46 +3140,305 @@ function jonGetEthiopianDate(date){
  try{return new Intl.DateTimeFormat("am-ET-u-ca-ethiopic",{timeZone:"Africa/Addis_Ababa",weekday:"long",year:"numeric",month:"long",day:"numeric"}).format(date)}
  catch(error){return new Intl.DateTimeFormat("en",{timeZone:"Africa/Addis_Ababa",year:"numeric",month:"long",day:"numeric"}).format(date)}
 }
+function jonHolidayItem(name,icon,note){return {name,icon,note};}
+function jonAddUtcDays(date,days){const result=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate()));result.setUTCDate(result.getUTCDate()+days);return result;}
+function jonSameUtcDay(a,b){return !!a&&!!b&&a.getUTCFullYear()===b.getUTCFullYear()&&a.getUTCMonth()===b.getUTCMonth()&&a.getUTCDate()===b.getUTCDate();}
+function jonOrthodoxEaster(year){
+ const a=year%4,b=year%7,c=year%19,d=(19*c+15)%30,e=(2*a+4*b-d+34)%7;
+ const month=Math.floor((d+e+114)/31),day=((d+e+114)%31)+1;
+ const result=new Date(Date.UTC(year,month-1,day));
+ result.setUTCDate(result.getUTCDate()+Math.floor(year/100)-Math.floor(year/400)-2);
+ return result;
+}
+function jonWesternEaster(year){
+ const a=year%19,b=Math.floor(year/100),c=year%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+ const month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;
+ return new Date(Date.UTC(year,month-1,day));
+}
+function jonNthWeekday(year,month,weekday,nth){
+ const first=new Date(Date.UTC(year,month-1,1));
+ return new Date(Date.UTC(year,month-1,1+((weekday-first.getUTCDay()+7)%7)+7*(nth-1)));
+}
+function jonLastWeekday(year,month,weekday){
+ const last=new Date(Date.UTC(year,month,0));
+ return new Date(Date.UTC(year,month-1,last.getUTCDate()-((last.getUTCDay()-weekday+7)%7)));
+}
 function jonEthiopianHoliday(date){
  const p=jonCalendarParts(date,"Africa/Addis_Ababa","ethiopic","en");
+ const g=jonCalendarParts(date,"Africa/Addis_Ababa","gregory","en");
+ const events=[];
  const fixed=[
-  {month:1,day:1,name:"እንቁጣጣሽ • Ethiopian New Year",icon:"🌼",note:"A new year, new hopes and fresh beginnings"},
-  {month:1,day:17,name:"መስቀል • Meskel",icon:"🔥",note:"The finding of the True Cross"},
-  {month:4,day:29,name:"ገና • Ethiopian Christmas",icon:"🎄",note:"Ethiopian Orthodox Christmas celebration"},
-  {month:5,day:11,name:"ጥምቀት • Timkat",icon:"💧",note:"Epiphany, water blessings and procession"},
-  {month:6,day:23,name:"የአድዋ ድል በዓል • Adwa Victory",icon:"🇪🇹",note:"Remembering Ethiopia’s victory at Adwa"},
-  {month:8,day:27,name:"የአርበኞች ቀን • Patriots’ Day",icon:"🕊️",note:"Honoring Ethiopia’s patriots"},
-  {month:9,day:20,name:"የደርግ ውድቀት ቀን • Downfall Day",icon:"🇪🇹",note:"Ethiopian national remembrance day"}
+  [1,1,"እንቁጣጣሽ • Ethiopian New Year","🌼","Ethiopian New Year and a fresh beginning"],
+  [1,17,"መስቀል • Meskel","🔥","The finding of the True Cross"],
+  [4,29,"ገና • Ethiopian Christmas","🎄","Ethiopian Orthodox Christmas"],
+  [5,11,"ጥምቀት • Timkat","💧","Ethiopian Epiphany celebration"],
+  [6,23,"የአድዋ ድል በዓል • Adwa Victory Day","🇪🇹","Remembering Ethiopia’s victory at Adwa"],
+  [8,27,"የአርበኞች ድል ቀን • Patriots’ Victory Day","🕊️","Honoring Ethiopia’s patriots"]
  ];
- return fixed.find(item=>item.month===p.month&&item.day===p.day)||null;
+ fixed.forEach(item=>{if(p.month===item[0]&&p.day===item[1])events.push(jonHolidayItem(item[2],item[3],item[4]));});
+ const gregorianFixed=[
+  [2,20,"የኢትዮጵያ ሰማዕታት ቀን • Ethiopian Martyrs’ Day","🕯️","National memorial day"],
+  [5,1,"የሠራተኞች ቀን • International Workers’ Day","👷","National public holiday recognizing workers"],
+  [12,8,"የብሔር ብሔረሰቦች ቀን • Nations, Nationalities and Peoples’ Day","🇪🇹","Celebrating Ethiopia’s nations, nationalities and peoples"]
+ ];
+ gregorianFixed.forEach(item=>{if(g.month===item[0]&&g.day===item[1])events.push(jonHolidayItem(item[2],item[3],item[4]));});
+ const easter=jonOrthodoxEaster(g.year);
+ const movable=[
+  [-69,"ጾመ ነነዌ • Fast of Nineveh","🙏","Beginning of the three-day Nineveh fast"],
+  [-55,"ዐቢይ ጾም • Great Lent Begins","✝️","Beginning of the Ethiopian Orthodox Great Lent"],
+  [-21,"ደብረ ዘይት • Debre Zeit","⛰️","The Mount of Olives Sunday"],
+  [-7,"ሆሳዕና • Palm Sunday","🌿","Jesus’ entry into Jerusalem"],
+  [-3,"ጸሎተ ሐሙስ • Maundy Thursday","✝️","Commemorating the Last Supper"],
+  [-2,"ስቅለት • Good Friday","✝️","Commemorating the crucifixion of Jesus Christ"],
+  [0,"ፋሲካ • Ethiopian Easter","✨","Celebrating the resurrection of Jesus Christ"],
+  [39,"ዕርገት • Ascension Day","☁️","The Ascension of Jesus Christ"],
+  [49,"ጰራቅሊጦስ • Pentecost","🔥","Celebrating the descent of the Holy Spirit"]
+ ];
+ movable.forEach(item=>{if(jonSameUtcDay(new Date(Date.UTC(g.year,g.month-1,g.day)),jonAddUtcDays(easter,item[0])))events.push(jonHolidayItem(item[1],item[2],item[3]));});
+ if(p.month===2&&p.day<=7&&new Intl.DateTimeFormat("en",{timeZone:"Africa/Addis_Ababa",weekday:"short"}).format(date)==="Mon")events.push(jonHolidayItem("የኢትዮጵያ ባንዲራ ቀን • Ethiopian National Flag Day","🇪🇹","Observed on the first Monday of Tikimt"));
+ if(p.month===12&&p.day===1)events.push(jonHolidayItem("ጾመ ፍልሰታ • Filseta Fast Begins","🙏","The beginning of the Dormition fast"));
+ if(p.month===12&&p.day===16)events.push(jonHolidayItem("ፍልሰታ • Assumption of Mary","🌸","The Feast of the Dormition of the Virgin Mary"));
+ const orthodoxMonthly=[
+  [1,"ልደታ ማርያም • Lideta (Nativity of Mary)","🌸"],
+  [3,"በዓታ ለማርያም • Be’eta (Presentation of Mary)","🌸"],
+  [5,"አቡነ ገብረ መንፈስ ቅዱስ • Abune Gebre Menfes Kidus","🙏"],
+  [7,"ቅድስት ሥላሴ • Holy Trinity","✨"],
+  [8,"አርባዕቱ እንስሳ • Four Living Creatures","🕊️"],
+  [12,"ቅዱስ ሚካኤል • Saint Michael","👼"],
+  [13,"ቅዱስ ሩፋኤል • Saint Raphael","👼"],
+  [15,"ቅዱስ ቂርቆስ • Saint Kirkos","✝️"],
+  [16,"ኪዳነ ምሕረት • Kidane Mihret","🌸"],
+  [17,"ቅዱስ እስጢፋኖስ • Saint Stephen","✝️"],
+  [19,"ቅዱስ ገብርኤል • Saint Gabriel","👼"],
+  [21,"ቅድስት ድንግል ማርያም • Holy Virgin Mary","🌸"],
+  [22,"ቅዱስ ዑራኤል • Saint Uriel","👼"],
+  [23,"ቅዱስ ጊዮርጊስ • Saint George","🐉"],
+  [24,"አቡነ ተክለ ሃይማኖት • Abune Tekle Haymanot","🙏"],
+  [25,"ቅዱስ መርቆሬዎስ • Saint Mercurius","✝️"],
+  [26,"ቅዱስ ዮሴፍ • Saint Joseph","🙏"],
+  [27,"መድኃኔ ዓለም • Medhane Alem","✨"],
+  [28,"አማኑኤል • Amanuel (Emmanuel)","✨"],
+  [29,"በዓለ ወልድ • Beale Wold","✝️"],
+  [30,"ቅዱስ ዮሐንስ • Saint John","✝️"]
+ ];
+ const monthlyFeast=p.month<=12?orthodoxMonthly.find(item=>item[0]===p.day):null;
+ if(monthlyFeast){
+  const annualKidane=p.month===6&&p.day===16;
+  events.push(jonHolidayItem(annualKidane?"ዓመታዊ ኪዳነ ምሕረት • Annual Kidane Mihret":monthlyFeast[1],monthlyFeast[2],annualKidane?"Annual major feast of Kidane Mihret, also commemorated monthly on the 16th":"Ethiopian Orthodox monthly commemoration"));
+ }
+ try{
+  const ip=jonCalendarParts(date,"Africa/Addis_Ababa","islamic-umalqura","en");
+  const islamic=[
+   [1,1,"የሂጅራ አዲስ ዓመት • Islamic New Year","🌙","Estimated date; local moon sighting may shift it by a day"],
+   [1,10,"የአሹራ ቀን • Ashura","🕌","Estimated Islamic observance; local moon sighting may shift it"],
+   [3,12,"መውሊድ • Mawlid","💚","Prophet Muhammad’s birthday; estimated by lunar calendar"],
+   [9,1,"ረመዳን መጀመሪያ • Ramadan Begins","🌙","Estimated start; confirm with the local moon-sighting announcement"],
+   [9,27,"ላይለቱል ቀድር • Laylat al-Qadr","✨","Commonly observed on the 27th night of Ramadan"],
+   [10,1,"ኢድ አልፈጥር • Eid al-Fitr","🎉","Estimated date; confirm with the local moon-sighting announcement"],
+   [12,9,"የዓረፋ ቀን • Day of Arafah","🕋","Estimated date based on the Islamic lunar calendar"],
+   [12,10,"ኢድ አልአድሃ • Eid al-Adha","🐑","Estimated date; confirm with the local moon-sighting announcement"]
+  ];
+  islamic.forEach(item=>{if(ip.month===item[0]&&ip.day===item[1])events.push(jonHolidayItem(item[2],item[3],item[4]));});
+ }catch(error){}
+ return events;
 }
 function jonWorldHoliday(date){
- const m=date.getUTCMonth()+1,d=date.getUTCDate();
+ const m=date.getUTCMonth()+1,d=date.getUTCDate(),year=date.getUTCFullYear();
+ const events=[];
  const fixed=[
-  {month:1,day:1,name:"NEW YEAR’S DAY",icon:"🎆",note:"A fresh beginning around the world"},
-  {month:2,day:14,name:"VALENTINE’S DAY",icon:"❤️",note:"A day celebrating love and friendship"},
-  {month:3,day:8,name:"INTERNATIONAL WOMEN’S DAY",icon:"💜",note:"Celebrating women’s achievements"},
-  {month:3,day:21,name:"WORLD DOWN SYNDROME DAY",icon:"🧦",note:"Promoting inclusion and awareness"},
-  {month:4,day:22,name:"EARTH DAY",icon:"🌍",note:"Protecting our planet and environment"},
-  {month:5,day:1,name:"INTERNATIONAL WORKERS’ DAY",icon:"✊",note:"Recognizing workers around the world"},
-  {month:6,day:5,name:"WORLD ENVIRONMENT DAY",icon:"🌱",note:"A global call to protect nature"},
-  {month:6,day:21,name:"WORLD MUSIC DAY",icon:"🎵",note:"Celebrating music across cultures"},
-  {month:9,day:21,name:"INTERNATIONAL DAY OF PEACE",icon:"🕊️",note:"Promoting peace and non-violence"},
-  {month:10,day:31,name:"WORLD CITIES DAY",icon:"🏙️",note:"Building sustainable cities"},
-  {month:11,day:20,name:"WORLD CHILDREN’S DAY",icon:"🧒",note:"Advancing children’s rights and wellbeing"},
-  {month:12,day:25,name:"CHRISTMAS DAY",icon:"🎄",note:"Season of light, joy and giving"}
+  ["01-01","🎆","NEW YEAR’S DAY","A fresh beginning around the world"],
+  ["01-04","♿","WORLD BRAILLE DAY","Promoting access and inclusion for blind and partially sighted people"],
+  ["01-24","📚","INTERNATIONAL DAY OF EDUCATION","Celebrating education and lifelong learning"],
+  ["01-26","⚡","INTERNATIONAL DAY OF CLEAN ENERGY","Promoting clean and sustainable energy"],
+  ["01-27","🕯️","HOLOCAUST REMEMBRANCE DAY","Remembering the victims of the Holocaust"],
+  ["01-28","🤝","INTERNATIONAL DAY OF PEACEFUL COEXISTENCE","Promoting peace and understanding"],
+  ["02-02","🌿","WORLD WETLANDS DAY","Protecting wetlands"],
+  ["02-04","🎗️","WORLD CANCER DAY","Raising awareness about cancer"],
+  ["02-04","🤝","INTERNATIONAL DAY OF HUMAN FRATERNITY","Promoting human solidarity"],
+  ["02-06","🧡","ZERO TOLERANCE FOR FEMALE GENITAL MUTILATION","Protecting the rights and health of girls and women"],
+  ["02-10","🌾","WORLD PULSES DAY","Promoting the nutritional and environmental value of pulses"],
+  ["02-11","👩‍🔬","INTERNATIONAL DAY OF WOMEN AND GIRLS IN SCIENCE","Celebrating women in science"],
+  ["02-13","📻","WORLD RADIO DAY","Celebrating radio as a global medium"],
+  ["02-14","❤️","VALENTINE’S DAY","A day celebrating love and friendship"],
+  ["02-20","⚖️","WORLD DAY OF SOCIAL JUSTICE","Promoting fairness and equal opportunity"],
+  ["02-21","🗣️","INTERNATIONAL MOTHER LANGUAGE DAY","Celebrating linguistic and cultural diversity"],
+  ["03-01","🌈","ZERO DISCRIMINATION DAY","Promoting equality and dignity"],
+  ["03-03","🐘","WORLD WILDLIFE DAY","Celebrating and protecting wildlife"],
+  ["03-08","💜","INTERNATIONAL WOMEN’S DAY","Celebrating women’s achievements"],
+  ["03-15","☪️","INTERNATIONAL DAY TO COMBAT ISLAMOPHOBIA","Promoting respect and understanding"],
+  ["03-17","🍀","ST. PATRICK’S DAY","Irish cultural celebration"],
+  ["03-20","😊","INTERNATIONAL DAY OF HAPPINESS","Promoting wellbeing and happiness"],
+  ["03-21","🌳","INTERNATIONAL DAY OF FORESTS","Celebrating forests"],
+  ["03-21","🧦","WORLD DOWN SYNDROME DAY","Promoting inclusion and awareness"],
+  ["03-21","✊","INTERNATIONAL DAY FOR THE ELIMINATION OF RACIAL DISCRIMINATION","Standing against racial discrimination"],
+  ["03-22","💧","WORLD WATER DAY","Promoting access to clean water"],
+  ["03-23","🌦️","WORLD METEOROLOGICAL DAY","Recognizing weather and climate science"],
+  ["03-24","🫁","WORLD TUBERCULOSIS DAY","Raising awareness about tuberculosis"],
+  ["03-25","🕊️","INTERNATIONAL DAY OF REMEMBRANCE OF THE VICTIMS OF SLAVERY","Remembering victims of the transatlantic slave trade"],
+  ["03-30","♻️","INTERNATIONAL DAY OF ZERO WASTE","Promoting waste reduction"],
+  ["04-04","🕊️","INTERNATIONAL MINE AWARENESS DAY","Promoting mine safety and assistance"],
+  ["04-07","🏥","WORLD HEALTH DAY","Promoting global health"],
+  ["04-22","🌍","EARTH DAY","Protecting our planet and environment"],
+  ["04-23","📖","WORLD BOOK AND COPYRIGHT DAY","Celebrating books and reading"],
+  ["04-25","🦟","WORLD MALARIA DAY","Raising awareness about malaria"],
+  ["04-30","🎷","INTERNATIONAL JAZZ DAY","Celebrating jazz and cultural exchange"],
+  ["05-01","👷","INTERNATIONAL WORKERS’ DAY","Recognizing workers around the world"],
+  ["05-03","📰","WORLD PRESS FREEDOM DAY","Supporting freedom of expression and independent journalism"],
+  ["05-15","👨‍👩‍👧","INTERNATIONAL DAY OF FAMILIES","Celebrating families"],
+  ["05-16","🤝","INTERNATIONAL DAY OF LIVING TOGETHER IN PEACE","Promoting peace and solidarity"],
+  ["05-20","🐝","WORLD BEE DAY","Recognizing the importance of bees and pollinators"],
+  ["05-22","🌱","INTERNATIONAL DAY FOR BIOLOGICAL DIVERSITY","Protecting biodiversity"],
+  ["05-29","🕊️","INTERNATIONAL DAY OF UN PEACEKEEPERS","Honoring UN peacekeepers"],
+  ["05-31","🚭","WORLD NO TOBACCO DAY","Raising awareness about tobacco harms"],
+  ["06-01","👨‍👧","GLOBAL DAY OF PARENTS","Recognizing the role of parents"],
+  ["06-05","🌱","WORLD ENVIRONMENT DAY","A global call to protect nature"],
+  ["06-08","🌊","WORLD OCEANS DAY","Protecting oceans"],
+  ["06-12","🧒","WORLD DAY AGAINST CHILD LABOUR","Ending child labour"],
+  ["06-14","🩸","WORLD BLOOD DONOR DAY","Thanking blood donors"],
+  ["06-15","👵","WORLD ELDER ABUSE AWARENESS DAY","Protecting older persons"],
+  ["06-17","🌵","WORLD DAY TO COMBAT DESERTIFICATION AND DROUGHT","Protecting land and water"],
+  ["06-18","🗣️","INTERNATIONAL DAY FOR COUNTERING HATE SPEECH","Promoting respectful dialogue"],
+  ["06-19","🕊️","INTERNATIONAL DAY FOR THE ELIMINATION OF SEXUAL VIOLENCE IN CONFLICT","Supporting survivors and prevention"],
+  ["06-20","🧳","WORLD REFUGEE DAY","Honoring refugees"],
+  ["06-21","🎵","WORLD MUSIC DAY","Celebrating music across cultures"],
+  ["06-21","🧘","INTERNATIONAL DAY OF YOGA","Celebrating yoga and wellbeing"],
+  ["06-25","⚓","DAY OF THE SEAFARER","Recognizing seafarers"],
+  ["06-26","💊","INTERNATIONAL DAY AGAINST DRUG ABUSE","Promoting prevention and recovery"],
+  ["07-01","🇨🇦","CANADA DAY","Celebrating Canada"],
+  ["07-04","🇺🇸","US INDEPENDENCE DAY","Celebrating the independence of the United States"],
+  ["07-11","🌍","WORLD POPULATION DAY","Raising awareness about population issues"],
+  ["07-14","🇫🇷","BASTILLE DAY","French national celebration"],
+  ["07-17","⚖️","INTERNATIONAL DAY OF INTERNATIONAL CRIMINAL JUSTICE","Supporting international justice"],
+  ["07-20","🌙","INTERNATIONAL MOON DAY","Celebrating lunar exploration"],
+  ["07-25","🌊","WORLD DROWNING PREVENTION DAY","Promoting water safety"],
+  ["07-28","🩺","WORLD HEPATITIS DAY","Raising awareness about hepatitis"],
+  ["07-30","🤝","INTERNATIONAL DAY OF FRIENDSHIP","Celebrating friendship"],
+  ["07-30","🚫","WORLD DAY AGAINST TRAFFICKING IN PERSONS","Preventing human trafficking"],
+  ["08-09","🌍","INTERNATIONAL DAY OF THE WORLD’S INDIGENOUS PEOPLES","Recognizing Indigenous peoples"],
+  ["08-12","🧑‍🤝‍🧑","INTERNATIONAL YOUTH DAY","Celebrating young people"],
+  ["08-19","❤️","WORLD HUMANITARIAN DAY","Honoring humanitarian workers"],
+  ["08-23","🕯️","INTERNATIONAL DAY FOR THE REMEMBRANCE OF THE SLAVE TRADE","Remembering victims and abolition"],
+  ["08-29","☢️","INTERNATIONAL DAY AGAINST NUCLEAR TESTS","Promoting a world free of nuclear tests"],
+  ["08-31","🌍","INTERNATIONAL DAY FOR PEOPLE OF AFRICAN DESCENT","Recognizing people of African descent"],
+  ["09-05","🤝","INTERNATIONAL DAY OF CHARITY","Promoting charitable action"],
+  ["09-08","📖","INTERNATIONAL LITERACY DAY","Promoting literacy"],
+  ["09-15","🗳️","INTERNATIONAL DAY OF DEMOCRACY","Promoting democratic values"],
+  ["09-16","🌎","WORLD OZONE DAY","Protecting the ozone layer"],
+  ["09-17","🏥","WORLD PATIENT SAFETY DAY","Promoting patient safety"],
+  ["09-18","⚖️","INTERNATIONAL EQUAL PAY DAY","Promoting equal pay"],
+  ["09-21","🕊️","INTERNATIONAL DAY OF PEACE","Promoting peace and non-violence"],
+  ["09-23","🧏","INTERNATIONAL DAY OF SIGN LANGUAGES","Recognizing sign languages"],
+  ["09-26","☢️","INTERNATIONAL DAY FOR THE TOTAL ELIMINATION OF NUCLEAR WEAPONS","Promoting nuclear disarmament"],
+  ["09-27","🧳","WORLD TOURISM DAY","Celebrating tourism"],
+  ["09-28","🌐","INTERNATIONAL DAY FOR UNIVERSAL ACCESS TO INFORMATION","Supporting access to information"],
+  ["09-29","🌾","INTERNATIONAL DAY OF AWARENESS OF FOOD LOSS AND WASTE","Reducing food loss and waste"],
+  ["09-30","🗣️","INTERNATIONAL TRANSLATION DAY","Celebrating translators"],
+  ["10-01","👵","INTERNATIONAL DAY OF OLDER PERSONS","Recognizing older persons"],
+  ["10-01","☕","INTERNATIONAL COFFEE DAY","Celebrating coffee"],
+  ["10-02","🕊️","INTERNATIONAL DAY OF NON-VIOLENCE","Promoting non-violence"],
+  ["10-04","🐾","WORLD ANIMAL DAY","Celebrating animal welfare"],
+  ["10-05","👩‍🏫","WORLD TEACHERS’ DAY","Recognizing teachers"],
+  ["10-09","📮","WORLD POST DAY","Celebrating postal services"],
+  ["10-10","🧠","WORLD MENTAL HEALTH DAY","Promoting mental health awareness"],
+  ["10-11","👧","INTERNATIONAL DAY OF THE GIRL CHILD","Supporting girls’ rights"],
+  ["10-16","🌾","WORLD FOOD DAY","Promoting food security"],
+  ["10-17","🫶","INTERNATIONAL DAY FOR THE ERADICATION OF POVERTY","Ending poverty"],
+  ["10-24","🇺🇳","UNITED NATIONS DAY","Marking the founding of the United Nations"],
+  ["10-27","🎥","WORLD DAY FOR AUDIOVISUAL HERITAGE","Preserving audiovisual heritage"],
+  ["10-31","🏙️","WORLD CITIES DAY","Building sustainable cities"],
+  ["10-31","🎃","HALLOWEEN","A popular cultural celebration"],
+  ["11-02","📰","INTERNATIONAL DAY TO END IMPUNITY FOR CRIMES AGAINST JOURNALISTS","Protecting journalists"],
+  ["11-05","🔥","BONFIRE NIGHT","British cultural celebration"],
+  ["11-05","🌊","WORLD TSUNAMI AWARENESS DAY","Promoting tsunami preparedness"],
+  ["11-10","🔬","WORLD SCIENCE DAY FOR PEACE AND DEVELOPMENT","Celebrating science"],
+  ["11-14","🩺","WORLD DIABETES DAY","Raising awareness about diabetes"],
+  ["11-16","🤝","INTERNATIONAL DAY FOR TOLERANCE","Promoting tolerance"],
+  ["11-19","👨","INTERNATIONAL MEN’S DAY","Recognizing men’s wellbeing and positive contributions"],
+  ["11-19","🚽","WORLD TOILET DAY","Promoting sanitation"],
+  ["11-20","🧒","WORLD CHILDREN’S DAY","Advancing children’s rights and wellbeing"],
+  ["11-21","📺","WORLD TELEVISION DAY","Recognizing television’s role in communication"],
+  ["11-25","🧡","INTERNATIONAL DAY FOR THE ELIMINATION OF VIOLENCE AGAINST WOMEN","Ending violence against women"],
+  ["12-01","🎗️","WORLD AIDS DAY","Raising awareness about HIV and AIDS"],
+  ["12-03","♿","INTERNATIONAL DAY OF PERSONS WITH DISABILITIES","Promoting inclusion and accessibility"],
+  ["12-05","🤝","INTERNATIONAL VOLUNTEER DAY","Recognizing volunteers"],
+  ["12-05","🌱","WORLD SOIL DAY","Promoting healthy soils and sustainable land management"],
+  ["12-06","🎅","SANTA CLAUS DAY","Popular seasonal celebration"],
+  ["12-07","✈️","INTERNATIONAL CIVIL AVIATION DAY","Recognizing civil aviation"],
+  ["12-09","⚖️","INTERNATIONAL ANTI-CORRUPTION DAY","Promoting integrity and accountability"],
+  ["12-10","⚖️","HUMAN RIGHTS DAY","Celebrating human rights"],
+  ["12-11","🏔️","INTERNATIONAL MOUNTAIN DAY","Protecting mountain ecosystems"],
+  ["12-18","🌍","INTERNATIONAL MIGRANTS DAY","Recognizing migrants"],
+  ["12-20","🤝","INTERNATIONAL HUMAN SOLIDARITY DAY","Promoting global solidarity"],
+  ["12-21","🏀","WORLD BASKETBALL DAY","Celebrating basketball"],
+  ["12-24","🎄","CHRISTMAS EVE","The evening before Christmas"],
+  ["12-25","🎄","CHRISTMAS DAY","Season of light, joy and giving"],
+  ["12-26","🎁","BOXING DAY","A public holiday in several countries"],
+  ["12-27","🦠","INTERNATIONAL DAY OF EPIDEMIC PREPAREDNESS","Strengthening preparedness for epidemics"],
+  ["12-28","🎬","INTERNATIONAL CINEMA DAY (COMMUNITY OBSERVANCE)","A cinema celebration observed by some film communities"],
+  ["08-29","🎮","GAMING DAY (COMMUNITY OBSERVANCE)","A popular community celebration of video games"]
  ];
- return fixed.find(item=>item.month===m&&item.day===d)||null;
+ fixed.forEach(item=>{const [month,day]=item[0].split("-").map(Number);if(month===m&&day===d)events.push(jonHolidayItem(item[2],item[1],item[3]));});
+ const westernEaster=jonWesternEaster(year);
+ [
+  [-47,"🎭","CARNIVAL / MARDI GRAS","A movable cultural celebration before Lent"],
+  [-7,"🌿","PALM SUNDAY (WESTERN)","Christian observance before Easter"],
+  [-2,"✝️","GOOD FRIDAY (WESTERN)","Commemorating the crucifixion of Jesus Christ"],
+  [0,"🐣","EASTER SUNDAY (WESTERN)","Celebrating the resurrection of Jesus Christ"],
+  [1,"🐣","EASTER MONDAY","Christian Easter observance"],
+  [39,"☁️","ASCENSION DAY (WESTERN)","Christian observance of the Ascension"],
+  [49,"🔥","PENTECOST (WESTERN)","Christian celebration of Pentecost"]
+ ].forEach(item=>{if(jonSameUtcDay(date,jonAddUtcDays(westernEaster,item[0])))events.push(jonHolidayItem(item[1],item[2],item[3]));});
+ const girlsInIct=jonNthWeekday(year,4,4,4);
+ if(jonSameUtcDay(date,girlsInIct))events.push(jonHolidayItem("INTERNATIONAL GIRLS IN ICT DAY","👩‍💻","Encouraging girls and young women to pursue information and communication technology"));
+ const cleanup=jonNthWeekday(year,9,6,3);
+ if(jonSameUtcDay(date,cleanup))events.push(jonHolidayItem("WORLD CLEANUP DAY","🧹","A global community action to clean up the environment"));
+ const maritime=jonLastWeekday(year,9,4);
+ if(jonSameUtcDay(date,maritime))events.push(jonHolidayItem("WORLD MARITIME DAY","⚓","Recognizing the importance of maritime safety and shipping"));
+ const philosophy=jonNthWeekday(year,11,4,3);
+ if(jonSameUtcDay(date,philosophy))events.push(jonHolidayItem("WORLD PHILOSOPHY DAY","📚","Encouraging philosophical reflection and dialogue"));
+ const thanksgiving=jonNthWeekday(year,11,4,4);
+ if(jonSameUtcDay(date,thanksgiving))events.push(jonHolidayItem("THANKSGIVING DAY","🦃","A major annual celebration in the United States"));
+ if(jonSameUtcDay(date,jonAddUtcDays(thanksgiving,1)))events.push(jonHolidayItem("BLACK FRIDAY","🛍️","A major shopping day following US Thanksgiving"));
+ if(jonSameUtcDay(date,jonAddUtcDays(thanksgiving,4)))events.push(jonHolidayItem("CYBER MONDAY","💻","A major online shopping day"));
+ try{
+  const cp=jonCalendarParts(date,"UTC","chinese","en");
+  if(cp.month===1&&cp.day===1)events.push(jonHolidayItem("CHINESE NEW YEAR","🎊","Lunar New Year; date changes each year"));
+  const pp=jonCalendarParts(date,"UTC","persian","en");
+  if(pp.month===1&&pp.day===1)events.push(jonHolidayItem("NOWRUZ • PERSIAN NEW YEAR","🌱","Celebrating the Persian New Year"));
+  const hp=new Intl.DateTimeFormat("en-u-ca-hebrew",{timeZone:"UTC",month:"long",day:"numeric"}).formatToParts(date);
+  const hd=Number(hp.find(part=>part.type==="day")?.value||0),hm=hp.find(part=>part.type==="month")?.value||"";
+  if((hm==="Kislev"&&hd>=25)||(hm==="Tevet"&&hd<=3))events.push(jonHolidayItem("HANUKKAH • FESTIVAL OF LIGHTS","🕎","Jewish eight-day Festival of Lights"));
+  if((m===12&&d>=26)||(m===1&&d===1))events.push(jonHolidayItem("KWANZAA","🕯️","Seven-day celebration of African heritage and culture"));
+ }catch(error){}
+ const lunarFestivalDates={
+  2026:{holi:"03-04",diwali:"11-08"},2027:{holi:"03-23",diwali:"10-29"},
+  2028:{holi:"03-11",diwali:"10-17"},2029:{holi:"03-01",diwali:"11-05"},
+  2030:{holi:"03-20",diwali:"10-26"},2031:{holi:"03-09",diwali:"11-14"},
+  2032:{holi:"03-27",diwali:"11-02"},2033:{holi:"03-16",diwali:"10-22"},
+  2034:{holi:"03-05",diwali:"11-10"},2035:{holi:"03-24",diwali:"10-30"},
+  2036:{holi:"03-13",diwali:"11-17"},2037:{holi:"03-02",diwali:"11-06"},
+  2038:{holi:"03-21",diwali:"10-27"},2039:{holi:"03-11",diwali:"11-15"},
+  2040:{holi:"03-29",diwali:"11-03"}
+ };
+ const lunarYear=lunarFestivalDates[year];
+ if(lunarYear&&lunarYear.holi===String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0"))events.push(jonHolidayItem("HOLI • FESTIVAL OF COLOURS","🎨","Hindu spring festival; dates may vary by regional calendar"));
+ if(lunarYear&&lunarYear.diwali===String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0"))events.push(jonHolidayItem("DIWALI • FESTIVAL OF LIGHTS","🪔","Hindu festival; dates may vary by regional calendar"));
+ return events;
 }
 function jonSetCalendarEvent(cardId,eventId,noteId,event,defaultIcon,defaultTitle,defaultNote,classes){
  const card=document.getElementById(cardId),eventNode=document.getElementById(eventId),noteNode=document.getElementById(noteId);
  if(!card||!eventNode||!noteNode)return;
  card.classList.remove("is-holiday","is-kiremt","is-christmas","is-winter");
  classes.forEach(name=>card.classList.add(name));
- const active=!!event;
- if(active)card.classList.add("is-holiday");
- eventNode.innerHTML='<span class="calendar-event-icon">'+(event?event.icon:defaultIcon)+'</span><span>'+(event?event.name:defaultTitle)+'</span>';
- noteNode.textContent=event?event.note:defaultNote;
+ const events=Array.isArray(event)?event:(event?[event]:[]);
+ if(events.length)card.classList.add("is-holiday");
+ if(events.length){
+  eventNode.innerHTML='<span class="calendar-event-icon">'+events.map(item=>item.icon).join(" ") +'</span><span>'+events.map(item=>item.name).join(" • ") +'</span>';
+  noteNode.textContent=events.map(item=>item.note).filter(Boolean).join(" • ");
+ }else{
+  eventNode.innerHTML='<span class="calendar-event-icon">'+defaultIcon+'</span><span>'+defaultTitle+'</span>';
+  noteNode.textContent=defaultNote;
+ }
 }
 function updateClock(){
  const now=new Date();
