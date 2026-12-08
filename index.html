@@ -3132,6 +3132,38 @@ function jonWorldHoliday(date){
   [12,20,"INTERNATIONAL HUMAN SOLIDARITY DAY","🤝","Solidarity"],[12,24,"CHRISTMAS EVE","🕯️","Christmas celebrations"],
   [12,25,"CHRISTMAS DAY","🎄","Christmas"],
  ];
+
+  // Widely recognized official national days (selected countries).
+  [1,26,"AUSTRALIA DAY • AUSTRALIA","🇦🇺","Official national day"],
+  [2,6,"WAITANGI DAY • NEW ZEALAND","🇳🇿","Official national day"],
+  [2,11,"NATIONAL FOUNDATION DAY • JAPAN","🇯🇵","Official national day"],
+  [3,6,"INDEPENDENCE DAY • GHANA","🇬🇭","Official national day"],
+  [3,17,"ST PATRICK’S DAY • IRELAND","🇮🇪","National day widely celebrated in Ireland"],
+  [3,26,"INDEPENDENCE DAY • BANGLADESH","🇧🇩","Official national day"],
+  [4,27,"FREEDOM DAY • SOUTH AFRICA","🇿🇦","Official national day"],
+  [5,25,"AFRICA DAY","🌍","Africa-wide commemoration"],
+  [6,2,"REPUBLIC DAY • ITALY","🇮🇹","Official national day"],
+  [6,12,"INDEPENDENCE DAY • PHILIPPINES","🇵🇭","Official national day"],
+  [6,12,"RUSSIA DAY","🇷🇺","Official national day"],
+  [7,1,"CANADA DAY","🇨🇦","Official national day"],
+  [7,4,"INDEPENDENCE DAY • UNITED STATES","🇺🇸","Official national day"],
+  [7,14,"BASTILLE DAY • FRANCE","🇫🇷","French national day"],
+  [7,23,"REVOLUTION DAY • EGYPT","🇪🇬","National day"],
+  [8,9,"NATIONAL DAY • SINGAPORE","🇸🇬","Official national day"],
+  [8,14,"INDEPENDENCE DAY • PAKISTAN","🇵🇰","Official national day"],
+  [8,15,"INDEPENDENCE DAY • INDIA","🇮🇳","Official national day"],
+  [8,17,"INDEPENDENCE DAY • INDONESIA","🇮🇩","Official national day"],
+  [9,2,"NATIONAL DAY • VIETNAM","🇻🇳","Official national day"],
+  [9,7,"INDEPENDENCE DAY • BRAZIL","🇧🇷","Official national day"],
+  [9,16,"INDEPENDENCE DAY • MEXICO","🇲🇽","Official national day"],
+  [9,23,"NATIONAL DAY • SAUDI ARABIA","🇸🇦","Official national day"],
+  [10,1,"NATIONAL DAY • CHINA","🇨🇳","Official national day"],
+  [10,1,"INDEPENDENCE DAY • NIGERIA","🇳🇬","Official national day"],
+  [10,3,"GERMAN UNITY DAY","🇩🇪","German national day"],
+  [10,29,"REPUBLIC DAY • TÜRKİYE","🇹🇷","Official national day"],
+  [12,2,"NATIONAL DAY • UNITED ARAB EMIRATES","🇦🇪","Official national day"],
+  [12,12,"JAMHURI DAY • KENYA","🇰🇪","Official national day"],
+  [12,18,"NATIONAL DAY • QATAR","🇶🇦","Official national day"],
  const hits=fixed.filter(x=>x[0]===m&&x[1]===d);
  if(hits.length)return {name:hits[0][2],icon:hits[0][3],note:hits.map(x=>x[2]+": "+x[4]).join(" • ")};
  // Western Christian movable feasts (Gregorian computus).
