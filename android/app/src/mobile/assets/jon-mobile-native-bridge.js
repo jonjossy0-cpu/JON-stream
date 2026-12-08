@@ -6,7 +6,7 @@
  // It is enabled only by the JON Stream Full Screen control below.
  window.__jonForceWebViewTV=true;
  let active=false,fullscreen=false,nativePlaying=false,nativeUserPaused=false,nativeStartPaused=false,muted=false,fit="contain",diagnosticsTimer=null,networkDisplayTimer=null,pageBackground="rgba(0, 0, 0, 0)";
- let nativePreferredQualityHeight=-1,webViewPlayOriginal=null;
+ let nativePreferredQualityHeight=-1,webViewPlayOriginal=null,nativeWebViewFallback=false;
  function suppressWebViewPlayback(){
   const v=video();
   if(!v||webViewPlayOriginal)return;
@@ -28,6 +28,7 @@
   if(!badge||!label)return;
   try{
    if(fullscreen&&!active){
+    if(nativeWebViewFallback){if(typeof originalFullscreenNetworkUpdate==="function")originalFullscreenNetworkUpdate();return;}
     nativeNetworkDisplay={level:"unknown",mbpsLabel:"Switching…",qualityLabel:"Switching…",detail:"Waiting for the next fullscreen channel to connect to Native Media3"};
     badge.dataset.level=nativeNetworkDisplay.level;
     badge.title="TV stream bandwidth: "+nativeNetworkDisplay.detail;
@@ -184,7 +185,7 @@
   });
  }
  function activate(){
-  active=true;nativeUserPaused=!!nativeStartPaused;
+  active=true;nativeWebViewFallback=false;nativeUserPaused=!!nativeStartPaused;
   if(nativeStartPaused){bridge.pause();nativeStartPaused=false;}
   document.documentElement.classList.remove("jon-native-webview-fallback");
   document.body.classList.remove("jon-native-webview-fallback");
@@ -262,6 +263,7 @@
   document.dispatchEvent(new Event("jon-native-fullscreen-change"));
  };
  window.__jonNativePlaybackFailed=function(){
+  nativeWebViewFallback=true;
   restoreWebViewPlayback();
   const cur=(typeof currentTV!=="undefined")?currentTV:null;
   const idx=(typeof currentTVIndex!=="undefined"&&Number.isInteger(currentTVIndex))?currentTVIndex:0;
@@ -276,6 +278,7 @@
  };
  function openNativeForCurrentChannel(){
   if(!fullscreen||!currentTV||typeof bridge.open!=="function")return false;
+  nativeWebViewFallback=false;
   try{
    const rawList=Array.isArray(tvSourceList)&&tvSourceList.length?tvSourceList.slice():[currentTV.url];
    const start=Math.max(0,Math.min(Number(tvSourceIndex)||0,rawList.length-1));
