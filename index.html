@@ -3053,34 +3053,86 @@ function jonGetEthiopianDate(date){
 }
 function jonEthiopianHoliday(date){
  const p=jonCalendarParts(date,"Africa/Addis_Ababa","ethiopic","en");
+ const g=jonCalendarParts(date,"Africa/Addis_Ababa","gregory","en");
+ const events=[];
+ const add=(name,icon,note)=>events.push({name,icon,note});
+ // Ethiopian national holidays and major annual Orthodox feasts.
  const fixed=[
-  {month:1,day:1,name:"እንቁጣጣሽ • Ethiopian New Year",icon:"🌼",note:"A new year, new hopes and fresh beginnings"},
-  {month:1,day:17,name:"መስቀል • Meskel",icon:"🔥",note:"The finding of the True Cross"},
-  {month:4,day:29,name:"ገና • Ethiopian Christmas",icon:"🎄",note:"Ethiopian Orthodox Christmas celebration"},
-  {month:5,day:11,name:"ጥምቀት • Timkat",icon:"💧",note:"Epiphany, water blessings and procession"},
-  {month:6,day:23,name:"የአድዋ ድል በዓል • Adwa Victory",icon:"🇪🇹",note:"Remembering Ethiopia’s victory at Adwa"},
-  {month:8,day:27,name:"የአርበኞች ቀን • Patriots’ Day",icon:"🕊️",note:"Honoring Ethiopia’s patriots"},
-  {month:9,day:20,name:"የደርግ ውድቀት ቀን • Downfall Day",icon:"🇪🇹",note:"Ethiopian national remembrance day"}
+  [1,1,"እንቁጣጣሽ • Ethiopian New Year","🌼","Ethiopian New Year"],
+  [1,17,"መስቀል • Meskel","🔥","Finding of the True Cross"],
+  [2,5,"አቡነ ገብረ መንፈስ ቅዱስ","✝️","Annual feast of Abune Gebre Menfes Kidus"],
+  [2,14,"አቡነ አረጋዊ","✝️","Annual feast of Abune Aregawi"],
+  [2,17,"ቅዱስ እስጢፋኖስ","✝️","Annual feast of Saint Stephen"],
+  [2,27,"መድኃኔዓለም","✝️","Annual feast of Medhane Alem"],
+  [2,28,"ቅዱስ አማኑኤል","✝️","Annual feast of Saint Emmanuel"],
+  [2,30,"ቅዱስ ማርቆስ","✝️","Annual feast of Saint Mark"],
+  [3,6,"ደብረ ቁስቋም ማርያም","✝️","Annual feast of Debre Qusquam"],
+  [3,12,"ቅዱስ ሚካኤል","✝️","Annual feast of Saint Michael"],
+  [3,21,"ጽዮን ማርያም","✝️","Annual feast of Tsion Maryam"],
+  [4,19,"ቅዱስ ገብርኤል","✝️","Annual feast of Saint Gabriel"],
+  [4,29,"ገና • Ethiopian Christmas","🎄","Ethiopian Orthodox Christmas"],
+  [5,11,"ጥምቀት • Timkat","💧","Epiphany and water blessing"],
+  [6,16,"ኪዳነ ምሕረት","✝️","Annual feast of Kidane Mihret"],
+  [8,23,"ቅዱስ ጊዮርጊስ","✝️","Annual feast of Saint George"],
+  [7,29,"ብስራተ ገብርኤል • Annunciation","✝️","Annunciation"],
+  [9,1,"ልደታ ለማርያም","✝️","Annual feast of the Nativity of the Virgin Mary"],
+  [9,21,"ደብረ ምጥማቅ ማርያም","✝️","Annual feast of Debre Mitmaq"],
+  [11,5,"ቅዱሳን ጴጥሮስና ጳውሎስ","✝️","Annual feast of Saints Peter and Paul"],
+  [13,13,"ደብረ ታቦር • ቡሄ","✝️","Transfiguration and Buhe"],
+  [13,16,"ፍልሰታ","✝️","Dormition of the Virgin Mary"]
  ];
- return fixed.find(item=>item.month===p.month&&item.day===p.day)||null;
+ fixed.forEach(item=>{if(item[0]===p.month&&item[1]===p.day)add(item[2],item[3],item[4]);});
+ // National public and memorial dates fixed in the Gregorian calendar.
+ const national=[
+  [1,7,"ገና • Ethiopian Christmas","🎄","National religious holiday"],
+  [2,20,"የኢትዮጵያ ሰማዕታት ቀን","🕯️","Ethiopian Martyrs’ Day"],
+  [3,2,"የአድዋ ድል በዓል","🇪🇹","Adwa Victory Day"],
+  [5,1,"የሠራተኞች ቀን","✊","International Workers’ Day"],
+  [5,5,"የአርበኞች ድል ቀን","🇪🇹","Ethiopian Patriots’ Victory Day"],
+  [9,11,"እንቁጣጣሽ • Ethiopian New Year","🌼","National New Year celebration"],
+  [9,27,"መስቀል • Meskel","🔥","National religious holiday"],
+  [12,9,"የብሔር፣ ብሔረሰቦችና ሕዝቦች ቀን","🇪🇹","Ethiopian Nations, Nationalities and Peoples’ Day"]
+ ];
+ national.forEach(item=>{if(item[0]===g.month&&item[1]===g.day)add(item[2],item[3],item[4]);});
+ if(!events.length)return null;
+ return {icon:events[0].icon,name:events.map(e=>e.name).join(" • "),note:events.map(e=>e.note).join(" | ")};
 }
 function jonWorldHoliday(date){
- const m=date.getUTCMonth()+1,d=date.getUTCDate();
- const fixed=[
-  {month:1,day:1,name:"NEW YEAR’S DAY",icon:"🎆",note:"A fresh beginning around the world"},
-  {month:2,day:14,name:"VALENTINE’S DAY",icon:"❤️",note:"A day celebrating love and friendship"},
-  {month:3,day:8,name:"INTERNATIONAL WOMEN’S DAY",icon:"💜",note:"Celebrating women’s achievements"},
-  {month:3,day:21,name:"WORLD DOWN SYNDROME DAY",icon:"🧦",note:"Promoting inclusion and awareness"},
-  {month:4,day:22,name:"EARTH DAY",icon:"🌍",note:"Protecting our planet and environment"},
-  {month:5,day:1,name:"INTERNATIONAL WORKERS’ DAY",icon:"✊",note:"Recognizing workers around the world"},
-  {month:6,day:5,name:"WORLD ENVIRONMENT DAY",icon:"🌱",note:"A global call to protect nature"},
-  {month:6,day:21,name:"WORLD MUSIC DAY",icon:"🎵",note:"Celebrating music across cultures"},
-  {month:9,day:21,name:"INTERNATIONAL DAY OF PEACE",icon:"🕊️",note:"Promoting peace and non-violence"},
-  {month:10,day:31,name:"WORLD CITIES DAY",icon:"🏙️",note:"Building sustainable cities"},
-  {month:11,day:20,name:"WORLD CHILDREN’S DAY",icon:"🧒",note:"Advancing children’s rights and wellbeing"},
-  {month:12,day:25,name:"CHRISTMAS DAY",icon:"🎄",note:"Season of light, joy and giving"}
+ const p=jonCalendarParts(date,"Africa/Addis_Ababa","gregory","en");
+ const events=[];
+ const add=(name,icon,note)=>events.push({name,icon,note});
+ // Official UN observances and recognized days of UN specialized agencies.
+ const international=[
+  [1,4,"WORLD BRAILLE DAY","👁️"],[1,24,"INTERNATIONAL DAY OF EDUCATION","📚"],[1,26,"INTERNATIONAL DAY OF CLEAN ENERGY","⚡"],
+  [2,2,"WORLD WETLANDS DAY","🌿"],[2,11,"INTERNATIONAL DAY OF WOMEN AND GIRLS IN SCIENCE","🔬"],[2,13,"WORLD RADIO DAY","📻"],[2,20,"WORLD DAY OF SOCIAL JUSTICE","⚖️"],[2,21,"INTERNATIONAL MOTHER LANGUAGE DAY","🗣️"],
+  [3,3,"WORLD WILDLIFE DAY","🦁"],[3,8,"INTERNATIONAL WOMEN’S DAY","💜"],[3,20,"INTERNATIONAL DAY OF HAPPINESS","😊"],[3,21,"WORLD DOWN SYNDROME DAY","🧦"],[3,21,"INTERNATIONAL DAY FOR THE ELIMINATION OF RACIAL DISCRIMINATION","🤝"],[3,22,"WORLD WATER DAY","💧"],[3,24,"WORLD TUBERCULOSIS DAY","🩺"],[3,30,"INTERNATIONAL DAY OF ZERO WASTE","♻️"],
+  [4,2,"WORLD AUTISM AWARENESS DAY","🧩"],[4,6,"INTERNATIONAL DAY OF SPORT FOR DEVELOPMENT AND PEACE","🏅"],[4,7,"WORLD HEALTH DAY","❤️"],[4,22,"INTERNATIONAL MOTHER EARTH DAY","🌍"],[4,23,"WORLD BOOK AND COPYRIGHT DAY","📖"],[4,25,"WORLD MALARIA DAY","🦟"],
+  [5,3,"WORLD PRESS FREEDOM DAY","📰"],[5,15,"INTERNATIONAL DAY OF FAMILIES","👨‍👩‍👧‍👦"],[5,20,"WORLD BEE DAY","🐝"],[5,21,"INTERNATIONAL TEA DAY","🍵"],[5,22,"INTERNATIONAL DAY FOR BIOLOGICAL DIVERSITY","🌱"],[5,29,"INTERNATIONAL DAY OF UN PEACEKEEPERS","🕊️"],[5,31,"WORLD NO-TOBACCO DAY","🚭"],
+  [6,3,"WORLD BICYCLE DAY","🚲"],[6,5,"WORLD ENVIRONMENT DAY","🌳"],[6,8,"WORLD OCEANS DAY","🌊"],[6,12,"WORLD DAY AGAINST CHILD LABOUR","🧒"],[6,14,"WORLD BLOOD DONOR DAY","🩸"],[6,17,"WORLD DAY TO COMBAT DESERTIFICATION AND DROUGHT","🌾"],[6,20,"WORLD REFUGEE DAY","🧳"],[6,21,"INTERNATIONAL DAY OF YOGA","🧘"],[6,26,"INTERNATIONAL DAY AGAINST DRUG ABUSE AND ILLICIT TRAFFICKING","🚫"],
+  [7,11,"WORLD POPULATION DAY","🌍"],[7,15,"WORLD YOUTH SKILLS DAY","🛠️"],[7,18,"NELSON MANDELA INTERNATIONAL DAY","🤝"],[7,20,"WORLD CHESS DAY","♟️"],[7,30,"INTERNATIONAL DAY OF FRIENDSHIP","🤝"],
+  [8,9,"INTERNATIONAL DAY OF THE WORLD’S INDIGENOUS PEOPLES","🌎"],[8,12,"INTERNATIONAL YOUTH DAY","🧑‍🤝‍🧑"],[8,19,"WORLD HUMANITARIAN DAY","❤️"],[8,29,"INTERNATIONAL DAY AGAINST NUCLEAR TESTS","☮️"],
+  [9,8,"INTERNATIONAL LITERACY DAY","📚"],[9,15,"INTERNATIONAL DAY OF DEMOCRACY","🗳️"],[9,16,"WORLD OZONE DAY","🌐"],[9,21,"INTERNATIONAL DAY OF PEACE","🕊️"],[9,27,"WORLD TOURISM DAY","✈️"],[9,30,"INTERNATIONAL TRANSLATION DAY","🌐"],
+  [10,1,"INTERNATIONAL DAY OF OLDER PERSONS","👵"],[10,5,"WORLD TEACHERS’ DAY","🍎"],[10,10,"WORLD MENTAL HEALTH DAY","💚"],[10,11,"INTERNATIONAL DAY OF THE GIRL CHILD","👧"],[10,16,"WORLD FOOD DAY","🌾"],[10,24,"UNITED NATIONS DAY","🇺🇳"],[10,31,"WORLD CITIES DAY","🏙️"],
+  [11,10,"WORLD SCIENCE DAY FOR PEACE AND DEVELOPMENT","🔬"],[11,14,"WORLD DIABETES DAY","🩺"],[11,19,"WORLD TOILET DAY","🚰"],[11,20,"WORLD CHILDREN’S DAY","🧒"],[11,21,"WORLD TELEVISION DAY","📺"],[11,25,"INTERNATIONAL DAY FOR THE ELIMINATION OF VIOLENCE AGAINST WOMEN","🧡"],
+  [12,1,"WORLD AIDS DAY","❤️"],[12,3,"INTERNATIONAL DAY OF PERSONS WITH DISABILITIES","♿"],[12,5,"INTERNATIONAL VOLUNTEER DAY","🙌"],[12,9,"INTERNATIONAL ANTI-CORRUPTION DAY","⚖️"],[12,10,"HUMAN RIGHTS DAY","🤝"],[12,11,"INTERNATIONAL MOUNTAIN DAY","🏔️"],[12,18,"INTERNATIONAL MIGRANTS DAY","🌍"],[12,20,"INTERNATIONAL HUMAN SOLIDARITY DAY","🤝"]
  ];
- return fixed.find(item=>item.month===m&&item.day===d)||null;
+ international.forEach(item=>{if(item[0]===p.month&&item[1]===p.day)add(item[2],item[3],"Official international observance");});
+ // Selected widely recognized official national days.
+ const countries=[
+  [1,26,"AUSTRALIA DAY","🇦🇺"],[2,6,"WAITANGI DAY • NEW ZEALAND","🇳🇿"],[2,11,"NATIONAL FOUNDATION DAY • JAPAN","🇯🇵"],
+  [3,6,"GHANA INDEPENDENCE DAY","🇬🇭"],[3,26,"BANGLADESH INDEPENDENCE DAY","🇧🇩"],
+  [4,27,"FREEDOM DAY • SOUTH AFRICA","🇿🇦"],
+  [5,25,"AFRICA DAY","🌍"],
+  [6,2,"REPUBLIC DAY • ITALY","🇮🇹"],[6,12,"INDEPENDENCE DAY • PHILIPPINES","🇵🇭"],[6,12,"RUSSIA DAY","🇷🇺"],
+  [7,1,"CANADA DAY","🇨🇦"],[7,4,"INDEPENDENCE DAY • UNITED STATES","🇺🇸"],[7,14,"BASTILLE DAY • FRANCE","🇫🇷"],[7,23,"REVOLUTION DAY • EGYPT","🇪🇬"],
+  [8,9,"NATIONAL DAY • SINGAPORE","🇸🇬"],[8,14,"INDEPENDENCE DAY • PAKISTAN","🇵🇰"],[8,15,"INDEPENDENCE DAY • INDIA","🇮🇳"],[8,17,"INDEPENDENCE DAY • INDONESIA","🇮🇩"],
+  [9,2,"NATIONAL DAY • VIETNAM","🇻🇳"],[9,7,"INDEPENDENCE DAY • BRAZIL","🇧🇷"],[9,16,"INDEPENDENCE DAY • MEXICO","🇲🇽"],[9,23,"NATIONAL DAY • SAUDI ARABIA","🇸🇦"],
+  [10,1,"NATIONAL DAY • CHINA","🇨🇳"],[10,1,"INDEPENDENCE DAY • NIGERIA","🇳🇬"],[10,3,"GERMAN UNITY DAY","🇩🇪"],[10,29,"REPUBLIC DAY • TÜRKİYE","🇹🇷"],
+  [12,2,"NATIONAL DAY • UNITED ARAB EMIRATES","🇦🇪"],[12,12,"JAMHURI DAY • KENYA","🇰🇪"],[12,18,"NATIONAL DAY • QATAR","🇶🇦"]
+ ];
+ countries.forEach(item=>{if(item[0]===p.month&&item[1]===p.day)add(item[2],item[3],"Official national day");});
+ if(!events.length)return null;
+ return {icon:events[0].icon,name:events.map(e=>e.name).join(" • "),note:events.map(e=>e.note).join(" | ")};
 }
 function jonSetCalendarEvent(cardId,eventId,noteId,event,defaultIcon,defaultTitle,defaultNote,classes){
  const card=document.getElementById(cardId),eventNode=document.getElementById(eventId),noteNode=document.getElementById(noteId);
