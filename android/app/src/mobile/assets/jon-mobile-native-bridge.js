@@ -5,7 +5,54 @@
  // Native Media3 is deliberately disabled during ordinary embedded playback.
  // It is enabled only by the JON Stream Full Screen control below.
  window.__jonForceWebViewTV=true;
- let active=false,fullscreen=false,nativePlaying=false,nativeUserPaused=false,nativeStartPaused=false,muted=false,fit="contain",diagnosticsTimer=null,pageBackground="rgba(0, 0, 0, 0)";
+ let active=false,fullscreen=false,nativePlaying=false,nativeUserPaused=false,nativeStartPaused=false,muted=false,fit="contain",diagnosticsTimer=null,networkDisplayTimer=null,pageBackground="rgba(0, 0, 0, 0)";
+ const originalFullscreenNetworkUpdate=window.updateTVFullscreenNetwork;
+ let nativeNetworkDisplay={level:"unknown",mbpsLabel:"— Mbps",qualityLabel:"Checking",detail:"Waiting for active Native Media3 measurements"};
+ function updateNativeFullscreenNetwork(){
+  if(!active)return;
+  const badge=document.getElementById("tvFullscreenNetwork");
+  const label=document.getElementById("tvFullscreenNetworkLabel");
+  if(!badge||!label)return;
+  try{
+   const d=JSON.parse(bridge.getDiagnostics()||"{}");
+   if(navigator.onLine===false){
+    nativeNetworkDisplay={level:"bad",mbpsLabel:"Offline",qualityLabel:"Offline",detail:"Device is offline"};
+   }else{
+    const state=Number(d.playbackState),buffer=Math.max(0,Number(d.bufferSeconds)||0);
+    if(d.isPlaying!==true){
+     const status=state===2?"Buffering":state===3?"Ready • paused":state===4?"Ended":"Connecting…";
+     nativeNetworkDisplay={level:"unknown",mbpsLabel:status,qualityLabel:status,detail:"Native Media3 playback state: "+status};
+    }else{
+     const mediaEstimate=Number(d.networkMbps)||0;
+     const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+     const fallbackEstimate=connection?Number(connection.downlink)||0:0;
+     const estimate=mediaEstimate>0?mediaEstimate:fallbackEstimate;
+     const required=Math.max(0,Number(d.bitrateMbps)||0);
+     if(estimate>0){
+      const ratio=required>0?estimate/required:null;
+      let level,quality;
+      if(buffer<1.5||(ratio!==null&&ratio<0.9)){level="bad";quality="Bad"}
+      else if(buffer<3||(ratio!==null&&ratio<1.4)||estimate<3){level="weak";quality="Weak"}
+      else if(buffer<8||(ratio!==null&&ratio<2)||estimate<6){level="good";quality="Good"}
+      else{level="very-good";quality="Very Good"}
+      const source=mediaEstimate>0?"Media3 throughput":"Android network estimate";
+      nativeNetworkDisplay={level,mbpsLabel:(mediaEstimate>0?"":"~")+estimate.toFixed(1)+" Mbps",qualityLabel:quality,detail:source+" • "+(required>0?"video bitrate "+required.toFixed(2)+" Mbps • ":"")+buffer.toFixed(1)+"s buffered"};
+     }else{
+      nativeNetworkDisplay={level:buffer<1.5?"bad":"unknown",mbpsLabel:"Measuring…",qualityLabel:buffer<1.5?"Bad":"Checking",detail:"Native Media3 is playing; waiting for its first bandwidth estimate"};
+     }
+    }
+   }
+   const showMbps=(Math.floor(Date.now()/1000)%2)===0;
+   badge.dataset.level=nativeNetworkDisplay.level;
+   badge.title="TV stream bandwidth: "+nativeNetworkDisplay.detail;
+   badge.setAttribute("aria-label","TV stream bandwidth: "+nativeNetworkDisplay.detail);
+   label.textContent=showMbps?nativeNetworkDisplay.mbpsLabel:nativeNetworkDisplay.qualityLabel;
+  }catch(_){}
+ }
+ window.updateTVFullscreenNetwork=function(){
+  if(active){updateNativeFullscreenNetwork();return;}
+  if(typeof originalFullscreenNetworkUpdate==="function")originalFullscreenNetworkUpdate();
+ };
  const frame=()=>document.getElementById("tvVideoFrame");
  const video=()=>document.getElementById("tvPlayer");
  function bounds(){
@@ -107,6 +154,9 @@
   bounds();
   syncNativeTracks();
   startNativeDiagnostics();
+  updateNativeFullscreenNetwork();
+  if(networkDisplayTimer!==null)clearInterval(networkDisplayTimer);
+  networkDisplayTimer=setInterval(updateNativeFullscreenNetwork,1000);
   requestAnimationFrame(bounds);
  }
  window.__jonNativeTracksChanged=function(){syncNativeTracks();};
@@ -116,6 +166,7 @@
   if(typeof tvDiag==="function")tvDiag("diagSource","Native Media3");
   syncNativeTracks();
   syncNativeDiagnostics();
+  updateNativeFullscreenNetwork();
  };
  window.__jonNativePlayingChanged=function(playing){
   nativePlaying=!!playing;
@@ -124,6 +175,7 @@
   const b=document.getElementById("tvPlayPauseBtn"),f=document.getElementById("tvFullscreenPlay");
   if(b)b.innerHTML=playing?"⏸<small>PAUSE</small>":"▶<small>PLAY</small>";
   if(f)f.textContent=playing?"⏸ Pause":"▶ Play";
+  updateNativeFullscreenNetwork();
  };
  window.__jonNativePlaybackStarted=activate;
  window.__jonNativePlaybackStopped=function(preserveFullscreen){
@@ -133,6 +185,7 @@
   document.documentElement.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   document.body.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   if(diagnosticsTimer!==null){clearInterval(diagnosticsTimer);diagnosticsTimer=null;}
+  if(networkDisplayTimer!==null){clearInterval(networkDisplayTimer);networkDisplayTimer=null;}
   document.documentElement.classList.remove("jon-native-playing");
   document.body.classList.remove("jon-native-playing");
   document.documentElement.classList.toggle("jon-native-fullscreen",keepFullscreen);
