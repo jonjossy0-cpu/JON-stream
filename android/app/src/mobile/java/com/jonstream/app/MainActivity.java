@@ -1043,11 +1043,34 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setLatencyMode(String mode) {
             runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.setLatencyMode(mode); });
         }
+        /*
+         * WebView @JavascriptInterface methods run on a WebView bridge thread.
+         * Media3 Player APIs are application-looper confined, so read them on
+         * the Android UI thread and return a bounded snapshot to JavaScript.
+         */
+        private <T> T readNativePlayerOnUiThread(java.util.concurrent.Callable<T> read, T fallback) {
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                try { return read.call(); } catch (Exception ignored) { return fallback; }
+            }
+            java.util.concurrent.FutureTask<T> task = new java.util.concurrent.FutureTask<>(read);
+            runOnUiThread(task);
+            try {
+                return task.get(750, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (Exception ignored) {
+                task.cancel(false);
+                return fallback;
+            }
+        }
+
         @JavascriptInterface public String getTrackOptions(int trackType) {
-            return nativeInlinePlayer == null ? "[]" : nativeInlinePlayer.getTrackOptions(trackType);
+            return readNativePlayerOnUiThread(
+                    () -> nativeInlinePlayer == null ? "[]" : nativeInlinePlayer.getTrackOptions(trackType),
+                    "[]");
         }
         @JavascriptInterface public String getDiagnostics() {
-            return nativeInlinePlayer == null ? "{}" : nativeInlinePlayer.getDiagnostics();
+            return readNativePlayerOnUiThread(
+                    () -> nativeInlinePlayer == null ? "{}" : nativeInlinePlayer.getDiagnostics(),
+                    "{}");
         }
         @JavascriptInterface public String getAndroidPermissionStatus() {
             JSONObject status = new JSONObject();
@@ -1060,7 +1083,9 @@ public class MainActivity extends Activity {
             return status.toString();
         }
         @JavascriptInterface public String getVideoQualities() {
-            return nativeInlinePlayer == null ? "[]" : nativeInlinePlayer.getVideoQualities();
+            return readNativePlayerOnUiThread(
+                    () -> nativeInlinePlayer == null ? "[]" : nativeInlinePlayer.getVideoQualities(),
+                    "[]");
         }
         @JavascriptInterface public void selectTrack(int trackType, int index) {
             runOnUiThread(() -> { if (nativeInlinePlayer != null) nativeInlinePlayer.selectTrack(trackType, index); });

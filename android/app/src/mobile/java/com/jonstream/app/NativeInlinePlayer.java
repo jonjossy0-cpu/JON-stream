@@ -229,8 +229,18 @@ final class NativeInlinePlayer {
             }
             @Override public void onEvents(Player eventPlayer, Player.Events events) {
                 if (player != attempt) return;
-                if (events.contains(Player.EVENT_TRACKS_CHANGED) && context instanceof MainActivity) {
-                    ((MainActivity) context).onNativeTracksChanged();
+                if (events.contains(Player.EVENT_TRACKS_CHANGED)) {
+                    // Media3 often exposes adaptive video renditions only after prepare().
+                    // Re-apply the user's requested height once the actual track groups exist;
+                    // the initial request can arrive before those tracks are available.
+                    if (preferredQualityHeight > 0) {
+                        applyVideoQualityHeight(preferredQualityHeight);
+                    } else if ("data".equals(latencyMode)) {
+                        applyVideoQualityHeight(480);
+                    }
+                    if (context instanceof MainActivity) {
+                        ((MainActivity) context).onNativeTracksChanged();
+                    }
                 }
                 if (events.containsAny(
                         Player.EVENT_PLAY_WHEN_READY_CHANGED,
@@ -300,7 +310,7 @@ final class NativeInlinePlayer {
         /* Apply the data-mode resolution cap immediately. LoadControl buffer durations
            are selected when ExoPlayer is constructed and apply to the next player instance. */
         if (player != null && preferredQualityHeight <= 0) {
-            setVideoQualityHeight("data".equals(latencyMode) ? 480 : -1);
+            applyVideoQualityHeight("data".equals(latencyMode) ? 480 : -1);
         }
     }
     void seekBy(long seconds) { if (player != null && player.isCurrentMediaItemSeekable()) player.seekTo(Math.max(0L, player.getCurrentPosition() + seconds * 1000L)); }
@@ -441,12 +451,43 @@ final class NativeInlinePlayer {
     }
 
     void setVideoQualityHeight(int height) {
+        preferredQualityHeight = height;
+        applyVideoQualityHeight(height);
+    }
+
+    private void applyVideoQualityHeight(int height) {
         if (player == null) return;
-        int limit = height <= 0 ? Integer.MAX_VALUE : height;
-        TrackSelectionParameters parameters = player.getTrackSelectionParameters().buildUpon()
+        TrackSelectionParameters.Builder parameters = player.getTrackSelectionParameters().buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-                .setMaxVideoSize(Integer.MAX_VALUE, limit).build();
-        player.setTrackSelectionParameters(parameters);
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                .setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE);
+
+        if (height > 0) {
+            TrackGroup bestGroup = null;
+            int bestTrackIndex = -1;
+            int bestBitrate = -1;
+            for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+                if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
+                for (int i = 0; i < group.length; i++) {
+                    if (!group.isTrackSupported(i)) continue;
+                    Format format = group.getTrackFormat(i);
+                    if (format.height != height) continue;
+                    int bitrate = Math.max(0, format.bitrate);
+                    if (bestGroup == null || bitrate > bestBitrate) {
+                        bestGroup = group.getMediaTrackGroup();
+                        bestTrackIndex = i;
+                        bestBitrate = bitrate;
+                    }
+                }
+            }
+            if (bestGroup != null && bestTrackIndex >= 0) {
+                parameters.addOverride(new TrackSelectionOverride(bestGroup, bestTrackIndex));
+            } else {
+                // Keep a safe ceiling if the requested rendition is not currently exposed.
+                parameters.setMaxVideoSize(Integer.MAX_VALUE, height);
+            }
+        }
+        player.setTrackSelectionParameters(parameters.build());
     }
 
     void release() { releasePlayer(); }

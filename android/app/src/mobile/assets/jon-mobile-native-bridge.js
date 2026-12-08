@@ -5,7 +5,76 @@
  // Native Media3 is deliberately disabled during ordinary embedded playback.
  // It is enabled only by the JON Stream Full Screen control below.
  window.__jonForceWebViewTV=true;
- let active=false,fullscreen=false,nativePlaying=false,nativeUserPaused=false,nativeStartPaused=false,muted=false,fit="contain",diagnosticsTimer=null,pageBackground="rgba(0, 0, 0, 0)";
+ let active=false,fullscreen=false,nativePlaying=false,nativeUserPaused=false,nativeStartPaused=false,muted=false,fit="contain",diagnosticsTimer=null,networkDisplayTimer=null,pageBackground="rgba(0, 0, 0, 0)";
+ let nativePreferredQualityHeight=-1,webViewPlayOriginal=null,nativeWebViewFallback=false;
+ function suppressWebViewPlayback(){
+  const v=video();
+  if(!v||webViewPlayOriginal)return;
+  webViewPlayOriginal=v.play.bind(v);
+  v.play=function(){return fullscreen?Promise.resolve():webViewPlayOriginal();};
+ }
+ function restoreWebViewPlayback(){
+  const v=video();
+  if(v&&webViewPlayOriginal)v.play=webViewPlayOriginal;
+  webViewPlayOriginal=null;
+ }
+ const originalFullscreenNetworkUpdate=window.updateTVFullscreenNetwork;
+ let nativeNetworkDisplay={level:"unknown",mbpsLabel:"— Mbps",qualityLabel:"Checking",detail:"Waiting for active Native Media3 measurements"};
+ function updateNativeFullscreenNetwork(){
+  // Keep measuring while the fullscreen session survives a channel switch.
+  // Native Media3 may briefly be inactive while the next channel is opening.
+  const badge=document.getElementById("tvFullscreenNetwork");
+  const label=document.getElementById("tvFullscreenNetworkLabel");
+  if(!badge||!label)return;
+  try{
+   if(fullscreen&&!active){
+    if(nativeWebViewFallback){if(typeof originalFullscreenNetworkUpdate==="function")originalFullscreenNetworkUpdate();return;}
+    nativeNetworkDisplay={level:"unknown",mbpsLabel:"Switching…",qualityLabel:"Switching…",detail:"Waiting for the next fullscreen channel to connect to Native Media3"};
+    badge.dataset.level=nativeNetworkDisplay.level;
+    badge.title="TV stream bandwidth: "+nativeNetworkDisplay.detail;
+    badge.setAttribute("aria-label","TV stream bandwidth: "+nativeNetworkDisplay.detail);
+    label.textContent=nativeNetworkDisplay.mbpsLabel;
+    return;
+   }
+   const d=JSON.parse(bridge.getDiagnostics()||"{}");
+   if(navigator.onLine===false){
+    nativeNetworkDisplay={level:"bad",mbpsLabel:"Offline",qualityLabel:"Offline",detail:"Device is offline"};
+   }else{
+    const state=Number(d.playbackState),buffer=Math.max(0,Number(d.bufferSeconds)||0);
+    if(d.isPlaying!==true){
+     const status=state===2?"Buffering":state===3?"Ready • paused":state===4?"Ended":"Connecting…";
+     nativeNetworkDisplay={level:"unknown",mbpsLabel:status,qualityLabel:status,detail:"Native Media3 playback state: "+status};
+    }else{
+     const mediaEstimate=Number(d.networkMbps)||0;
+     const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+     const fallbackEstimate=connection?Number(connection.downlink)||0:0;
+     const estimate=mediaEstimate>0?mediaEstimate:fallbackEstimate;
+     const required=Math.max(0,Number(d.bitrateMbps)||0);
+     if(estimate>0){
+      const ratio=required>0?estimate/required:null;
+      let level,quality;
+      if(buffer<1.5||(ratio!==null&&ratio<0.9)){level="bad";quality="Bad"}
+      else if(buffer<3||(ratio!==null&&ratio<1.4)||estimate<3){level="weak";quality="Weak"}
+      else if(buffer<8||(ratio!==null&&ratio<2)||estimate<6){level="good";quality="Good"}
+      else{level="very-good";quality="Very Good"}
+      const source=mediaEstimate>0?"Media3 throughput":"Android network estimate";
+      nativeNetworkDisplay={level,mbpsLabel:(mediaEstimate>0?"":"~")+estimate.toFixed(1)+" Mbps",qualityLabel:quality,detail:source+" • "+(required>0?"video bitrate "+required.toFixed(2)+" Mbps • ":"")+buffer.toFixed(1)+"s buffered"};
+     }else{
+      nativeNetworkDisplay={level:buffer<1.5?"bad":"unknown",mbpsLabel:"Measuring…",qualityLabel:buffer<1.5?"Bad":"Checking",detail:"Native Media3 is playing; waiting for its first bandwidth estimate"};
+     }
+    }
+   }
+   const showMbps=(Math.floor(Date.now()/1000)%2)===0;
+   badge.dataset.level=nativeNetworkDisplay.level;
+   badge.title="TV stream bandwidth: "+nativeNetworkDisplay.detail;
+   badge.setAttribute("aria-label","TV stream bandwidth: "+nativeNetworkDisplay.detail);
+   label.textContent=showMbps?nativeNetworkDisplay.mbpsLabel:nativeNetworkDisplay.qualityLabel;
+  }catch(_){}
+ }
+ window.updateTVFullscreenNetwork=function(){
+  if(active){updateNativeFullscreenNetwork();return;}
+  if(typeof originalFullscreenNetworkUpdate==="function")originalFullscreenNetworkUpdate();
+ };
  const frame=()=>document.getElementById("tvVideoFrame");
  const video=()=>document.getElementById("tvPlayer");
  function bounds(){
@@ -32,6 +101,18 @@
  };
  window.__jonNativeIsActive=function(){return active;};
  window.__jonNativeEnterPiP=function(){if(!active)return false;bridge.enterPiP();return true;};
+ function syncFullscreenChannelInfo(){
+  const channel=(typeof currentTV!=="undefined"&&currentTV)?currentTV:null;
+  const name=channel&&channel.name?String(channel.name):"Choose a channel";
+  const title=document.getElementById("tvFullscreenChannelName");
+  if(title){title.textContent=name;title.title=name;}
+  const logo=document.getElementById("tvFullscreenChannelLogo");
+  const src=channel&&typeof channel.logo==="string"?channel.logo.trim():"";
+  if(logo){
+   if(src){if(logo.getAttribute("src")!==src)logo.src=src;logo.hidden=false;}
+   else{logo.removeAttribute("src");logo.hidden=true;}
+  }
+ }
  function syncNativeDiagnostics(){
   if(!active)return;
   try{
@@ -60,6 +141,14 @@
   syncNativeDiagnostics();
   diagnosticsTimer=setInterval(syncNativeDiagnostics,5000);
  }
+ function startNativeNetworkDisplay(){
+  if(networkDisplayTimer!==null)clearInterval(networkDisplayTimer);
+  updateNativeFullscreenNetwork();
+  networkDisplayTimer=setInterval(updateNativeFullscreenNetwork,1000);
+ }
+ function stopNativeNetworkDisplay(){
+  if(networkDisplayTimer!==null){clearInterval(networkDisplayTimer);networkDisplayTimer=null;}
+ }
  function fillNativeSelect(id,items,firstLabel,firstValue){
   const select=document.getElementById(id);if(!select)return;
   const old=select.value;
@@ -72,16 +161,43 @@
   if(!active)return;
   try{
    const qualities=JSON.parse(bridge.getVideoQualities()||"[]").map(x=>({value:x.height,label:x.label}));
-   fillNativeSelect("tvQualitySelect",qualities,"Auto",-1);
-   fillNativeSelect("tvFullscreenQuality",qualities,"Auto",-1);
+   // A new channel can expose its Media3 renditions a moment after the player opens.
+   // Do not leave the fullscreen selector showing only Auto during that short window.
+   if(fullscreen){
+    // Clear stale renditions during channel handoff; refill when Media3 reports tracks.
+    fillNativeSelect("tvFullscreenQuality",qualities,"Auto",-1);
+    const diagnostics=JSON.parse(bridge.getDiagnostics()||"{}");
+    const selectedHeight=Number(diagnostics.height)||nativePreferredQualityHeight;
+    const fullscreenSelect=document.getElementById("tvFullscreenQuality");
+    if(fullscreenSelect&&selectedHeight>0&&Array.from(fullscreenSelect.options).some(option=>option.value===String(selectedHeight))){
+     fullscreenSelect.value=String(selectedHeight);
+    }
+   }else if(qualities.length){
+    fillNativeSelect("tvQualitySelect",qualities,"Auto",-1);
+    fillNativeSelect("tvFullscreenQuality",qualities,"Auto",-1);
+   }
    const audio=JSON.parse(bridge.getTrackOptions(1)||"[]").map(x=>({value:x.index,label:x.label}));
-   fillNativeSelect("tvAudioTrackSelect",audio,"Default",-1);
+   if(audio.length)fillNativeSelect("tvAudioTrackSelect",audio,"Default",-1);
    const subtitles=JSON.parse(bridge.getTrackOptions(3)||"[]").map(x=>({value:x.index,label:x.label}));
-   fillNativeSelect("tvSubtitleSelect",subtitles,"Off",-1);
+   if(subtitles.length)fillNativeSelect("tvSubtitleSelect",subtitles,"Off",-1);
   }catch(_){}
  }
+ let trackSyncTimers=[];
+ function scheduleNativeTrackSync(){
+  trackSyncTimers.forEach(timer=>clearTimeout(timer));
+  trackSyncTimers=[];
+  if(!fullscreen)return;
+  [0,250,700,1400,2200].forEach(delay=>{
+   trackSyncTimers.push(setTimeout(()=>{
+    if(!active)return;
+    syncNativeTracks();
+    syncNativeDiagnostics();
+    updateNativeFullscreenNetwork();
+   },delay));
+  });
+ }
  function activate(){
-  active=true;nativeUserPaused=!!nativeStartPaused;
+  active=true;nativeWebViewFallback=false;nativeUserPaused=!!nativeStartPaused;
   if(nativeStartPaused){bridge.pause();nativeStartPaused=false;}
   document.documentElement.classList.remove("jon-native-webview-fallback");
   document.body.classList.remove("jon-native-webview-fallback");
@@ -94,6 +210,8 @@
   const fullscreenFrame=frame();if(fullscreenFrame)fullscreenFrame.classList.toggle("jon-native-fullscreen",fullscreen);
   const v=video();
   if(v){
+   clearTimeout(typeof tvStartupTimer!=="undefined"?tvStartupTimer:null);
+   if(typeof stopTVTimers==="function")stopTVTimers();
    bridge.setVolume(Number.isFinite(v.volume)?v.volume:1);
    muted=!!v.muted;
    bridge.setMuted(muted);
@@ -106,16 +224,25 @@
   const el=frame();if(el)el.style.background="transparent";
   bounds();
   syncNativeTracks();
+  scheduleNativeTrackSync();
   startNativeDiagnostics();
+  updateNativeFullscreenNetwork();
+  startNativeNetworkDisplay();
   requestAnimationFrame(bounds);
  }
- window.__jonNativeTracksChanged=function(){syncNativeTracks();};
+ window.__jonNativeTracksChanged=function(){
+  syncNativeTracks();
+  if(active&&fullscreen)scheduleNativeTrackSync();
+ };
  window.__jonNativePlaybackReady=function(playing){
+  syncFullscreenChannelInfo();
   if(typeof tvStatus==="function")tvStatus("🟢 Connected");
   if(typeof window.__jonSetNativePlaybackState==="function")window.__jonSetNativePlaybackState(true,!!playing);
   if(typeof tvDiag==="function")tvDiag("diagSource","Native Media3");
   syncNativeTracks();
   syncNativeDiagnostics();
+  updateNativeFullscreenNetwork();
+  if(active&&fullscreen)scheduleNativeTrackSync();
  };
  window.__jonNativePlayingChanged=function(playing){
   nativePlaying=!!playing;
@@ -124,6 +251,7 @@
   const b=document.getElementById("tvPlayPauseBtn"),f=document.getElementById("tvFullscreenPlay");
   if(b)b.innerHTML=playing?"⏸<small>PAUSE</small>":"▶<small>PLAY</small>";
   if(f)f.textContent=playing?"⏸ Pause":"▶ Play";
+  updateNativeFullscreenNetwork();
  };
  window.__jonNativePlaybackStarted=activate;
  window.__jonNativePlaybackStopped=function(preserveFullscreen){
@@ -133,6 +261,10 @@
   document.documentElement.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   document.body.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   if(diagnosticsTimer!==null){clearInterval(diagnosticsTimer);diagnosticsTimer=null;}
+  trackSyncTimers.forEach(timer=>clearTimeout(timer));trackSyncTimers=[];
+  // A channel switch preserves fullscreen. Keep its network poll alive across
+  // the short gap between releasing the old Media3 player and opening the next.
+  if(!keepFullscreen){stopNativeNetworkDisplay();restoreWebViewPlayback();}
   document.documentElement.classList.remove("jon-native-playing");
   document.body.classList.remove("jon-native-playing");
   document.documentElement.classList.toggle("jon-native-fullscreen",keepFullscreen);
@@ -144,6 +276,8 @@
   document.dispatchEvent(new Event("jon-native-fullscreen-change"));
  };
  window.__jonNativePlaybackFailed=function(){
+  nativeWebViewFallback=true;
+  restoreWebViewPlayback();
   const cur=(typeof currentTV!=="undefined")?currentTV:null;
   const idx=(typeof currentTVIndex!=="undefined"&&Number.isInteger(currentTVIndex))?currentTVIndex:0;
   const url=cur&&cur.url,name=cur&&cur.name;
@@ -155,17 +289,65 @@
    window.playTVStream(url,name||"TV Channel",idx,0,true,false);
   }
  };
+ function openNativeForCurrentChannel(){
+  if(!fullscreen||!currentTV||typeof bridge.open!=="function")return false;
+  nativeWebViewFallback=false;
+  try{
+   const rawList=Array.isArray(tvSourceList)&&tvSourceList.length?tvSourceList.slice():[currentTV.url];
+   const start=Math.max(0,Math.min(Number(tvSourceIndex)||0,rawList.length-1));
+   const ordered=rawList.slice(start).concat(rawList.slice(0,start));
+   const sources=[],seen=new Set();
+   for(const raw of ordered){
+    let url=String(raw||"").trim();
+    if(!url)continue;
+    let kind=typeof jonStreamKind==="function"?jonStreamKind(url):"media";
+    const gateway=typeof jonGatewayForChannel==="function"?jonGatewayForChannel({...currentTV,url},kind):"";
+    if(gateway&&gateway!==url){
+     const originalKind=kind;
+     url=gateway;
+     kind=originalKind==="hls"?"hls":(typeof jonStreamKind==="function"?jonStreamKind(url):"media");
+    }
+    let mimeType="";
+    if(kind==="hls")mimeType="application/x-mpegURL";
+    else if(kind==="dash")mimeType="application/dash+xml";
+    else if(kind==="ts")mimeType="video/mp2t";
+    else if(kind==="media"){
+     try{
+      const pathname=new URL(url).pathname.toLowerCase();
+      if(/\.(mp4|m4v|mov)$/.test(pathname))mimeType="video/mp4";
+      else if(/\.webm$/.test(pathname))mimeType="video/webm";
+     }catch(_){}
+    }
+    if(!mimeType)continue;
+    try{
+     const parsed=new URL(url);
+     if(parsed.protocol!=="https:"||!parsed.hostname||parsed.username||parsed.password)continue;
+    }catch(_){continue;}
+    if(!seen.has(url)){seen.add(url);sources.push({url,mimeType});}
+    if(sources.length>=20)break;
+   }
+   if(!sources.length){window.__jonNativePlaybackFailed();return false;}
+   const payload={title:String(currentTV.name||"JON Stream"),sources,qualityHeight:nativePreferredQualityHeight,latencyMode:typeof tvLatencyMode==="string"?tvLatencyMode:"balanced"};
+   if(!bridge.open(JSON.stringify(payload))){window.__jonNativePlaybackFailed();return false;}
+   return true;
+  }catch(_){window.__jonNativePlaybackFailed();return false;}
+ }
  const originalPlayTV=window.playTVStream;
  if(typeof originalPlayTV==="function"){
   window.playTVStream=function(){
+   // Resume the original WebView path once after a native failure or Android activity return.
+   if(window.__jonNativeBypassOnce){window.__jonNativeBypassOnce=false;return originalPlayTV.apply(this,arguments);}
    const keepFullscreen=fullscreen;
-   const keepPaused=nativeUserPaused;
+   const keepPaused=keepFullscreen?(active?nativeUserPaused:nativeStartPaused):false;
    if(active){bridge.stop();window.__jonNativePlaybackStopped(keepFullscreen);}
-   nativeStartPaused=keepFullscreen&&keepPaused;
-   // Channel changes stay on Media3 only while the JON Stream fullscreen view is open.
+   if(keepFullscreen){nativeStartPaused=keepPaused;suppressWebViewPlayback();}
    window.__jonForceWebViewTV=!keepFullscreen;
    const result=originalPlayTV.apply(this,arguments);
-   if(keepFullscreen&&typeof window.jonShowTVFullscreenOverlay==="function")requestAnimationFrame(()=>window.jonShowTVFullscreenOverlay());
+   if(keepFullscreen){
+    syncFullscreenChannelInfo();
+    if(typeof window.jonShowTVFullscreenOverlay==="function")requestAnimationFrame(()=>window.jonShowTVFullscreenOverlay());
+    openNativeForCurrentChannel();
+   }
    return result;
   };
  }
@@ -221,6 +403,7 @@
     return originalFullscreen&&originalFullscreen.apply(this,arguments);
    }
    fullscreen=true;
+   startNativeNetworkDisplay();
    el.classList.add("jon-native-fullscreen");
    document.documentElement.classList.add("jon-native-fullscreen");
    document.body.classList.add("jon-native-fullscreen");
@@ -237,9 +420,9 @@
    const index=Number.isInteger(currentTVIndex)?currentTVIndex:0;
    const sourceIndex=typeof tvSourceIndex==="number"?tvSourceIndex:0;
    nativeStartPaused=typeof tvUserPaused!=="undefined"&&!!tvUserPaused;
-   const result=originalPlayTV
-    ? originalPlayTV(channel.url,channel.name||"TV Channel",index,sourceIndex,false,false)
-    : false;
+   const result=typeof window.playTVStream==="function"
+    ? window.playTVStream(channel.url,channel.name||"TV Channel",index,sourceIndex,false,false)
+    : (originalPlayTV?originalPlayTV(channel.url,channel.name||"TV Channel",index,sourceIndex,false,false):false);
    requestAnimationFrame(bounds);
    setTimeout(bounds,80);
    return result;
@@ -247,11 +430,14 @@
 
   // Exit fullscreen: stop Media3 and restore the regular embedded WebView player.
   const wasNative=active;
-  const wasUserPaused=nativeUserPaused;
+  const wasUserPaused=active?nativeUserPaused:nativeStartPaused;
+  const needsWebViewRestart=!!webViewPlayOriginal;
   const channel=(typeof currentTV!=="undefined")?currentTV:null;
   const index=(typeof currentTVIndex==="number")?currentTVIndex:0;
   const sourceIndex=typeof tvSourceIndex==="number"?tvSourceIndex:0;
   fullscreen=false;
+  stopNativeNetworkDisplay();
+  restoreWebViewPlayback();
   el.classList.remove("jon-native-fullscreen");
   document.documentElement.classList.remove("jon-native-fullscreen","jon-native-webview-fallback");
   document.body.classList.remove("jon-native-fullscreen","jon-native-webview-fallback");
@@ -264,7 +450,7 @@
    bridge.setRootBackgroundColor("#00000000");
    document.dispatchEvent(new Event("jon-native-fullscreen-change"));
   }
-  if(wasNative&&channel&&originalPlayTV){
+  if((wasNative||needsWebViewRestart)&&channel&&originalPlayTV){
    const result=originalPlayTV(channel.url,channel.name||"TV Channel",index,sourceIndex,false,false);
    if(wasUserPaused){
     const v=video();
@@ -283,7 +469,7 @@
  const originalPopulateQuality=window.populateTVQualitySelect;
  window.populateTVQualitySelect=function(){if(active){syncNativeTracks();return;}return originalPopulateQuality&&originalPopulateQuality.apply(this,arguments);};
  const originalSetQuality=window.setTVManualQuality;
- window.setTVManualQuality=function(value){if(active){const h=Number(value);bridge.setVideoQualityHeight(Number.isFinite(h)?h:-1);const a=document.getElementById("tvQualitySelect"),b=document.getElementById("tvFullscreenQuality");if(a)a.value=String(Number.isFinite(h)?h:-1);if(b)b.value=String(Number.isFinite(h)?h:-1);return;}return originalSetQuality&&originalSetQuality.apply(this,arguments);};
+ window.setTVManualQuality=function(value){if(active){const h=Number(value);nativePreferredQualityHeight=Number.isFinite(h)&&h>0?h:-1;bridge.setVideoQualityHeight(nativePreferredQualityHeight);const b=document.getElementById("tvFullscreenQuality");if(b)b.value=String(nativePreferredQualityHeight);return;}return originalSetQuality&&originalSetQuality.apply(this,arguments);};
  const originalRefreshTracks=window.refreshTVExtraTracks;
  window.refreshTVExtraTracks=function(){if(active){syncNativeTracks();return;}return originalRefreshTracks&&originalRefreshTracks.apply(this,arguments);};
  const originalSetAudio=window.setTVAudioTrack;
