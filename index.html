@@ -3088,7 +3088,7 @@ function jonWorldHoliday(date){
  const fixed=[
   [1,1,"NEW YEAR’S DAY","🎆","New Year celebrations"],[1,4,"WORLD BRAILLE DAY","⠿","Accessibility and inclusion"],
   [1,24,"INTERNATIONAL DAY OF EDUCATION","📚","Education for all"],[1,27,"INTERNATIONAL HOLOCAUST REMEMBRANCE DAY","🕯️","Remembrance and education"],
-  [2,4,"WORLD CANCER DAY","🎗️","Cancer awareness"],[2,11,"INTERNATIONAL DAY OF WOMEN AND GIRLS IN SCIENCE","🔬","Women in science"],
+  [3,1,"ST DAVID’S DAY • WALES","🏴","Welsh national day"],[2,4,"WORLD CANCER DAY","🎗️","Cancer awareness"],[2,11,"INTERNATIONAL DAY OF WOMEN AND GIRLS IN SCIENCE","🔬","Women in science"],
   [2,14,"VALENTINE’S DAY","❤️","Love and friendship"],[2,20,"WORLD DAY OF SOCIAL JUSTICE","⚖️","Social justice"],
   [2,21,"INTERNATIONAL MOTHER LANGUAGE DAY","🗣️","Linguistic and cultural diversity"],
   [3,3,"WORLD WILDLIFE DAY","🐘","Protecting wildlife"],[3,8,"INTERNATIONAL WOMEN’S DAY","💜","Women’s achievements"],
@@ -3096,14 +3096,14 @@ function jonWorldHoliday(date){
   [3,22,"WORLD WATER DAY","💧","Freshwater awareness"],[3,23,"WORLD METEOROLOGICAL DAY","🌦️","Weather and climate"],
   [3,24,"WORLD TUBERCULOSIS DAY","🩺","Health awareness"],[3,30,"INTERNATIONAL ZERO WASTE DAY","♻️","Reducing waste"],
   [4,2,"WORLD AUTISM AWARENESS DAY","🧩","Inclusion and awareness"],[4,7,"WORLD HEALTH DAY","🏥","Global health"],
-  [4,22,"EARTH DAY","🌍","Protecting our planet"],[4,23,"WORLD BOOK AND COPYRIGHT DAY","📖","Books and reading"],
+  [4,22,"EARTH DAY","🌍","Protecting our planet"],[4,23,"WORLD BOOK AND COPYRIGHT DAY","📖","Books and reading • St George’s Day in England"],
   [4,25,"WORLD MALARIA DAY","🦟","Malaria awareness"],[4,26,"WORLD INTELLECTUAL PROPERTY DAY","💡","Creativity and innovation"],
   [4,29,"INTERNATIONAL DANCE DAY","💃","Celebrating dance"],
   [5,1,"INTERNATIONAL WORKERS’ DAY","✊","Recognizing workers"],[5,3,"WORLD PRESS FREEDOM DAY","📰","Media freedom"],
   [5,15,"INTERNATIONAL DAY OF FAMILIES","👨‍👩‍👧","Families"],[5,17,"WORLD TELECOMMUNICATIONS AND INFORMATION SOCIETY DAY","📡","Technology and connectivity"],
   [5,20,"WORLD BEE DAY","🐝","Biodiversity"],[5,21,"WORLD DAY FOR CULTURAL DIVERSITY","🎭","Cultural diversity"],
   [5,22,"INTERNATIONAL DAY FOR BIOLOGICAL DIVERSITY","🌿","Biodiversity"],[5,31,"WORLD NO TOBACCO DAY","🚭","Public health"],
-  [6,5,"WORLD ENVIRONMENT DAY","🌱","Protecting nature"],[6,8,"WORLD OCEANS DAY","🌊","Ocean conservation"],
+  [6,1,"PRIDE MONTH BEGINS","🏳️‍🌈","LGBTQ+ visibility and inclusion"],[6,5,"WORLD ENVIRONMENT DAY","🌱","Protecting nature"],[6,8,"WORLD OCEANS DAY","🌊","Ocean conservation"],
   [6,12,"WORLD DAY AGAINST CHILD LABOUR","🧒","Children’s rights"],[6,14,"WORLD BLOOD DONOR DAY","🩸","Blood donation"],
   [6,20,"WORLD REFUGEE DAY","🕊️","Supporting refugees"],[6,21,"WORLD MUSIC DAY","🎵","Music across cultures"],
   [6,23,"OLYMPIC DAY","🏅","Sport and movement"],[6,26,"INTERNATIONAL DAY AGAINST DRUG ABUSE","🤝","Health and prevention"],
@@ -3130,7 +3130,7 @@ function jonWorldHoliday(date){
   [11,1,"ALL SAINTS’ DAY","⛪","Christian remembrance"],[11,2,"ALL SOULS’ DAY","🕯️","Christian remembrance"],
   [12,8,"ETHIOPIA • NATIONS, NATIONALITIES AND PEOPLES’ DAY","🇪🇹","Ethiopian federalism and cultural diversity"],
   [12,20,"INTERNATIONAL HUMAN SOLIDARITY DAY","🤝","Solidarity"],[12,24,"CHRISTMAS EVE","🕯️","Christmas celebrations"],
-  [12,25,"CHRISTMAS DAY","🎄","Christmas"],[12,26,"BOXING DAY","🎁","Boxing Day"],[12,31,"NEW YEAR’S EVE","🎆","Year-end celebrations"]
+  [12,25,"CHRISTMAS DAY","🎄","Christmas"],[12,26,"BOXING DAY / KWANZAA BEGINS","🎁","Boxing Day and start of Kwanzaa"],[12,31,"NEW YEAR’S EVE","🎆","Year-end celebrations"]
  ];
  const hits=fixed.filter(x=>x[0]===m&&x[1]===d);
  if(hits.length)return {name:hits[0][2],icon:hits[0][3],note:hits.map(x=>x[2]+": "+x[4]).join(" • ")};
@@ -3143,7 +3143,7 @@ function jonWorldHoliday(date){
   [9,2,"VIETNAM NATIONAL DAY","🇻🇳"],[9,7,"BRAZIL INDEPENDENCE DAY","🇧🇷"],[9,16,"MEXICO INDEPENDENCE DAY","🇲🇽"],[9,15,"CENTRAL AMERICA INDEPENDENCE DAY","🌎"],[9,23,"SAUDI ARABIA NATIONAL DAY","🇸🇦"],
   [10,1,"CHINA NATIONAL DAY","🇨🇳"],[10,1,"NIGERIA INDEPENDENCE DAY","🇳🇬"],[10,3,"GERMAN UNITY DAY","🇩🇪"],[10,12,"SPAIN NATIONAL DAY","🇪🇸"],
   [10,24,"ZAMBIA INDEPENDENCE DAY","🇿🇲"],[11,11,"POLAND INDEPENDENCE DAY","🇵🇱"],
-  [11,18,"LATVIA PROCLAMATION DAY","🇱🇻"],[11,28,"ALBANIA INDEPENDENCE DAY","🇦🇱"],
+  [11,18,"LATVIA PROCLAMATION DAY","🇱🇻"],[11,30,"ST ANDREW’S DAY • SCOTLAND","🏴","Scottish national day"],[11,28,"ALBANIA INDEPENDENCE DAY","🇦🇱"],
   [12,2,"UNITED ARAB EMIRATES NATIONAL DAY","🇦🇪"],[12,6,"FINLAND INDEPENDENCE DAY","🇫🇮"],
   [12,12,"KENYA JAMHURI DAY","🇰🇪"],[12,16,"KAZAKHSTAN INDEPENDENCE DAY","🇰🇿"],
   [12,18,"QATAR NATIONAL DAY","🇶🇦"]
@@ -3152,6 +3152,7 @@ function jonWorldHoliday(date){
  if(natHits.length)return {name:natHits[0][2],icon:natHits[0][3],note:natHits.map(x=>x[2]).join(" • ")+" • Country-specific observance"};
  const nthWeekday=(month,weekday,nth)=>{const first=new Date(Date.UTC(y,month-1,1)).getUTCDay();return 1+((weekday-first+7)%7)+(nth-1)*7;};
  if(m===11&&d===nthWeekday(11,4,4))return {name:"THANKSGIVING DAY • UNITED STATES",icon:"🦃",note:"Thanksgiving"};
+ if(m===9&&d===nthWeekday(9,6,3))return {name:"OKTOBERFEST BEGINS • GERMANY",icon:"🎡",note:"Popular Bavarian cultural festival"};
  const thanksgiving=nthWeekday(11,4,4);
  if(m===11&&d===thanksgiving+1)return {name:"BLACK FRIDAY",icon:"🛍️",note:"Shopping day after US Thanksgiving"};
  if(m===11&&d===thanksgiving+4)return {name:"CYBER MONDAY",icon:"💻",note:"Online shopping day"};
@@ -3163,7 +3164,7 @@ function jonWorldHoliday(date){
  const em=h+l-7*mm+114, easterMonth=Math.floor(em/31),easterDay=(em%31)+1;
  const easter=new Date(Date.UTC(y,easterMonth-1,easterDay));
  const diff=Math.round((Date.UTC(y,m-1,d)-easter.getTime())/86400000);
- const christian={[-46]:["ASH WEDNESDAY","✝️"],[-7]:["PALM SUNDAY","🌿"],[-2]:["GOOD FRIDAY","✝️"],[0]:["EASTER SUNDAY","🐣"],[39]:["ASCENSION DAY","☁️"],[49]:["PENTECOST","🔥"]}[diff];
+ const christian={[-48]:["CARNIVAL MONDAY","🎭"],[-47]:["CARNIVAL / MARDI GRAS","🎭"],[-46]:["ASH WEDNESDAY","✝️"],[-7]:["PALM SUNDAY","🌿"],[-2]:["GOOD FRIDAY","✝️"],[0]:["EASTER SUNDAY","🐣"],[39]:["ASCENSION DAY","☁️"],[49]:["PENTECOST","🔥"]}[diff];
  if(christian)return {name:christian[0],icon:christian[1],note:"Western Christian movable feast"};
  const adventStart=new Date(Date.UTC(y,11,25));
  while(adventStart.getUTCDay()!==0)adventStart.setUTCDate(adventStart.getUTCDate()-1);
@@ -3191,6 +3192,7 @@ function jonWorldHoliday(date){
  try{
   const hp= new Intl.DateTimeFormat("en-u-ca-hebrew",{timeZone:"UTC",month:"long",day:"numeric"}).formatToParts(date);
   const hm=hp.find(x=>x.type==="month")?.value||"",hd=Number(hp.find(x=>x.type==="day")?.value);
+  if((hm==="Kislev"&&hd>=25)||(hm==="Tevet"&&hd<=3))return {name:"HANUKKAH • FESTIVAL OF LIGHTS",icon:"🕎",note:"Eight-day Jewish festival"};
   const jm={
    "Tishri-1":["ROSH HASHANAH","✡️"],"Tishri-10":["YOM KIPPUR","✡️"],"Tishri-15":["SUKKOT","✡️"],
    "Tishri-22":["SHEMINI ATZERET","✡️"],"Tishri-23":["SIMCHAT TORAH","✡️"],
@@ -3204,11 +3206,11 @@ function jonWorldHoliday(date){
  if(lunarNewYear===m+"-"+d)return {name:"CHINESE / LUNAR NEW YEAR","icon":"🧧",note:"Lunar New Year celebrations"};
  // Major Hindu observances (India/New Delhi calendar; local panchang may differ).
  const hindu={
-  2026:{"2-15":["MAHA SHIVARATRI","🕉️"],"3-4":["HOLI","🎨"],"3-19":["UGADI / GUDI PADWA","🌸"],"3-26":["RAMA NAVAMI","🕉️"],"10-11":["NAVRATRI BEGINS","🪔"],"10-20":["DUSSEHRA","🏹"],"11-8":["DIWALI","🪔"],"9-14":["GANESH CHATURTHI","🐘"]},
-  2027:{"3-6":["MAHA SHIVARATRI","🕉️"],"3-22":["HOLI","🎨"],"4-7":["UGADI / GUDI PADWA","🌸"],"4-15":["RAMA NAVAMI","🕉️"],"9-30":["NAVRATRI BEGINS","🪔"],"10-9":["DUSSEHRA","🏹"],"10-29":["DIWALI","🪔"],"9-4":["GANESH CHATURTHI","🐘"]},
-  2028:{"2-23":["MAHA SHIVARATRI","🕉️"],"3-11":["HOLI","🎨"],"3-27":["UGADI / GUDI PADWA","🌸"],"4-3":["RAMA NAVAMI","🕉️"],"9-19":["NAVRATRI BEGINS","🪔"],"9-27":["DUSSEHRA","🏹"],"10-17":["DIWALI","🪔"],"8-23":["GANESH CHATURTHI","🐘"]},
-  2029:{"2-11":["MAHA SHIVARATRI","🕉️"],"3-1":["HOLI","🎨"],"4-14":["UGADI / GUDI PADWA","🌸"],"4-22":["RAMA NAVAMI","🕉️"],"10-8":["NAVRATRI BEGINS","🪔"],"10-16":["DUSSEHRA","🏹"],"11-5":["DIWALI","🪔"],"9-11":["GANESH CHATURTHI","🐘"]},
-  2030:{"3-2":["MAHA SHIVARATRI","🕉️"],"3-20":["HOLI","🎨"],"4-3":["UGADI / GUDI PADWA","🌸"],"4-12":["RAMA NAVAMI","🕉️"],"9-28":["NAVRATRI BEGINS","🪔"],"10-6":["DUSSEHRA","🏹"],"10-26":["DIWALI","🪔"],"9-1":["GANESH CHATURTHI","🐘"]}
+  2026:{"1-23":["VASANT PANCHAMI","🌼"],"1-14":["MAKAR SANKRANTI","☀️"],"2-15":["MAHA SHIVARATRI","🕉️"],"3-4":["HOLI","🎨"],"3-19":["UGADI / GUDI PADWA","🌸"],"3-26":["RAMA NAVAMI","🕉️"],"10-11":["NAVRATRI BEGINS","🪔"],"10-20":["DUSSEHRA","🏹"],"11-8":["DIWALI","🪔"],"9-14":["GANESH CHATURTHI","🐘"]},
+  2027:{"1-15":["MAKAR SANKRANTI","☀️"],"2-11":["VASANT PANCHAMI","🌼"],"3-6":["MAHA SHIVARATRI","🕉️"],"3-22":["HOLI","🎨"],"4-7":["UGADI / GUDI PADWA","🌸"],"4-15":["RAMA NAVAMI","🕉️"],"9-30":["NAVRATRI BEGINS","🪔"],"10-9":["DUSSEHRA","🏹"],"10-29":["DIWALI","🪔"],"9-4":["GANESH CHATURTHI","🐘"]},
+  2028:{"1-15":["MAKAR SANKRANTI","☀️"],"2-1":["VASANT PANCHAMI","🌼"],"2-23":["MAHA SHIVARATRI","🕉️"],"3-11":["HOLI","🎨"],"3-27":["UGADI / GUDI PADWA","🌸"],"4-3":["RAMA NAVAMI","🕉️"],"9-19":["NAVRATRI BEGINS","🪔"],"9-27":["DUSSEHRA","🏹"],"10-17":["DIWALI","🪔"],"8-23":["GANESH CHATURTHI","🐘"]},
+  2029:{"1-14":["MAKAR SANKRANTI","☀️"],"1-22":["VASANT PANCHAMI","🌼"],"2-11":["MAHA SHIVARATRI","🕉️"],"3-1":["HOLI","🎨"],"4-14":["UGADI / GUDI PADWA","🌸"],"4-22":["RAMA NAVAMI","🕉️"],"10-8":["NAVRATRI BEGINS","🪔"],"10-16":["DUSSEHRA","🏹"],"11-5":["DIWALI","🪔"],"9-11":["GANESH CHATURTHI","🐘"]},
+  2030:{"1-14":["MAKAR SANKRANTI","☀️"],"2-7":["VASANT PANCHAMI","🌼"],"3-2":["MAHA SHIVARATRI","🕉️"],"3-20":["HOLI","🎨"],"4-3":["UGADI / GUDI PADWA","🌸"],"4-12":["RAMA NAVAMI","🕉️"],"9-28":["NAVRATRI BEGINS","🪔"],"10-6":["DUSSEHRA","🏹"],"10-26":["DIWALI","🪔"],"9-1":["GANESH CHATURTHI","🐘"]}
  }[y];
  const hinduHit=hindu&&hindu[m+"-"+d];
  if(hinduHit)return {name:hinduHit[0],icon:hinduHit[1],note:"Hindu festival date; regional calendars may differ"};
