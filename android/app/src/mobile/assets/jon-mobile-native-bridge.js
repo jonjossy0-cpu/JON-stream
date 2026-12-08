@@ -101,6 +101,18 @@
  };
  window.__jonNativeIsActive=function(){return active;};
  window.__jonNativeEnterPiP=function(){if(!active)return false;bridge.enterPiP();return true;};
+ function syncFullscreenChannelInfo(){
+  const channel=(typeof currentTV!=="undefined"&&currentTV)?currentTV:null;
+  const name=channel&&channel.name?String(channel.name):"Choose a channel";
+  const title=document.getElementById("tvFullscreenChannelName");
+  if(title){title.textContent=name;title.title=name;}
+  const logo=document.getElementById("tvFullscreenChannelLogo");
+  const src=channel&&typeof channel.logo==="string"?channel.logo.trim():"";
+  if(logo){
+   if(src){if(logo.getAttribute("src")!==src)logo.src=src;logo.hidden=false;}
+   else{logo.removeAttribute("src");logo.hidden=true;}
+  }
+ }
  function syncNativeDiagnostics(){
   if(!active)return;
   try{
@@ -223,6 +235,7 @@
   if(active&&fullscreen)scheduleNativeTrackSync();
  };
  window.__jonNativePlaybackReady=function(playing){
+  syncFullscreenChannelInfo();
   if(typeof tvStatus==="function")tvStatus("🟢 Connected");
   if(typeof window.__jonSetNativePlaybackState==="function")window.__jonSetNativePlaybackState(true,!!playing);
   if(typeof tvDiag==="function")tvDiag("diagSource","Native Media3");
@@ -331,6 +344,7 @@
    window.__jonForceWebViewTV=!keepFullscreen;
    const result=originalPlayTV.apply(this,arguments);
    if(keepFullscreen){
+    syncFullscreenChannelInfo();
     if(typeof window.jonShowTVFullscreenOverlay==="function")requestAnimationFrame(()=>window.jonShowTVFullscreenOverlay());
     openNativeForCurrentChannel();
    }
