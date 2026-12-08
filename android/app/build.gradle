@@ -63,7 +63,9 @@ android {
             initWith release
             minifyEnabled false
             shrinkResources false
-            signingConfig signingConfigs.release
+            // Preview CI has no production keystore; use debug signing only for isolated test APKs.
+            // Trusted mainv release builds keep the original production signing key.
+            signingConfig project.hasProperty('previewUnsigned') ? signingConfigs.debug : signingConfigs.release
             matchingFallbacks = ['release']
         }
     }
