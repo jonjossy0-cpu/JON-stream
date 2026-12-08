@@ -3198,9 +3198,40 @@ function jonEthiopianHoliday(date){
  if(p.month===2&&p.day<=7&&new Intl.DateTimeFormat("en",{timeZone:"Africa/Addis_Ababa",weekday:"short"}).format(date)==="Mon")events.push(jonHolidayItem("የኢትዮጵያ ባንዲራ ቀን • Ethiopian National Flag Day","🇪🇹","Observed on the first Monday of Tikimt"));
  if(p.month===12&&p.day===1)events.push(jonHolidayItem("ጾመ ፍልሰታ • Filseta Fast Begins","🙏","The beginning of the Dormition fast"));
  if(p.month===12&&p.day===16)events.push(jonHolidayItem("ፍልሰታ • Assumption of Mary","🌸","The Feast of the Dormition of the Virgin Mary"));
- if(p.day===12)events.push(jonHolidayItem("ቅዱስ ሚካኤል • Saint Michael’s Day","👼","Monthly Ethiopian Orthodox commemoration"));
- if(p.day===19)events.push(jonHolidayItem("ቅዱስ ገብርኤል • Saint Gabriel’s Day","👼","Monthly Ethiopian Orthodox commemoration"));
- if(p.day===23)events.push(jonHolidayItem("ቅዱስ ጊዮርጊስ • Saint George’s Day","🐉","Monthly Ethiopian Orthodox commemoration"));
+ const orthodoxMonthly=[
+  [1,"ልደታ ማርያም • Lideta Maryam / Prophet Elias","🌸"],
+  [2,"ቅዱስ ታዴዎስ • Saint Thaddeus","✝️"],
+  [3,"በዓታ ለማርያም • Ba’eta Maryam","🌸"],
+  [4,"ዮሐንስ ወልደ ነጎድጓድ • John Son of Thunder","✝️"],
+  [5,"አቡነ ገብረ መንፈስ ቅዱስ • Abune Gebre Menfes Kidus","🙏"],
+  [6,"ቁስቋም ማርያም • Qusquam Maryam","🌸"],
+  [7,"ቅድስት ሥላሴ • Holy Trinity","✨"],
+  [8,"አርባዕቱ እንስሳ • Four Living Creatures","🕊️"],
+  [9,"ቅዱስ ቶማስ • Saint Thomas","✝️"],
+  [10,"ቅዱስ መስቀል • Holy Cross","✝️"],
+  [11,"ቅድስት ሐና እና ኢያቄም • Saints Hannah and Joachim","🙏"],
+  [12,"ቅዱስ ሚካኤል • Saint Michael","👼"],
+  [13,"ቅዱስ ሩፋኤል • Saint Raphael","👼"],
+  [14,"አቡነ አረጋዊ • Abune Aregawi","🙏"],
+  [15,"ቅዱስ ቂርቆስ • Saint Kirkos","✝️"],
+  [16,"ኪዳነ ምሕረት • Kidane Mihret","🌸"],
+  [17,"ቅዱስ እስጢፋኖስ • Saint Stephen","✝️"],
+  [18,"አቡነ ኤዎስጣቴዎስ • Abune Ewostatewos","🙏"],
+  [19,"ቅዱስ ገብርኤል • Saint Gabriel","👼"],
+  [20,"ቅድስት ሕንፃታ • Saint Hnstata","🕊️"],
+  [21,"ቅድስት ድንግል ማርያም • Holy Virgin Mary","🌸"],
+  [22,"ቅዱስ ዑራኤል • Saint Uriel","👼"],
+  [23,"ቅዱስ ጊዮርጊስ • Saint George","🐉"],
+  [24,"አቡነ ተክለ ሃይማኖት • Abune Tekle Haymanot","🙏"],
+  [25,"ቅዱስ መርቆሬዎስ • Saint Mercurius","✝️"],
+  [26,"ቅዱስ ዮሴፍ • Saint Joseph","🙏"],
+  [27,"መድኃኔ ዓለም • Medhane Alem","✨"],
+  [28,"አማኑኤል • Emmanuel","✨"],
+  [29,"በዓለ ወልድ • Bale Wold","✝️"],
+  [30,"ቅዱስ ዮሐንስ • Saint John","✝️"]
+ ];
+ const monthlyFeast=orthodoxMonthly.find(item=>item[0]===p.day);
+ if(monthlyFeast)events.push(jonHolidayItem(monthlyFeast[1],monthlyFeast[2],"Ethiopian Orthodox monthly commemoration; the saints remembered may have additional local or calendar traditions"));
  try{
   const ip=jonCalendarParts(date,"Africa/Addis_Ababa","islamic-umalqura","en");
   const islamic=[
