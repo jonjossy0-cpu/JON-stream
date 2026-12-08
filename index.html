@@ -3132,15 +3132,15 @@ function jonWorldHoliday(date){
   [12,20,"INTERNATIONAL HUMAN SOLIDARITY DAY","🤝","Solidarity"],[12,24,"CHRISTMAS EVE","🕯️","Christmas celebrations"],
   [12,25,"CHRISTMAS DAY","🎄","Christmas"],[12,26,"BOXING DAY","🎁","Boxing Day"],[12,31,"NEW YEAR’S EVE","🎆","Year-end celebrations"]
  ];
- const hit=fixed.find(x=>x[0]===m&&x[1]===d);
- if(hit)return {name:hit[2],icon:hit[3],note:hit[4]};
+ const hits=fixed.filter(x=>x[0]===m&&x[1]===d);
+ if(hits.length)return {name:hits[0][2],icon:hits[0][3],note:hits.map(x=>x[2]+": "+x[4]).join(" • ")};
  const national=[
-  [2,6,"NEW ZEALAND NATIONAL DAY • WAITANGI DAY","🇳🇿"],[2,11,"JAPAN • NATIONAL FOUNDATION DAY","🇯🇵"],[3,6,"GHANA INDEPENDENCE DAY","🇬🇭"],[3,17,"ST PATRICK’S DAY","☘️"],
+  [1,26,"AUSTRALIA DAY","🇦🇺"],[2,6,"NEW ZEALAND NATIONAL DAY • WAITANGI DAY","🇳🇿"],[2,11,"JAPAN • NATIONAL FOUNDATION DAY","🇯🇵"],[3,6,"GHANA INDEPENDENCE DAY","🇬🇭"],[3,17,"ST PATRICK’S DAY","☘️"],
   [3,20,"NOWRUZ • PERSIAN NEW YEAR","🌷"],[4,25,"AUSTRALIA AND NEW ZEALAND ANZAC DAY","🌺"],
   [4,27,"SOUTH AFRICA • FREEDOM DAY","🇿🇦"],[5,5,"MEXICO • CINCO DE MAYO","🇲🇽"],[5,24,"ERITREA INDEPENDENCE DAY","🇪🇷"],[5,25,"AFRICA DAY","🌍"],[6,2,"ITALY REPUBLIC DAY","🇮🇹"],[6,12,"RUSSIA DAY","🇷🇺"],[6,17,"ICELAND NATIONAL DAY","🇮🇸"],
   [7,1,"CANADA DAY","🇨🇦"],[7,4,"UNITED STATES INDEPENDENCE DAY","🇺🇸"],[7,14,"FRANCE NATIONAL DAY","🇫🇷"],[7,23,"EGYPT • REVOLUTION DAY","🇪🇬"],
   [8,15,"INDIA INDEPENDENCE DAY","🇮🇳"],[8,17,"INDONESIA INDEPENDENCE DAY","🇮🇩"],
-  [9,2,"VIETNAM NATIONAL DAY","🇻🇳"],[9,7,"BRAZIL INDEPENDENCE DAY","🇧🇷"],[9,15,"CENTRAL AMERICA INDEPENDENCE DAY","🌎"],[9,23,"SAUDI ARABIA NATIONAL DAY","🇸🇦"],
+  [9,2,"VIETNAM NATIONAL DAY","🇻🇳"],[9,7,"BRAZIL INDEPENDENCE DAY","🇧🇷"],[9,16,"MEXICO INDEPENDENCE DAY","🇲🇽"],[9,15,"CENTRAL AMERICA INDEPENDENCE DAY","🌎"],[9,23,"SAUDI ARABIA NATIONAL DAY","🇸🇦"],
   [10,1,"CHINA NATIONAL DAY","🇨🇳"],[10,1,"NIGERIA INDEPENDENCE DAY","🇳🇬"],[10,3,"GERMAN UNITY DAY","🇩🇪"],[10,12,"SPAIN NATIONAL DAY","🇪🇸"],
   [10,24,"ZAMBIA INDEPENDENCE DAY","🇿🇲"],[11,11,"POLAND INDEPENDENCE DAY","🇵🇱"],
   [11,18,"LATVIA PROCLAMATION DAY","🇱🇻"],[11,28,"ALBANIA INDEPENDENCE DAY","🇦🇱"],
@@ -3148,8 +3148,8 @@ function jonWorldHoliday(date){
   [12,12,"KENYA JAMHURI DAY","🇰🇪"],[12,16,"KAZAKHSTAN INDEPENDENCE DAY","🇰🇿"],
   [12,18,"QATAR NATIONAL DAY","🇶🇦"]
  ];
- const nat=national.find(x=>x[0]===m&&x[1]===d);
- if(nat)return {name:nat[2],icon:nat[3],note:"National day / country-specific observance"};
+ const natHits=national.filter(x=>x[0]===m&&x[1]===d);
+ if(natHits.length)return {name:natHits[0][2],icon:natHits[0][3],note:natHits.map(x=>x[2]).join(" • ")+" • Country-specific observance"};
  const nthWeekday=(month,weekday,nth)=>{const first=new Date(Date.UTC(y,month-1,1)).getUTCDay();return 1+((weekday-first+7)%7)+(nth-1)*7;};
  if(m===11&&d===nthWeekday(11,4,4))return {name:"THANKSGIVING DAY • UNITED STATES",icon:"🦃",note:"Thanksgiving"};
  const thanksgiving=nthWeekday(11,4,4);
@@ -3205,7 +3205,7 @@ function jonWorldHoliday(date){
  // Major Hindu observances (India/New Delhi calendar; local panchang may differ).
  const hindu={
   2026:{"2-15":["MAHA SHIVARATRI","🕉️"],"3-4":["HOLI","🎨"],"3-19":["UGADI / GUDI PADWA","🌸"],"3-26":["RAMA NAVAMI","🕉️"],"10-11":["NAVRATRI BEGINS","🪔"],"10-20":["DUSSEHRA","🏹"],"11-8":["DIWALI","🪔"],"9-14":["GANESH CHATURTHI","🐘"]},
-  2027:{"3-6":["MAHA SHIVARATRI","🕉️"],"3-23":["HOLI","🎨"],"4-7":["UGADI / GUDI PADWA","🌸"],"4-15":["RAMA NAVAMI","🕉️"],"9-30":["NAVRATRI BEGINS","🪔"],"10-9":["DUSSEHRA","🏹"],"10-29":["DIWALI","🪔"],"9-4":["GANESH CHATURTHI","🐘"]},
+  2027:{"3-6":["MAHA SHIVARATRI","🕉️"],"3-22":["HOLI","🎨"],"4-7":["UGADI / GUDI PADWA","🌸"],"4-15":["RAMA NAVAMI","🕉️"],"9-30":["NAVRATRI BEGINS","🪔"],"10-9":["DUSSEHRA","🏹"],"10-29":["DIWALI","🪔"],"9-4":["GANESH CHATURTHI","🐘"]},
   2028:{"2-23":["MAHA SHIVARATRI","🕉️"],"3-11":["HOLI","🎨"],"3-27":["UGADI / GUDI PADWA","🌸"],"4-3":["RAMA NAVAMI","🕉️"],"9-19":["NAVRATRI BEGINS","🪔"],"9-27":["DUSSEHRA","🏹"],"10-17":["DIWALI","🪔"],"8-23":["GANESH CHATURTHI","🐘"]},
   2029:{"2-11":["MAHA SHIVARATRI","🕉️"],"3-1":["HOLI","🎨"],"4-14":["UGADI / GUDI PADWA","🌸"],"4-22":["RAMA NAVAMI","🕉️"],"10-8":["NAVRATRI BEGINS","🪔"],"10-16":["DUSSEHRA","🏹"],"11-5":["DIWALI","🪔"],"9-11":["GANESH CHATURTHI","🐘"]},
   2030:{"3-2":["MAHA SHIVARATRI","🕉️"],"3-20":["HOLI","🎨"],"4-3":["UGADI / GUDI PADWA","🌸"],"4-12":["RAMA NAVAMI","🕉️"],"9-28":["NAVRATRI BEGINS","🪔"],"10-6":["DUSSEHRA","🏹"],"10-26":["DIWALI","🪔"],"9-1":["GANESH CHATURTHI","🐘"]}
