@@ -229,8 +229,18 @@ final class NativeInlinePlayer {
             }
             @Override public void onEvents(Player eventPlayer, Player.Events events) {
                 if (player != attempt) return;
-                if (events.contains(Player.EVENT_TRACKS_CHANGED) && context instanceof MainActivity) {
-                    ((MainActivity) context).onNativeTracksChanged();
+                if (events.contains(Player.EVENT_TRACKS_CHANGED)) {
+                    // Media3 often exposes adaptive video renditions only after prepare().
+                    // Re-apply the user's requested height once the actual track groups exist;
+                    // the initial request can arrive before those tracks are available.
+                    if (preferredQualityHeight > 0) {
+                        applyVideoQualityHeight(preferredQualityHeight);
+                    } else if ("data".equals(latencyMode)) {
+                        applyVideoQualityHeight(480);
+                    }
+                    if (context instanceof MainActivity) {
+                        ((MainActivity) context).onNativeTracksChanged();
+                    }
                 }
                 if (events.containsAny(
                         Player.EVENT_PLAY_WHEN_READY_CHANGED,
