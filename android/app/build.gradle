@@ -57,6 +57,15 @@ android {
             shrinkResources true
             signingConfig signingConfigs.release
         }
+        // Mobile production keeps the complete tested Preview payload.
+        // This separate build type avoids changing Android TV's optimized Release APK.
+        production {
+            initWith release
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+            matchingFallbacks = ['release']
+        }
     }
 }
 
