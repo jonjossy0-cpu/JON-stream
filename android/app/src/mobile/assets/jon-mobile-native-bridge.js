@@ -139,13 +139,18 @@
    // A new channel can expose its Media3 renditions a moment after the player opens.
    // Do not leave the fullscreen selector showing only Auto during that short window.
    if(qualities.length){
-    fillNativeSelect("tvQualitySelect",qualities,"Auto",-1);
-    fillNativeSelect("tvFullscreenQuality",qualities,"Auto",-1);
-    const diagnostics=JSON.parse(bridge.getDiagnostics()||"{}");
-    const selectedHeight=Number(diagnostics.height)||0;
-    const fullscreenSelect=document.getElementById("tvFullscreenQuality");
-    if(fullscreenSelect&&selectedHeight>0&&Array.from(fullscreenSelect.options).some(option=>option.value===String(selectedHeight))){
-     fullscreenSelect.value=String(selectedHeight);
+    if(fullscreen){
+     // Fullscreen gets its own rendition refresh; leave the working Monitor selector alone.
+     fillNativeSelect("tvFullscreenQuality",qualities,"Auto",-1);
+     const diagnostics=JSON.parse(bridge.getDiagnostics()||"{}");
+     const selectedHeight=Number(diagnostics.height)||0;
+     const fullscreenSelect=document.getElementById("tvFullscreenQuality");
+     if(fullscreenSelect&&selectedHeight>0&&Array.from(fullscreenSelect.options).some(option=>option.value===String(selectedHeight))){
+      fullscreenSelect.value=String(selectedHeight);
+     }
+    }else{
+     fillNativeSelect("tvQualitySelect",qualities,"Auto",-1);
+     fillNativeSelect("tvFullscreenQuality",qualities,"Auto",-1);
     }
    }
    const audio=JSON.parse(bridge.getTrackOptions(1)||"[]").map(x=>({value:x.index,label:x.label}));
@@ -158,6 +163,7 @@
  function scheduleNativeTrackSync(){
   trackSyncTimers.forEach(timer=>clearTimeout(timer));
   trackSyncTimers=[];
+  if(!fullscreen)return;
   [0,250,700,1400,2200].forEach(delay=>{
    trackSyncTimers.push(setTimeout(()=>{
     if(!active)return;
@@ -201,7 +207,7 @@
  }
  window.__jonNativeTracksChanged=function(){
   syncNativeTracks();
-  if(active)scheduleNativeTrackSync();
+  if(active&&fullscreen)scheduleNativeTrackSync();
  };
  window.__jonNativePlaybackReady=function(playing){
   if(typeof tvStatus==="function")tvStatus("🟢 Connected");
@@ -210,7 +216,7 @@
   syncNativeTracks();
   syncNativeDiagnostics();
   updateNativeFullscreenNetwork();
-  if(active)scheduleNativeTrackSync();
+  if(active&&fullscreen)scheduleNativeTrackSync();
  };
  window.__jonNativePlayingChanged=function(playing){
   nativePlaying=!!playing;
