@@ -9,7 +9,8 @@
  const originalFullscreenNetworkUpdate=window.updateTVFullscreenNetwork;
  let nativeNetworkDisplay={level:"unknown",mbpsLabel:"— Mbps",qualityLabel:"Checking",detail:"Waiting for active Native Media3 measurements"};
  function updateNativeFullscreenNetwork(){
-  if(!active)return;
+  // Keep measuring while the fullscreen session survives a channel switch.
+  // Native Media3 may briefly be inactive while the next channel is opening.
   const badge=document.getElementById("tvFullscreenNetwork");
   const label=document.getElementById("tvFullscreenNetworkLabel");
   if(!badge||!label)return;
@@ -107,6 +108,14 @@
   syncNativeDiagnostics();
   diagnosticsTimer=setInterval(syncNativeDiagnostics,5000);
  }
+ function startNativeNetworkDisplay(){
+  if(networkDisplayTimer!==null)clearInterval(networkDisplayTimer);
+  updateNativeFullscreenNetwork();
+  networkDisplayTimer=setInterval(updateNativeFullscreenNetwork,1000);
+ }
+ function stopNativeNetworkDisplay(){
+  if(networkDisplayTimer!==null){clearInterval(networkDisplayTimer);networkDisplayTimer=null;}
+ }
  function fillNativeSelect(id,items,firstLabel,firstValue){
   const select=document.getElementById(id);if(!select)return;
   const old=select.value;
@@ -155,8 +164,7 @@
   syncNativeTracks();
   startNativeDiagnostics();
   updateNativeFullscreenNetwork();
-  if(networkDisplayTimer!==null)clearInterval(networkDisplayTimer);
-  networkDisplayTimer=setInterval(updateNativeFullscreenNetwork,1000);
+  startNativeNetworkDisplay();
   requestAnimationFrame(bounds);
  }
  window.__jonNativeTracksChanged=function(){syncNativeTracks();};
@@ -185,7 +193,9 @@
   document.documentElement.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   document.body.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   if(diagnosticsTimer!==null){clearInterval(diagnosticsTimer);diagnosticsTimer=null;}
-  if(networkDisplayTimer!==null){clearInterval(networkDisplayTimer);networkDisplayTimer=null;}
+  // A channel switch preserves fullscreen. Keep its network poll alive across
+  // the short gap between releasing the old Media3 player and opening the next.
+  if(!keepFullscreen)stopNativeNetworkDisplay();
   document.documentElement.classList.remove("jon-native-playing");
   document.body.classList.remove("jon-native-playing");
   document.documentElement.classList.toggle("jon-native-fullscreen",keepFullscreen);
@@ -274,6 +284,7 @@
     return originalFullscreen&&originalFullscreen.apply(this,arguments);
    }
    fullscreen=true;
+   startNativeNetworkDisplay();
    el.classList.add("jon-native-fullscreen");
    document.documentElement.classList.add("jon-native-fullscreen");
    document.body.classList.add("jon-native-fullscreen");
@@ -305,6 +316,7 @@
   const index=(typeof currentTVIndex==="number")?currentTVIndex:0;
   const sourceIndex=typeof tvSourceIndex==="number"?tvSourceIndex:0;
   fullscreen=false;
+  stopNativeNetworkDisplay();
   el.classList.remove("jon-native-fullscreen");
   document.documentElement.classList.remove("jon-native-fullscreen","jon-native-webview-fallback");
   document.body.classList.remove("jon-native-fullscreen","jon-native-webview-fallback");
