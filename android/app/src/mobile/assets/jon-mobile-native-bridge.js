@@ -15,6 +15,14 @@
   const label=document.getElementById("tvFullscreenNetworkLabel");
   if(!badge||!label)return;
   try{
+   if(fullscreen&&!active){
+    nativeNetworkDisplay={level:"unknown",mbpsLabel:"Switching…",qualityLabel:"Switching…",detail:"Waiting for the next fullscreen channel to connect to Native Media3"};
+    badge.dataset.level=nativeNetworkDisplay.level;
+    badge.title="TV stream bandwidth: "+nativeNetworkDisplay.detail;
+    badge.setAttribute("aria-label","TV stream bandwidth: "+nativeNetworkDisplay.detail);
+    label.textContent=nativeNetworkDisplay.mbpsLabel;
+    return;
+   }
    const d=JSON.parse(bridge.getDiagnostics()||"{}");
    if(navigator.onLine===false){
     nativeNetworkDisplay={level:"bad",mbpsLabel:"Offline",qualityLabel:"Offline",detail:"Device is offline"};
@@ -133,6 +141,12 @@
    if(qualities.length){
     fillNativeSelect("tvQualitySelect",qualities,"Auto",-1);
     fillNativeSelect("tvFullscreenQuality",qualities,"Auto",-1);
+    const diagnostics=JSON.parse(bridge.getDiagnostics()||"{}");
+    const selectedHeight=Number(diagnostics.height)||0;
+    const fullscreenSelect=document.getElementById("tvFullscreenQuality");
+    if(fullscreenSelect&&selectedHeight>0&&Array.from(fullscreenSelect.options).some(option=>option.value===String(selectedHeight))){
+     fullscreenSelect.value=String(selectedHeight);
+    }
    }
    const audio=JSON.parse(bridge.getTrackOptions(1)||"[]").map(x=>({value:x.index,label:x.label}));
    if(audio.length)fillNativeSelect("tvAudioTrackSelect",audio,"Default",-1);
