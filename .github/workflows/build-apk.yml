@@ -68,6 +68,13 @@ jobs:
           path: android/app/build/outputs/apk/mobile/debug/*.apk
           if-no-files-found: error
 
+      - name: Upload Mobile production variant test APK (unsigned on PR)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: JON-Stream-Mobile-Production-Variant-Test
+          path: android/app/build/outputs/apk/mobile/production/*.apk
+          if-no-files-found: error
+
   build-release:
     name: Build signed Release APKs (trusted mainv runs only)
     if: (github.event_name == 'push' && github.ref == 'refs/heads/mainv') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/mainv')
