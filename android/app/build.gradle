@@ -57,6 +57,17 @@ android {
             shrinkResources true
             signingConfig signingConfigs.release
         }
+        // Mobile production keeps the complete tested Preview payload.
+        // This separate build type avoids changing Android TV's optimized Release APK.
+        production {
+            initWith release
+            minifyEnabled false
+            shrinkResources false
+            // Preview CI has no production keystore; use debug signing only for isolated test APKs.
+            // Trusted mainv release builds keep the original production signing key.
+            signingConfig project.hasProperty('previewUnsigned') ? signingConfigs.debug : signingConfigs.release
+            matchingFallbacks = ['release']
+        }
     }
 }
 
