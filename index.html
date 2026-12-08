@@ -3086,20 +3086,20 @@ function jonEthiopianHoliday(date){
   [12,24,"አቡነ ተክለ ሃይማኖት","✝️","Annual feast of Abune Tekle Haymanot"]
  ];
  fixed.forEach(item=>{if(item[0]===p.month&&item[1]===p.day)add(item[2],item[3],item[4]);});
- // National public and memorial dates fixed in the Gregorian calendar.
+ // Ethiopian national holidays: convert fixed Gregorian observance dates into
+ // their corresponding Ethiopian-calendar dates before matching the displayed day.
  const national=[
-  [1,7,"ገና • Ethiopian Christmas","🎄","National religious holiday"],
   [2,20,"የኢትዮጵያ ሰማዕታት ቀን","🕯️","Ethiopian Martyrs’ Day"],
   [3,2,"የአድዋ ድል በዓል","🇪🇹","Adwa Victory Day"],
-  [5,1,"የሠራተኞች ቀን","✊","International Workers’ Day"],
+  [5,1,"የሠራተኞች ቀን","✊","Ethiopian calendar equivalent of Labour Day"],
   [5,5,"የአርበኞች ድል ቀን","🇪🇹","Ethiopian Patriots’ Victory Day"],
-  [5,28,"የደርግ ውድቀት ቀን","🇪🇹","Ethiopian national remembrance day"],
-  [9,11,"እንቁጣጣሽ • Ethiopian New Year","🌼","National New Year celebration"],
-  [9,27,"መስቀል • Meskel","🔥","National religious holiday"],
-  [12,9,"የብሔር፣ ብሔረሰቦችና ሕዝቦች ቀን","🇪🇹","Ethiopian Nations, Nationalities and Peoples’ Day"]
+  [5,28,"የደርግ ውድቀት ቀን","🇪🇹","Ethiopian national remembrance day"]
  ];
- national.forEach(item=>{if(item[0]===g.month&&item[1]===g.day)add(item[2],item[3],item[4]);});
- // Nations, Nationalities and Peoples’ Day is Hidar 29 in the Ethiopian calendar.
+ national.forEach(item=>{
+  const ethiopianDate=jonCalendarParts(new Date(Date.UTC(g.year,item[0]-1,item[1],12)),"Africa/Addis_Ababa","ethiopic","en");
+  if(ethiopianDate.month===p.month&&ethiopianDate.day===p.day)add(item[2],item[3],item[4]);
+ });
+ // Nations, Nationalities and Peoples’ Day is fixed on Hidar 29.
  if(p.month===3&&p.day===29)add("የብሔር፣ ብሔረሰቦችና ሕዝቦች ቀን","🇪🇹","Ethiopian Nations, Nationalities and Peoples’ Day — Hidar 29");
  // Major movable Ethiopian Orthodox feasts, calculated from the Julian Pascha.
  const year=g.year;
