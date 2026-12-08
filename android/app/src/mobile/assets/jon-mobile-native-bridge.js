@@ -128,13 +128,30 @@
   if(!active)return;
   try{
    const qualities=JSON.parse(bridge.getVideoQualities()||"[]").map(x=>({value:x.height,label:x.label}));
-   fillNativeSelect("tvQualitySelect",qualities,"Auto",-1);
-   fillNativeSelect("tvFullscreenQuality",qualities,"Auto",-1);
+   // A new channel can expose its Media3 renditions a moment after the player opens.
+   // Do not leave the fullscreen selector showing only Auto during that short window.
+   if(qualities.length){
+    fillNativeSelect("tvQualitySelect",qualities,"Auto",-1);
+    fillNativeSelect("tvFullscreenQuality",qualities,"Auto",-1);
+   }
    const audio=JSON.parse(bridge.getTrackOptions(1)||"[]").map(x=>({value:x.index,label:x.label}));
-   fillNativeSelect("tvAudioTrackSelect",audio,"Default",-1);
+   if(audio.length)fillNativeSelect("tvAudioTrackSelect",audio,"Default",-1);
    const subtitles=JSON.parse(bridge.getTrackOptions(3)||"[]").map(x=>({value:x.index,label:x.label}));
-   fillNativeSelect("tvSubtitleSelect",subtitles,"Off",-1);
+   if(subtitles.length)fillNativeSelect("tvSubtitleSelect",subtitles,"Off",-1);
   }catch(_){}
+ }
+ let trackSyncTimers=[];
+ function scheduleNativeTrackSync(){
+  trackSyncTimers.forEach(timer=>clearTimeout(timer));
+  trackSyncTimers=[];
+  [0,250,700,1400,2200].forEach(delay=>{
+   trackSyncTimers.push(setTimeout(()=>{
+    if(!active)return;
+    syncNativeTracks();
+    syncNativeDiagnostics();
+    updateNativeFullscreenNetwork();
+   },delay));
+  });
  }
  function activate(){
   active=true;nativeUserPaused=!!nativeStartPaused;
@@ -162,12 +179,16 @@
   const el=frame();if(el)el.style.background="transparent";
   bounds();
   syncNativeTracks();
+  scheduleNativeTrackSync();
   startNativeDiagnostics();
   updateNativeFullscreenNetwork();
   startNativeNetworkDisplay();
   requestAnimationFrame(bounds);
  }
- window.__jonNativeTracksChanged=function(){syncNativeTracks();};
+ window.__jonNativeTracksChanged=function(){
+  syncNativeTracks();
+  if(active)scheduleNativeTrackSync();
+ };
  window.__jonNativePlaybackReady=function(playing){
   if(typeof tvStatus==="function")tvStatus("🟢 Connected");
   if(typeof window.__jonSetNativePlaybackState==="function")window.__jonSetNativePlaybackState(true,!!playing);
@@ -175,6 +196,7 @@
   syncNativeTracks();
   syncNativeDiagnostics();
   updateNativeFullscreenNetwork();
+  if(active)scheduleNativeTrackSync();
  };
  window.__jonNativePlayingChanged=function(playing){
   nativePlaying=!!playing;
@@ -193,6 +215,7 @@
   document.documentElement.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   document.body.classList.toggle("jon-native-webview-fallback",keepFullscreen);
   if(diagnosticsTimer!==null){clearInterval(diagnosticsTimer);diagnosticsTimer=null;}
+  trackSyncTimers.forEach(timer=>clearTimeout(timer));trackSyncTimers=[];
   // A channel switch preserves fullscreen. Keep its network poll alive across
   // the short gap between releasing the old Media3 player and opening the next.
   if(!keepFullscreen)stopNativeNetworkDisplay();
