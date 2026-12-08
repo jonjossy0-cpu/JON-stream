@@ -1625,6 +1625,7 @@ stopRadio=function(){
  clearRadioAdvancedTimers();
  radioAdvancedRetryAttempts=0;
  _jonOriginalStopRadio();
+ if("mediaSession" in navigator&&!currentTV){try{navigator.mediaSession.metadata=null;navigator.mediaSession.playbackState="none"}catch(_){}}
  resetRadioPerformance("");
  radioDiag("radioDiagConnection","Stopped");
  radioDiag("radioDiagBuffer","0s");
@@ -2589,7 +2590,7 @@ function playTVStream(url,name,index,sourceIndex=0,resetRetry=true){
  const channel=filteredTV[index]||tvChannels.find(c=>c.url===url)||{name,url};
  const perfKey=String(channel.name||name||"TV")+"|"+String(channel.url||url||"");
  if(perfKey!==tvPerfChannelKey||(resetRetry&&sourceIndex===0))resetTVPerformance(perfKey);
- currentTV={...channel,url:jonNormalizeStreamUrl(url)};currentTVIndex=index;tvSourceList=buildTVSources(currentTV).map(jonNormalizeStreamUrl).filter(Boolean);
+ currentTV={...channel,url:jonNormalizeStreamUrl(url)};currentTVIndex=index;updateTVMediaSession();tvSourceList=buildTVSources(currentTV).map(jonNormalizeStreamUrl).filter(Boolean);
  tvSourceIndex=Math.max(0,Math.min(sourceIndex,tvSourceList.length-1));
  document.getElementById("tvPlayerBox").style.display="block";
  document.getElementById("tvPlayerBox").classList.add("tv-display-persistent");
@@ -2658,7 +2659,7 @@ function setTVConnected(){clearTimeout(tvStartupTimer);clearTimeout(tvRetryTimer
 function nextTV(){if(!filteredTV.length)return;let n=currentTVIndex<0?0:currentTVIndex+1;if(n>=filteredTV.length)n=0;const c=filteredTV[n];playTVStream(c.url,c.name,n)}
 function previousTV(){if(!filteredTV.length)return;let n=currentTVIndex<=0?filteredTV.length-1:currentTVIndex-1;const c=filteredTV[n];playTVStream(c.url,c.name,n)}
 function toggleTVMute(){tvPlayer.muted=!tvPlayer.muted}
-function stopTV(){clearTimeout(tvReconnectTimer);clearTimeout(tvStartupTimer);tvPlayAttemptId++;currentTV=null;tvSourceList=[];destroyTVEngine();tvPlayer.pause();tvPlayer.removeAttribute("src");tvPlayer.load();resetTVPerformance("");document.getElementById("tvPlayerTitle").innerHTML="📺 TV stopped";tvStatus("⚪ Stopped");tvDiag("diagSource","None");tvDiag("diagBuffer","0s")}
+function stopTV(){clearTimeout(tvReconnectTimer);clearTimeout(tvStartupTimer);tvPlayAttemptId++;currentTV=null;tvSourceList=[];destroyTVEngine();tvPlayer.pause();tvPlayer.removeAttribute("src");tvPlayer.load();resetTVPerformance("");if("mediaSession" in navigator&&!currentStation){try{navigator.mediaSession.metadata=null;navigator.mediaSession.playbackState="none"}catch(_){}}document.getElementById("tvPlayerTitle").innerHTML="📺 TV stopped";tvStatus("⚪ Stopped");tvDiag("diagSource","None");tvDiag("diagBuffer","0s")}
 async function fullscreenTV(){const v=document.getElementById("tvPlayer");const fs=document.fullscreenElement||document.webkitFullscreenElement;if(!v)return;if(fs){try{if(document.exitFullscreen)await document.exitFullscreen();else if(document.webkitExitFullscreen)await document.webkitExitFullscreen()}catch(_){}}else{try{if(v.requestFullscreen)await v.requestFullscreen();else if(v.webkitRequestFullscreen)await v.webkitRequestFullscreen()}catch(_){}}}
 
 /* TV QUALITY */
@@ -2816,15 +2817,52 @@ window.addEventListener("online",()=>{if(currentTV){tvStatus("📶 Online — re
 window.addEventListener("offline",()=>{if(currentTV)tvStatus("🔴 Network offline — waiting...")});
 
 /* Advanced Radio Media Session metadata */
+function setJonMediaAction(action,handler){
+ try{if("mediaSession" in navigator)navigator.mediaSession.setActionHandler(action,handler)}catch(_){}
+}
 function updateRadioMediaSession(){
  try{
   if("mediaSession" in navigator && currentStation){
+   const logo=typeof currentStation.logo==="string"?currentStation.logo.trim():"";
    navigator.mediaSession.metadata=new MediaMetadata({
     title:currentStation.name||"JON FM ETHIOPIA",
     artist:"FUTURE RADIO",
-    album:"Live Radio"
+    album:"Live Radio",
+    artwork:logo?[{src:logo,sizes:"512x512"}]:[]
    });
+   navigator.mediaSession.playbackState=radioPlayer.paused?"paused":"playing";
+   setJonMediaAction("play",()=>playCurrent());
+   setJonMediaAction("pause",()=>pauseRadio());
+   setJonMediaAction("stop",()=>stopRadio());
+   setJonMediaAction("nexttrack",()=>nextRadio());
+   setJonMediaAction("previoustrack",()=>previousRadio());
   }
+ }catch(_){}
+}
+function stepRadio(direction){
+ if(!stations.length)return;
+ const currentIndex=currentStation?stations.indexOf(currentStation):-1;
+ const next=currentIndex<0?0:(currentIndex+direction+stations.length)%stations.length;
+ selectStation(next);
+}
+function nextRadio(){stepRadio(1)}
+function previousRadio(){stepRadio(-1)}
+function updateTVMediaSession(){
+ try{
+  if(!("mediaSession" in navigator)||!currentTV)return;
+  const logo=typeof currentTV.logo==="string"?currentTV.logo.trim():"";
+  navigator.mediaSession.metadata=new MediaMetadata({
+   title:currentTV.name||"JON Stream TV",
+   artist:currentTV.country||currentTV.group||"JON MEDIA SERVICE",
+   album:"Live TV",
+   artwork:logo?[{src:logo,sizes:"512x512"}]:[]
+  });
+  navigator.mediaSession.playbackState=tvPlayer.paused?"paused":"playing";
+  setJonMediaAction("play",()=>{try{tvPlayer.play().catch(()=>tvNeedTapToPlay())}catch(_){tvNeedTapToPlay()}});
+  setJonMediaAction("pause",()=>tvPlayer.pause());
+  setJonMediaAction("stop",()=>stopTV());
+  setJonMediaAction("nexttrack",()=>nextTV());
+  setJonMediaAction("previoustrack",()=>previousTV());
  }catch(_){}
 }
 
@@ -2857,16 +2895,17 @@ document.addEventListener("DOMContentLoaded",()=>{
 /* MEDIA SESSION - RADIO */
 if("mediaSession" in navigator){
  radioPlayer.addEventListener("play",()=>{
-  navigator.mediaSession.playbackState="playing";
+  if(currentStation){updateRadioMediaSession();navigator.mediaSession.playbackState="playing";}
  });
-
  radioPlayer.addEventListener("pause",()=>{
-  navigator.mediaSession.playbackState="paused";
+  if(currentStation&& !currentTV)navigator.mediaSession.playbackState="paused";
  });
-
- navigator.mediaSession.setActionHandler("play",()=>playCurrent());
- navigator.mediaSession.setActionHandler("pause",()=>pauseRadio());
- navigator.mediaSession.setActionHandler("stop",()=>stopRadio());
+ tvPlayer.addEventListener("play",()=>{
+  if(currentTV){updateTVMediaSession();navigator.mediaSession.playbackState="playing";}
+ });
+ tvPlayer.addEventListener("pause",()=>{
+  if(currentTV)navigator.mediaSession.playbackState="paused";
+ });
 }
 
 

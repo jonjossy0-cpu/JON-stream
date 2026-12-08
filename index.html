@@ -2467,6 +2467,10 @@ let stations=[
 /* =====================================================
                          RADIO
 ===================================================== */
+/* Mobile Native Radio bridge is enabled only when the Android app exposes it. */
+window.__jonNativeRadioActive=window.__jonNativeRadioActive||false;
+window.__jonNativeRadioPlaying=window.__jonNativeRadioPlaying||false;
+window.__jonNativeRadioFallback=window.__jonNativeRadioFallback||false;
 const radioPlayer=document.getElementById("radioPlayer");
 const nowPlaying=document.getElementById("nowPlaying");
 const radioStatus=document.getElementById("radioStatus");
@@ -2482,11 +2486,66 @@ let favorites=JSON.parse(localStorage.getItem("jonRadioFavorites")||"[]");
 
 function loadRadioCurrentSource(){
  if(radioPremiumHls){try{radioPremiumHls.destroy()}catch(_){}radioPremiumHls=null}
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.stopRadio==="function"){
+  try{window.JONNativePlayer.stopRadio()}catch(_){}
+ }
+ window.__jonNativeRadioActive=false;
+ window.__jonNativeRadioPlaying=false;
  radioPlayer.pause();
  radioPlayer.removeAttribute("src");
  radioPlayer.load();
  if(!currentStation||!currentStation.url)return null;
  const url=currentStation.url;
+
+ // Prefer the Mobile-only MediaSessionService when the native bridge is present.
+ // Unsupported/non-HTTPS URLs transparently retain the original WebView path.
+ if(!window.__jonNativeRadioFallback && window.JONNativePlayer
+    && typeof window.JONNativePlayer.playRadio==="function"){
+  const cleanUrl=String(url).toLowerCase().split("?")[0];
+  let mime="";
+  if(currentStation.premiumHls || cleanUrl.endsWith(".m3u8") || cleanUrl.endsWith(".m3u")) mime="application/x-mpegURL";
+  else if(cleanUrl.endsWith(".mp3")) mime="audio/mpeg";
+  else if(cleanUrl.endsWith(".aac")) mime="audio/aac";
+  else if(cleanUrl.endsWith(".m4a") || cleanUrl.endsWith(".mp4")) mime="audio/mp4";
+  else if(cleanUrl.endsWith(".ogg") || cleanUrl.endsWith(".opus")) mime="audio/ogg";
+  window.__jonNativeRadioActive=true;
+  // Build the lock-screen queue from the same live catalog that already
+  // merges Admin App radio records through the public app-data event.
+  // Keep Premium stations out of the hardware/media-session queue unless
+  // Premium entitlement has been confirmed, so Next/Previous cannot bypass
+  // the normal in-app Premium gate.
+  const premiumQueueAllowed=!!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed);
+  let playableStations=stations.filter(station=>
+   String(station.accessTier||"free").toLowerCase()!=="premium"||premiumQueueAllowed
+  );
+  // Media3 queue validation is intentionally bounded. Always keep the
+  // selected station in the queue even if the catalog exceeds that bound.
+  if(playableStations.length>100){
+   const selectedIndex=playableStations.indexOf(currentStation);
+   playableStations=selectedIndex>=100
+    ?[currentStation,...playableStations.filter(station=>station!==currentStation).slice(0,99)]
+    :playableStations.slice(0,100);
+  }
+  const stationIndex=playableStations.indexOf(currentStation);
+  const stationQueue=playableStations.map(station=>({
+   name:String(station.name||"JON Stream Radio"),
+   url:String(station.url||""),
+   logo:String(station.logo||""),
+   premiumHls:!!station.premiumHls
+  }));
+  const accepted=window.JONNativePlayer.playRadio(
+   String(url),String(currentStation.name||"JON Stream Radio"),mime,
+   Number.isFinite(radioPlayer.volume)?radioPlayer.volume:0.8,
+   String(currentStation.logo||""),JSON.stringify(stationQueue),Math.max(0,stationIndex)
+  );
+  if(accepted){
+   window.__jonNativeRadioPlaying=false;
+   updateRadioTransportButton();
+   return null;
+  }
+ }
+ window.__jonNativeRadioActive=false;
+ window.__jonNativeRadioPlaying=false;
  if(currentStation.premiumHls&&window.Hls&&Hls.isSupported()){
   try{
    const player=new Hls({enableWorker:true,lowLatencyMode:false,maxBufferLength:30,maxMaxBufferLength:60});
@@ -2568,6 +2627,9 @@ function playCurrent(){
   selectStation(0);
   return;
  }
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.resumeRadio==="function"){
+  if(window.JONNativePlayer.resumeRadio())return;
+ }
  radioPlayer.play().then(()=>{
   radioStatus.innerHTML="🟢 Connected";
  }).catch(()=>{
@@ -2576,7 +2638,11 @@ function playCurrent(){
 }
 
 function pauseRadio(){
- radioPlayer.pause();
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.pauseRadio==="function"){
+  window.JONNativePlayer.pauseRadio();
+  window.__jonNativeRadioPlaying=false;
+  updateRadioTransportButton();
+ }else radioPlayer.pause();
  const radioBox=document.querySelector(".radio-section .player");
  if(radioBox)radioBox.classList.remove("jon-radio-playing");
  radioStatus.innerHTML="⏸ Paused";
@@ -2585,6 +2651,11 @@ function pauseRadio(){
 function stopRadio(){
  clearTimeout(reconnectTimer);
  if(radioPremiumHls){try{radioPremiumHls.destroy()}catch(_){}radioPremiumHls=null}
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.stopRadio==="function"){
+  window.JONNativePlayer.stopRadio();
+ }
+ window.__jonNativeRadioActive=false;
+ window.__jonNativeRadioPlaying=false;
  radioPlayer.pause();
  const radioBox=document.querySelector(".radio-section .player");
  if(radioBox)radioBox.classList.remove("jon-radio-playing");
@@ -2601,7 +2672,9 @@ function updateRadioTransportButton(){
  const icon=document.getElementById("radioPlayToggleIcon");
  const label=document.getElementById("radioPlayToggleLabel");
  if(!button||!icon||!label)return;
- const isPlaying=!radioPlayer.paused&&!radioPlayer.ended;
+ const isPlaying=window.__jonNativeRadioActive
+  ?!!window.__jonNativeRadioPlaying
+  :(!radioPlayer.paused&&!radioPlayer.ended);
  icon.textContent=isPlaying?"Ⅱ":"▶";
  label.textContent=isPlaying?"PAUSE":"PLAY";
  button.setAttribute("aria-label",isPlaying?"Pause radio":"Play radio");
@@ -2609,7 +2682,10 @@ function updateRadioTransportButton(){
 }
 
 function toggleRadioPlayback(){
- if(radioPlayer.paused||radioPlayer.ended)playCurrent();
+ if(window.__jonNativeRadioActive){
+  if(window.__jonNativeRadioPlaying)pauseRadio();
+  else playCurrent();
+ }else if(radioPlayer.paused||radioPlayer.ended)playCurrent();
  else pauseRadio();
  updateRadioTransportButton();
 }
@@ -2709,6 +2785,15 @@ function radioBufferHealth(){
 }
 function updateRadioDiagnostics(){
  if(!currentStation)return;
+ if(window.__jonNativeRadioActive){
+  radioDiag("radioDiagBuffer","Native");
+  radioDiag("radioDiagNetwork",radioNetworkInfo());
+  radioDiag("radioDiagReconnects",radioAdvancedRetryAttempts);
+  radioDiag("radioDiagStream",currentStation.name||"—");
+  radioDiag("radioDiagHealth",Math.max(0,100-radioAdvancedRetryAttempts*8)+"%");
+  updateRadioPerformance();
+  return;
+ }
  const buffer=radioBufferHealth();
  radioDiag("radioDiagBuffer",buffer.toFixed(1)+"s");
  radioDiag("radioDiagNetwork",radioNetworkInfo());
@@ -2738,6 +2823,7 @@ function startRadioAdvancedMonitoring(){
  radioAdvancedLastTime=radioPlayer.currentTime||0;
  radioAdvancedLastTimeAt=Date.now();
  radioAdvancedDiagnosticsTimer=setInterval(updateRadioDiagnostics,1000);
+ if(window.__jonNativeRadioActive)return;
  radioAdvancedStallTimer=setInterval(()=>{
   if(!currentStation||radioPlayer.paused)return;
   const now=radioPlayer.currentTime||0;
@@ -2884,6 +2970,9 @@ volume.value=savedVolume;
 function changeVolume(){
  const value=parseFloat(volume.value);
  radioPlayer.volume=value;
+ if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.setRadioVolume==="function"){
+  window.JONNativePlayer.setRadioVolume(value);
+ }
 
  localStorage.setItem("jonVolume",value);
 
@@ -3931,6 +4020,24 @@ function tvFullscreenLevelLabel(level){
 }
 function updateTVFullscreenNetwork(){
  if(navigator.onLine===false){tvFullscreenPlaybackLevel="bad";paintTVFullscreenNetwork("bad","— Mbps • Offline","Device is offline; no stream data is being transferred");return}
+ /* Native Media3 owns playback during Mobile 7.4 fullscreen. The hidden HTML
+    video is intentionally paused, so its state/fragments cannot measure network. */
+ if(document.body.classList.contains("jon-native-playing")&&window.JONNativePlayer&&typeof window.JONNativePlayer.getDiagnostics==="function"){
+  let native={};try{native=JSON.parse(window.JONNativePlayer.getDiagnostics()||"{}")}catch(_){}
+  const mbps=Number(native.networkMbps||0),buffer=Math.max(0,Number(native.bufferSeconds||0)),state=Number(native.playbackState);
+  if(native.isPlaying===true){
+   tvFullscreenPlaybackLevel="unknown";
+   const throughput=Number.isFinite(mbps)&&mbps>0?" • "+mbps.toFixed(1)+" Mbps":"";
+   paintTVFullscreenNetwork("good","Active"+throughput,"Native Media3 confirms playback is active • "+buffer.toFixed(1)+"s buffered");
+  }else if(state===2){
+   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Buffering","Native Media3 is waiting for stream data");
+  }else if(state===3){
+   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Ready • paused","Native Media3 is ready but playback is paused");
+  }else{
+   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","Connecting…","Native Media3 is connecting to the active TV stream");
+  }
+  return;
+ }
  if(!currentTV||!tvPlayer||tvPlayer.ended){
   tvFullscreenPlaybackLevel="unknown";paintTVFullscreenNetwork("unknown","— Mbps • Waiting","Start a TV channel to measure its active stream");return;
  }
@@ -4150,6 +4257,8 @@ function showTVAccessBlocked(channel,index,message){
  tvDiag("diagBuffer","0s");
 }
 async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigationAttempt=false){
+ const nativeBypassOnce=window.__jonNativeBypassOnce===true;
+ if(nativeBypassOnce)window.__jonNativeBypassOnce=false;
  // Prefer the exact visible-list index before URL lookup. Different channels
  // can legitimately share one stream URL (for example FIFA TV / FIFA+ English).
  const indexedChannel=Array.isArray(filteredTV)?filteredTV[index]:null;
@@ -4203,6 +4312,49 @@ async function playTVStream(url,name,index,sourceIndex=0,resetRetry=true,navigat
    if(gateway&&gateway!==source){/* gateway already applied */}
    else{tvStatus("⚠️ "+kind.toUpperCase()+" needs an HLS/HTTP gateway on Android/WebView");tvDiag("diagSource",kind.toUpperCase()+" — gateway required");return}
  }
+
+ // Native Media3 is used only for formats whose complete primary/backup chain
+ // can be represented safely. All existing entitlement/parental checks above
+ // remain authoritative; unsupported streams keep using the compatibility player.
+ if(!window.__jonForceWebViewTV&&!nativeBypassOnce&&window.JONNativePlayer&&typeof window.JONNativePlayer.open==="function"){
+  const nativeCandidates=[{url:source,kind}];
+  tvSourceList.slice(tvSourceIndex+1).forEach(candidate=>nativeCandidates.push({url:candidate,kind:jonStreamKind(candidate)}));
+  const nativeSources=[];
+  let nativeEligible=nativeCandidates.length>0;
+  nativeCandidates.forEach(candidate=>{
+   const candidateUrl=jonNormalizeStreamUrl(candidate.url);
+   let mimeType="";
+   if(candidate.kind==="hls")mimeType="application/x-mpegURL";
+   else if(candidate.kind==="dash")mimeType="application/dash+xml";
+   else if(candidate.kind==="ts")mimeType="video/mp2t";
+   else if(candidate.kind==="media"&&/\.mp4(?:$|[?#])/i.test(candidateUrl))mimeType="video/mp4";
+   else if(candidate.kind==="media"&&/\.webm(?:$|[?#])/i.test(candidateUrl))mimeType="video/webm";
+   if(!candidateUrl||!candidateUrl.toLowerCase().startsWith("https://")||!mimeType){nativeEligible=false;return}
+   nativeSources.push({url:candidateUrl,mimeType});
+  });
+  if(nativeEligible&&nativeSources.length===nativeCandidates.length){
+   const nativeQualityHeight=(typeof tvManualQuality==="number"&&tvManualQuality>=0&&hls&&hls.levels&&hls.levels[tvManualQuality]?Number(hls.levels[tvManualQuality].height)||-1:-1);
+   cleanupPreviousTV();
+   const nativePayload=JSON.stringify({
+    title:String(name||currentTV.name||"JON Stream"),
+    sources:nativeSources,
+    fallbackUrl:String(currentTV.url||url||""),
+    fallbackName:String(currentTV.name||name||"TV Channel"),
+    fallbackIndex:Number.isInteger(currentTVIndex)?currentTVIndex:index,
+    fallbackSourceIndex:tvSourceIndex,
+    qualityHeight:nativeQualityHeight,
+    latencyMode:tvLatencyMode,
+    resetRetry:!!resetRetry,
+    navigationAttempt:!!navigationAttempt
+   });
+   if(window.JONNativePlayer.open(nativePayload)){
+    tvStatus("▶ Opening native player...");
+    tvDiag("diagSource","Native Media3");
+    return;
+   }
+  }
+ }
+
  tvStartupTimer=setTimeout(()=>{
   if(!currentTV||startupAttemptId!==tvPlayAttemptId||tvUserPaused)return;
   if(tvPlayer.paused&&tvPlayer.readyState>=2){tvNeedTapToPlay();return}
@@ -4386,6 +4538,10 @@ function setJONTVMediaIdentity(){
 }
 async function pictureInPictureTV(){
  try{
+  if(typeof window.__jonNativeIsActive==="function"&&window.__jonNativeIsActive()){
+   if(typeof window.__jonNativeEnterPiP==="function")window.__jonNativeEnterPiP();
+   return;
+  }
   if(document.pictureInPictureElement){await document.exitPictureInPicture();return}
   if(!document.pictureInPictureEnabled||tvPlayer.readyState<=0)return;
   setJONTVMediaIdentity();
@@ -4433,6 +4589,61 @@ const tvNetworkConnection=navigator.connection||navigator.mozConnection||navigat
 if(tvNetworkConnection&&tvNetworkConnection.addEventListener)tvNetworkConnection.addEventListener("change",()=>{if(currentTV){/* Let the existing player/ABR adapt; a connection-info change alone must not restart playback. */updateTVFullscreenNetwork();updateTVDiagnostics()}});
 window.addEventListener("online",()=>{if(currentTV){/* Do not interrupt a stream that has already recovered. The stall/error recovery path handles genuine failures. */if(tvPlayer&&tvPlayer.error)recoverTVStream();else{updateTVFullscreenNetwork();updateTVDiagnostics()}}});
 window.addEventListener("offline",()=>{if(currentTV)tvStatus("🔴 Network offline — waiting...")});
+
+/* Native MediaSessionService callbacks; WebView audio remains the fallback. */
+window.__jonNativeRadioEvent=function(type,message){
+ if(type==="buffering"){
+  if(window.__jonNativeRadioActive)setRadioAdvancedStatus("⏳ Buffering...");
+  return;
+ }
+ if(type==="playing"){
+  window.__jonNativeRadioActive=true;
+  window.__jonNativeRadioPlaying=true;
+  if(radioPerfStartedAt&&!radioPerfFirstPlayingAt)radioPerfFirstPlayingAt=Date.now();
+  updateRadioPerformance();
+  startRadioAdvancedMonitoring();
+  const box=document.querySelector(".radio-section .player");
+  if(box)box.classList.add("jon-radio-playing");
+  setRadioAdvancedStatus("🟢 Connected");
+  updateRadioTransportButton();
+  return;
+ }
+ if(type==="paused"){
+  window.__jonNativeRadioActive=true;
+  window.__jonNativeRadioPlaying=false;
+  setRadioAdvancedStatus("⏸ Paused");
+  updateRadioTransportButton();
+  return;
+ }
+ if(type==="stopped"){
+  window.__jonNativeRadioPlaying=false;
+  updateRadioTransportButton();
+  return;
+ }
+ if(type==="error"&&window.__jonNativeRadioActive){
+  // One-way fallback for this attempt: avoid retrying the failing native URL.
+  window.__jonNativeRadioActive=false;
+  window.__jonNativeRadioPlaying=false;
+  window.__jonNativeRadioFallback=true;
+  try{if(window.JONNativePlayer&&window.JONNativePlayer.stopRadio)window.JONNativePlayer.stopRadio()}catch(_){}
+  const box=document.querySelector(".radio-section .player");
+  if(box)box.classList.remove("jon-radio-playing");
+  setRadioAdvancedStatus("🔄 Native playback unavailable — switching player...");
+  let fallback=null;
+  try{fallback=loadRadioCurrentSource()}catch(_){}
+  window.__jonNativeRadioFallback=false;
+  if(fallback&&fallback.then)fallback.then(()=>{
+   setRadioAdvancedStatus("🟢 Connected");
+  }).catch(()=>{
+   setRadioAdvancedStatus("▶ Tap PLAY");
+   recoverRadioAdvanced();
+  });
+  else if(fallback===null){
+   // HLS.js attaches asynchronously and will report its own playback/error events.
+  }
+  updateRadioTransportButton();
+ }
+};
 
 /* Advanced Radio Media Session metadata */
 function updateRadioMediaSession(){
@@ -5931,6 +6142,13 @@ if(authPanel){
   if(timer){clearInterval(timer);timer=null}
   render();setLiveState(false);
  }
+ /* Native Media3 pauses the hidden HTML video, so mirror its playback callbacks
+    into the existing fullscreen LIVE/READY pill and elapsed-time counter. */
+ window.__jonSetNativePlaybackState=function(ready,playing){
+  if(!ready){pause();setLiveState(false);return}
+  setLiveState(!!playing);
+  if(playing)start();else pause();
+ };
  const frame=document.getElementById("tvVideoFrame");
  const fsQuality=document.getElementById("tvFullscreenQuality");
  const fsFit=document.getElementById("tvFullscreenFit");
@@ -5954,7 +6172,7 @@ if(authPanel){
   if(fsPlay)fsPlay.textContent=video.paused?"▶ Play":"⏸ Pause";
   if(fsMute)fsMute.textContent=(video.muted||video.volume===0)?"🔇 Muted":"🔊 Sound";
   if(fsFit&&fit)fsFit.value=fit.value||"contain";
-  const fullscreenActive=!!(frame&&(document.fullscreenElement===frame||document.webkitFullscreenElement===frame));
+  const fullscreenActive=!!(frame&&(document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen")));
   if(fsToggle)fsToggle.textContent=fullscreenActive?"⛶ Exit":"⛶ Fullscreen";
   const mainQuality=document.getElementById("tvQualitySelect");
   if(fsQuality&&mainQuality){
@@ -5979,10 +6197,11 @@ if(authPanel){
    else{clearTimeout(overlayTimer);frame.classList.add("tv-controls-hidden");}
   });
   frame.addEventListener("keydown",showOverlay);
-  function updateFullscreenMode(){const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame;video.controls=false;frame.classList.remove("tv-controls-hidden");syncFullscreenControls();clearTimeout(overlayTimer);showOverlay()}
+  function updateFullscreenMode(){const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen");video.controls=false;frame.classList.remove("tv-controls-hidden");syncFullscreenControls();clearTimeout(overlayTimer);showOverlay()}
   updateFullscreenMode();
   document.addEventListener("fullscreenchange",updateFullscreenMode);
   document.addEventListener("webkitfullscreenchange",updateFullscreenMode);
+  document.addEventListener("jon-native-fullscreen-change",updateFullscreenMode);
  }
  video.addEventListener("play",syncFullscreenControls);
  video.addEventListener("pause",syncFullscreenControls);
@@ -6133,7 +6352,7 @@ if(authPanel){
  let settings={enabled:false,text:"",logoUrl:"",speed:"5m"};
  function validUrl(value){try{const u=new URL(value);return u.protocol==="https:"||u.protocol==="http:"}catch(_){return false}}
  function render(){
-  const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame;
+  const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen");
   const text=String(settings.text||"").trim();
   const show=!!(active&&settings.enabled&&text);
   bar.classList.toggle("jon-ticker-visible",show);
@@ -6151,6 +6370,7 @@ if(authPanel){
  window.addEventListener("jon-firebase-data",event=>update(event.detail));
  document.addEventListener("fullscreenchange",render);
  document.addEventListener("webkitfullscreenchange",render);
+ document.addEventListener("jon-native-fullscreen-change",render);
  window.addEventListener("jon-tv-channel-changed",render);
  if(window.__JON_FIREBASE_DATA)update(window.__JON_FIREBASE_DATA);else render();
 })();
@@ -6187,7 +6407,7 @@ if(authPanel){
  frame.appendChild(box);
  const PHOTO_MS=10000,CYCLE_MS=600000;
  let settings={enabled:false,photos:[]},index=0,photoTimer=null,cycleTimer=null,active=false,token=0;
- const isFullscreen=()=>document.fullscreenElement===frame||document.webkitFullscreenElement===frame;
+ const isFullscreen=()=>document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen");
  function cleanPhotos(value){
   if(!Array.isArray(value))return [];
   const result=[];
@@ -6257,6 +6477,7 @@ if(authPanel){
  window.addEventListener("jon-firebase-data",event=>update(event.detail));
  document.addEventListener("fullscreenchange",()=>isFullscreen()?startCycle():stop());
  document.addEventListener("webkitfullscreenchange",()=>isFullscreen()?startCycle():stop());
+ document.addEventListener("jon-native-fullscreen-change",()=>isFullscreen()?startCycle():stop());
  if(window.__JON_FIREBASE_DATA)update(window.__JON_FIREBASE_DATA);
 })();
 </script>
@@ -6265,8 +6486,11 @@ if(authPanel){
 <style id="jonPremiumFullscreenPreferencesCSS">
 #tvVideoFrame.jon-hide-news #jonFullscreenNewsTicker{display:none!important}
 #tvVideoFrame.jon-hide-sponsor #jonSponsorLogoCarousel{display:none!important}
-#jonPremiumFullscreenPreferencesUI{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
-#jonPremiumFullscreenPreferencesUI button{font:600 11px/1.2 system-ui,sans-serif;border:1px solid rgba(255,255,255,.35);border-radius:7px;background:rgba(12,25,40,.92);color:#fff;padding:6px 8px;cursor:pointer}
+/* Premium fullscreen switches control these two overlays in both directions.
+   Do not force either overlay visible: the saved ON/OFF preference is authoritative. */
+#jonPremiumFullscreenPreferencesUI{display:flex;gap:5px;flex-wrap:wrap;align-items:center;position:relative;z-index:2147483002;pointer-events:auto;touch-action:manipulation}
+#jonPremiumFullscreenPreferencesUI button{position:relative;z-index:2147483003;pointer-events:auto;touch-action:manipulation;font:700 11px/1.2 system-ui,sans-serif;border:1px solid rgba(255,255,255,.45);border-radius:7px;background:rgba(12,25,40,.96);color:#fff;padding:7px 9px;cursor:pointer}
+#jonPremiumFullscreenPreferencesUI button[aria-pressed="false"]{background:rgba(80,24,30,.96);border-color:rgba(255,110,110,.8)}
 #jonPremiumFullscreenPreferencesUI[hidden]{display:none!important}
 </style>
 <script type="module" id="jonPremiumFullscreenPreferencesModule">
@@ -6296,18 +6520,30 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
   } else {prefs={sponsorAds:true,newsTicker:true};}
   apply();
  }
+ const saveVersions={sponsorAds:0,newsTicker:0};
  panel.addEventListener("click",async event=>{
   const button=event.target.closest("button[data-pref]");
   if(!button||!allowed||!user)return;
+  event.preventDefault();
+  event.stopPropagation();
   const key=button.dataset.pref, previous=prefs[key]!==false;
-  prefs={...prefs,[key]:!previous};apply();
+  const next=!previous, version=++saveVersions[key];
+  prefs={...prefs,[key]:next};apply();
   try{
    const token=await user.getIdToken();
-   const res=await fetch("https://jon-stream.vercel.app/api/subscription/fullscreen-preferences",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({[key]:prefs[key]})});
+   const res=await fetch("https://jon-stream.vercel.app/api/subscription/fullscreen-preferences",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({[key]:next})});
    const data=await res.json();
    if(!res.ok)throw new Error(data.error||"Could not save preference");
-   prefs=data.preferences||prefs;apply();
-  }catch(error){prefs={...prefs,[key]:previous};apply();window.alert(error.message||"Could not save Premium preference");}
+   if(version===saveVersions[key]&&data.preferences){
+    prefs={...prefs,[key]:data.preferences[key]!==false};
+    apply();
+   }
+  }catch(error){
+   if(version===saveVersions[key]){
+    prefs={...prefs,[key]:previous};apply();
+    window.alert(error.message||"Could not save Premium preference");
+   }
+  }
  });
  window.addEventListener("jon-premium-access-changed",refresh);
  const auth=getAuth(getApp());
@@ -7267,6 +7503,179 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
 .jonMediaHeroFrame.jon-media-photo-fullscreen .jonMediaHeroShade{inset:0 !important}
 .jonMediaHeroFrame.jon-media-photo-fullscreen::before,
 .jonMediaHeroFrame.jon-media-photo-fullscreen::after{border:0 !important;box-shadow:none !important}
+</style>
+
+
+<style id="jonNativePlayerVisualParityFix">
+/* Mobile Native Media3 video cut-out: let the TextureView below WebView show through. */
+body.jon-native-playing{background:transparent!important}
+body.jon-native-playing #tvPlayerBox{
+ background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+}
+body.jon-native-playing #tvVideoFrame,
+body.jon-native-playing #tvPlayerBox .tv-video-frame{
+ background:transparent!important;
+}
+/* If Media3 falls back to the HTML video, keep that video visible in the retained fullscreen frame. */
+html.jon-native-webview-fallback #tvVideoFrame.jon-native-fullscreen #tvPlayer,
+body.jon-native-webview-fallback #tvVideoFrame.jon-native-fullscreen #tvPlayer{
+ opacity:1!important;visibility:visible!important;pointer-events:auto!important;background:#000!important;
+}
+/* Treat native fullscreen exactly like the previous browser fullscreen layout. */
+#tvVideoFrame.jon-native-fullscreen{
+ position:fixed!important;inset:0!important;z-index:99999!important;
+ width:100vw!important;height:100vh!important;height:100dvh!important;
+ max-height:100vh!important;max-height:100dvh!important;min-height:100vh!important;min-height:100dvh!important;
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+ overflow:hidden!important;background:#000!important;isolation:isolate;
+}
+#tvVideoFrame.jon-native-fullscreen #tvPlayer{
+ width:100%!important;height:100%!important;max-height:100%!important;
+ object-fit:contain!important;background:transparent!important;opacity:0!important;
+}
+#tvVideoFrame.jon-native-fullscreen .tv-fullscreen-overlay{display:flex!important;opacity:1}
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-overlay{
+ opacity:1;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.42),transparent 32%);
+}
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-brand,
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-status,
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-bottom{
+ opacity:0;pointer-events:none;transition:opacity .25s;
+}
+#tvVideoFrame.jon-native-fullscreen .tv-fullscreen-brand{opacity:1;transition:opacity .25s}
+</style>
+
+
+<style id="jonNativeFullscreenCleanSurface">
+/* Media3 TextureView is a native sibling beneath WebView: keep every WebView canvas layer transparent while it owns fullscreen. */
+html.jon-native-playing.jon-native-fullscreen,
+body.jon-native-playing.jon-native-fullscreen,
+body.jon-native-playing.jon-native-fullscreen #tvPlayerBox,
+body.jon-native-playing.jon-native-fullscreen #tvVideoFrame,
+body.jon-native-playing.jon-native-fullscreen #tvPlayerBox .tv-video-frame,
+#tvVideoFrame.jon-native-fullscreen{
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
+}
+#tvVideoFrame.jon-native-fullscreen #tvPlayer{
+  visibility:hidden!important;
+}
+/* Keep the existing JON Stream fullscreen controls above the native video. */
+#tvVideoFrame.jon-native-fullscreen #tvFullscreenOverlay{
+  display:flex!important;
+  visibility:visible!important;
+  z-index:100000!important;
+}
+/* Suppress unrelated centered dialogs and home panels while the native player owns the screen. */
+body.jon-native-playing.jon-native-fullscreen #jonAdvancedDialogRoot,
+body.jon-native-playing.jon-native-fullscreen #jonParentalModal{
+  display:none!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+/* Keep JON Stream's own Featured/More panel available above the Media3 surface. */
+body.jon-native-playing.jon-native-fullscreen #jonFeaturePanel.open{
+  display:block!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+  z-index:2147483001!important;
+}
+/* Native fullscreen: hide the entire TV browsing/list UI, not only the channel cards.
+   Keep the player frame and its dedicated fullscreen controls visible. Visibility
+   (rather than display:none) preserves the page layout and scroll position on exit. */
+html.jon-native-fullscreen,
+body.jon-native-fullscreen{
+  overflow:hidden!important;
+  overscroll-behavior:none!important;
+}
+body.jon-native-fullscreen .tv-section > :not(#tvPlayerBox){
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+body.jon-native-fullscreen #tvPlayerBox{
+  visibility:visible!important;
+  pointer-events:none!important;
+}
+body.jon-native-fullscreen #tvPlayerBox > :not(#tvVideoFrame){
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+body.jon-native-fullscreen #tvVideoFrame,
+body.jon-native-fullscreen #tvVideoFrame #tvFullscreenOverlay{
+  visibility:visible!important;
+}
+body.jon-native-fullscreen #tvVideoFrame #tvFullscreenOverlay{
+  pointer-events:auto!important;
+}
+
+/* Native fullscreen is an exclusive TV viewing surface: hide the homepage shell
+   and every non-TV section, not merely the channel-list children. */
+body.jon-native-fullscreen > .container > :not(.sections-grid){
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+
+/* The advanced bottom dock lives outside .container, so hide it explicitly
+   during Native fullscreen (TV & Radio search, My List, Recent and More). */
+body.jon-native-fullscreen #jonAdvancedBar,
+body.jon-native-fullscreen #jonAdvancedSearch,
+body.jon-native-fullscreen #jonMyListBtn,
+body.jon-native-fullscreen #jonRecentBtn,
+body.jon-native-fullscreen #jonFeaturesBtn{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+body.jon-native-fullscreen > .container > .sections-grid > .section:not(.tv-section){
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+/* Keep the dedicated fullscreen News ticker visible; hide only unrelated homepage widgets. */
+body.jon-native-fullscreen #jonLiveUpdates,
+body.jon-native-fullscreen #jonNotificationBell,
+body.jon-native-fullscreen #jonNotificationPanel,
+body.jon-native-fullscreen #jonTVDisplayShortcut,
+body.jon-native-fullscreen #jonTVRemoteDisplay,
+body.jon-native-fullscreen #jonFeaturePanel{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+
+/* Native fullscreen must suppress the entire TV hero/photo carousel. Its image
+   has its own !important visibility rule, so hiding only the parent is insufficient. */
+body.jon-native-fullscreen .tv-section > .jonMediaHero,
+body.jon-native-fullscreen .jonMediaHero,
+body.jon-native-fullscreen .jonMediaHero *{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+/* Keep the dedicated Sponsored carousel visible inside the fullscreen video frame. */
+/* Exact IDs for the floating TV-page controls. */
+body.jon-native-fullscreen #jonTVFavControl,
+body.jon-native-fullscreen #jonTVFavoriteIcon,
+body.jon-native-fullscreen #jonTVFavoritePanel,
+body.jon-native-fullscreen #jonNotificationBell,
+body.jon-native-fullscreen #jonNotificationPanel,
+body.jon-native-fullscreen #jonLiveUpdates,
+body.jon-native-fullscreen #jonTVDisplayShortcut{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+
 </style>
 
 </body>

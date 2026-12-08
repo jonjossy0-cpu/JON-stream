@@ -1,0 +1,23 @@
+/* Mobile 7.4: native video is rendered beneath the existing JON Stream controls. */
+html.jon-native-playing #tvVideoFrame,
+body.jon-native-playing #tvVideoFrame{background:transparent!important}
+html.jon-native-playing #tvPlayer,
+body.jon-native-playing #tvPlayer{opacity:0!important;pointer-events:none!important}
+#tvVideoFrame.jon-native-fullscreen{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-height:none!important;min-height:0!important;margin:0!important;border-radius:0!important;z-index:2147483000!important;overflow:hidden!important;background:#000!important}
+#tvVideoFrame.jon-native-fullscreen .tv-fullscreen-overlay{display:flex!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+#tvVideoFrame.jon-native-fullscreen.tv-controls-hidden .tv-fullscreen-overlay{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+
+/* Native Media3 TextureView is a sibling underneath WebView: every fullscreen WebView pixel behind the JON controls must remain transparent. */
+html.jon-native-playing,
+html.jon-native-playing body,
+body.jon-native-playing,
+html.jon-native-playing #tvVideoFrame,
+body.jon-native-playing #tvVideoFrame,
+#tvVideoFrame.jon-native-fullscreen {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html.jon-native-playing,
+body.jon-native-playing { background-color: transparent !important; }
+#tvVideoFrame.jon-native-fullscreen #tvPlayer { opacity: 0 !important; visibility: hidden !important; }

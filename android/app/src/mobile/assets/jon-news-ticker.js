@@ -14,7 +14,7 @@
  let settings={enabled:false,text:"",logoUrl:"",speed:"5m"};
  function validUrl(value){try{const u=new URL(value);return u.protocol==="https:"||u.protocol==="http:"}catch(_){return false}}
  function render(){
-  const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame;
+  const active=document.fullscreenElement===frame||document.webkitFullscreenElement===frame||frame.classList.contains("jon-native-fullscreen");
   const text=String(settings.text||"").trim();
   const show=!!(active&&settings.enabled&&text);
   bar.classList.toggle("jon-ticker-visible",show);
@@ -32,6 +32,7 @@
  window.addEventListener("jon-firebase-data",event=>update(event.detail));
  document.addEventListener("fullscreenchange",render);
  document.addEventListener("webkitfullscreenchange",render);
+ document.addEventListener("jon-native-fullscreen-change",render);
  window.addEventListener("jon-tv-channel-changed",render);
  if(window.__JON_FIREBASE_DATA)update(window.__JON_FIREBASE_DATA);else render();
 })();
