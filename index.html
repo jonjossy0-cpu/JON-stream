@@ -3061,12 +3061,9 @@ function jonEthiopianHoliday(date){
   {month:7,day:2,name:"የአድዋ ድል • Adwa Victory Day",icon:"🇪🇹",note:"Remembering the victory at Adwa"},
   {month:9,day:20,name:"የደርግ ውድቀት • Downfall Day",icon:"🇪🇹",note:"Ethiopian national remembrance day"},
   {month:9,day:27,name:"የአርበኞች ቀን • Patriots’ Victory Day",icon:"🕊️",note:"Honoring Ethiopia’s patriots"},
-  {month:4,day:8,name:"አቡነ ገብረ መንፈስ ቅዱስ",icon:"⛪",note:"Ethiopian Orthodox monthly commemoration"},
-  {month:5,day:16,name:"ኪዳነ ምሕረት • Kidane Mihret",icon:"🙏",note:"Ethiopian Orthodox Marian feast"},
   {month:6,day:16,name:"ኪዳነ ምሕረት • Kidane Mihret",icon:"🙏",note:"Ethiopian Orthodox Marian commemoration"},
   {month:12,day:1,name:"ፍልሰታ • Filseta begins",icon:"🙏",note:"Beginning of the Filseta fasting season"},
   {month:12,day:13,name:"ቡሄ / በዓለ ቡሄ",icon:"🔥",note:"Transfiguration celebration (Buhe)"},
-  {month:1,day:1,name:"የማርያም ልደት",icon:"🌼",note:"Ethiopian Orthodox Marian feast"}
  ];
  const national=fixed.find(item=>item.month===p.month&&item.day===p.day);
  if(national)return national;
@@ -3130,19 +3127,21 @@ function jonWorldHoliday(date){
   [12,1,"WORLD AIDS DAY","❤️","Health awareness"],[12,3,"INTERNATIONAL DAY OF PERSONS WITH DISABILITIES","♿","Accessibility"],
   [12,5,"INTERNATIONAL VOLUNTEER DAY","🙌","Volunteering"],[12,9,"INTERNATIONAL ANTI-CORRUPTION DAY","⚖️","Integrity"],
   [12,10,"HUMAN RIGHTS DAY","🕊️","Human rights"],[12,18,"INTERNATIONAL MIGRANTS DAY","🌍","Migration"],
+  [11,1,"ALL SAINTS’ DAY","⛪","Christian remembrance"],[11,2,"ALL SOULS’ DAY","🕯️","Christian remembrance"],
+  [12,8,"ETHIOPIA • NATIONS, NATIONALITIES AND PEOPLES’ DAY","🇪🇹","Ethiopian federalism and cultural diversity"],
   [12,20,"INTERNATIONAL HUMAN SOLIDARITY DAY","🤝","Solidarity"],[12,24,"CHRISTMAS EVE","🕯️","Christmas celebrations"],
-  [12,25,"CHRISTMAS DAY","🎄","Christmas"],[12,26,"BOXING DAY","🎁","Boxing Day"]
+  [12,25,"CHRISTMAS DAY","🎄","Christmas"],[12,26,"BOXING DAY","🎁","Boxing Day"],[12,31,"NEW YEAR’S EVE","🎆","Year-end celebrations"]
  ];
  const hit=fixed.find(x=>x[0]===m&&x[1]===d);
  if(hit)return {name:hit[2],icon:hit[3],note:hit[4]};
  const national=[
-  [2,6,"NEW ZEALAND NATIONAL DAY • WAITANGI DAY","🇳🇿"],[3,17,"ST PATRICK’S DAY","☘️"],
+  [2,6,"NEW ZEALAND NATIONAL DAY • WAITANGI DAY","🇳🇿"],[2,11,"JAPAN • NATIONAL FOUNDATION DAY","🇯🇵"],[3,6,"GHANA INDEPENDENCE DAY","🇬🇭"],[3,17,"ST PATRICK’S DAY","☘️"],
   [3,20,"NOWRUZ • PERSIAN NEW YEAR","🌷"],[4,25,"AUSTRALIA AND NEW ZEALAND ANZAC DAY","🌺"],
-  [5,5,"MEXICO • CINCO DE MAYO","🇲🇽"],[6,12,"RUSSIA DAY","🇷🇺"],[6,17,"ICELAND NATIONAL DAY","🇮🇸"],
-  [7,1,"CANADA DAY","🇨🇦"],[7,4,"UNITED STATES INDEPENDENCE DAY","🇺🇸"],[7,14,"FRANCE NATIONAL DAY","🇫🇷"],
+  [4,27,"SOUTH AFRICA • FREEDOM DAY","🇿🇦"],[5,5,"MEXICO • CINCO DE MAYO","🇲🇽"],[5,24,"ERITREA INDEPENDENCE DAY","🇪🇷"],[5,25,"AFRICA DAY","🌍"],[6,2,"ITALY REPUBLIC DAY","🇮🇹"],[6,12,"RUSSIA DAY","🇷🇺"],[6,17,"ICELAND NATIONAL DAY","🇮🇸"],
+  [7,1,"CANADA DAY","🇨🇦"],[7,4,"UNITED STATES INDEPENDENCE DAY","🇺🇸"],[7,14,"FRANCE NATIONAL DAY","🇫🇷"],[7,23,"EGYPT • REVOLUTION DAY","🇪🇬"],
   [8,15,"INDIA INDEPENDENCE DAY","🇮🇳"],[8,17,"INDONESIA INDEPENDENCE DAY","🇮🇩"],
-  [9,2,"VIETNAM NATIONAL DAY","🇻🇳"],[9,7,"BRAZIL INDEPENDENCE DAY","🇧🇷"],[9,15,"CENTRAL AMERICA INDEPENDENCE DAY","🌎"],
-  [10,1,"CHINA NATIONAL DAY","🇨🇳"],[10,3,"GERMAN UNITY DAY","🇩🇪"],[10,12,"SPAIN NATIONAL DAY","🇪🇸"],
+  [9,2,"VIETNAM NATIONAL DAY","🇻🇳"],[9,7,"BRAZIL INDEPENDENCE DAY","🇧🇷"],[9,15,"CENTRAL AMERICA INDEPENDENCE DAY","🌎"],[9,23,"SAUDI ARABIA NATIONAL DAY","🇸🇦"],
+  [10,1,"CHINA NATIONAL DAY","🇨🇳"],[10,1,"NIGERIA INDEPENDENCE DAY","🇳🇬"],[10,3,"GERMAN UNITY DAY","🇩🇪"],[10,12,"SPAIN NATIONAL DAY","🇪🇸"],
   [10,24,"ZAMBIA INDEPENDENCE DAY","🇿🇲"],[11,11,"POLAND INDEPENDENCE DAY","🇵🇱"],
   [11,18,"LATVIA PROCLAMATION DAY","🇱🇻"],[11,28,"ALBANIA INDEPENDENCE DAY","🇦🇱"],
   [12,2,"UNITED ARAB EMIRATES NATIONAL DAY","🇦🇪"],[12,6,"FINLAND INDEPENDENCE DAY","🇫🇮"],
@@ -3153,8 +3152,9 @@ function jonWorldHoliday(date){
  if(nat)return {name:nat[2],icon:nat[3],note:"National day / country-specific observance"};
  const nthWeekday=(month,weekday,nth)=>{const first=new Date(Date.UTC(y,month-1,1)).getUTCDay();return 1+((weekday-first+7)%7)+(nth-1)*7;};
  if(m===11&&d===nthWeekday(11,4,4))return {name:"THANKSGIVING DAY • UNITED STATES",icon:"🦃",note:"Thanksgiving"};
- if(m===11&&d===nthWeekday(11,5,4)+1)return {name:"BLACK FRIDAY",icon:"🛍️",note:"Shopping day after US Thanksgiving"};
- if(m===11&&d===nthWeekday(11,5,4)+4)return {name:"CYBER MONDAY",icon:"💻",note:"Online shopping day"};
+ const thanksgiving=nthWeekday(11,4,4);
+ if(m===11&&d===thanksgiving+1)return {name:"BLACK FRIDAY",icon:"🛍️",note:"Shopping day after US Thanksgiving"};
+ if(m===11&&d===thanksgiving+4)return {name:"CYBER MONDAY",icon:"💻",note:"Online shopping day"};
  if(m===5&&d===nthWeekday(5,0,2))return {name:"MOTHER’S DAY • UNITED STATES",icon:"💐",note:"Honoring mothers; date varies by country"};
  if(m===6&&d===nthWeekday(6,0,3))return {name:"FATHER’S DAY • UNITED STATES",icon:"👔",note:"Honoring fathers; date varies by country"};
  // Western Christian movable feasts (Gregorian computus).
@@ -3165,6 +3165,17 @@ function jonWorldHoliday(date){
  const diff=Math.round((Date.UTC(y,m-1,d)-easter.getTime())/86400000);
  const christian={[-46]:["ASH WEDNESDAY","✝️"],[-7]:["PALM SUNDAY","🌿"],[-2]:["GOOD FRIDAY","✝️"],[0]:["EASTER SUNDAY","🐣"],[39]:["ASCENSION DAY","☁️"],[49]:["PENTECOST","🔥"]}[diff];
  if(christian)return {name:christian[0],icon:christian[1],note:"Western Christian movable feast"};
+ const adventStart=new Date(Date.UTC(y,11,25));
+ while(adventStart.getUTCDay()!==0)adventStart.setUTCDate(adventStart.getUTCDate()-1);
+ adventStart.setUTCDate(adventStart.getUTCDate()-21);
+ if(m===12&&d===adventStart.getUTCDate())return {name:"FIRST SUNDAY OF ADVENT","icon":"🕯️",note:"Beginning of the Christian Advent season"};
+ // Ethiopian Orthodox Easter follows the Julian Paschal calculation.
+ const oa=y%4,ob=y%7,oc=y%19,od=(19*oc+15)%30,oe=(2*oa+4*ob-od+34)%7;
+ const ojMonth=Math.floor((od+oe+114)/31),ojDay=((od+oe+114)%31)+1;
+ const orthodoxEaster=new Date(Date.UTC(y,ojMonth-1,ojDay+13));
+ const orthodoxDiff=Math.round((Date.UTC(y,m-1,d)-orthodoxEaster.getTime())/86400000);
+ const orthodox={[-7]:["ORTHODOX PALM SUNDAY","🌿"],[-2]:["ORTHODOX GOOD FRIDAY","✝️"],[0]:["ORTHODOX EASTER • FASIKA","🐣"],[39]:["ORTHODOX ASCENSION DAY","☁️"],[49]:["ORTHODOX PENTECOST","🔥"]}[orthodoxDiff];
+ if(orthodox)return {name:orthodox[0],icon:orthodox[1],note:"Eastern / Ethiopian Orthodox movable feast"};
  // Islamic dates are read from the browser's Umm al-Qura calendar.
  try{
   const ip=jonCalendarParts(date,"UTC","islamic-umalqura","en");
