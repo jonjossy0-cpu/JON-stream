@@ -37,6 +37,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.TreeSet;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Mobile-only inline Media3 surface. The WebView remains above it for JON UI controls. */
 final class NativeInlinePlayer {
@@ -68,6 +75,8 @@ final class NativeInlinePlayer {
     private int sourceRetryCount;
     private int retryCount;
     private boolean waitingForNetwork;
+    private final ExecutorService mimeProbeExecutor = Executors.newSingleThreadExecutor();
+    private int playbackRequestId;
 
     NativeInlinePlayer(Context context) {
         this.context = context;
@@ -116,7 +125,8 @@ final class NativeInlinePlayer {
                 String mime = item.optString("mimeType", "").trim();
                 Uri uri = Uri.parse(url);
                 if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) return false;
-                if (!("application/x-mpegURL".equalsIgnoreCase(mime)
+                if (!(mime.isEmpty()
+                        || "application/x-mpegURL".equalsIgnoreCase(mime)
                         || "application/vnd.apple.mpegurl".equalsIgnoreCase(mime)
                         || "application/dash+xml".equalsIgnoreCase(mime)
                         || "video/mp4".equalsIgnoreCase(mime)
@@ -125,8 +135,10 @@ final class NativeInlinePlayer {
                 JSONObject safe = new JSONObject();
                 safe.put("url", url);
                 safe.put("mimeType", mime);
+                safe.put("mimeProbeDone", item.optBoolean("mimeProbeDone", false));
                 checked.put(safe);
             }
+            playbackRequestId++;
             retryHandler.removeCallbacksAndMessages(null);
             pendingRetry = null;
             sourceRetryCount = 0;
@@ -164,6 +176,24 @@ final class NativeInlinePlayer {
         JSONObject item = sources.optJSONObject(index);
         Uri uri = Uri.parse(item == null ? "" : item.optString("url", ""));
         String mime = item == null ? "" : item.optString("mimeType", "");
+        if (item != null && mime.isEmpty() && !item.optBoolean("mimeProbeDone", false)) {
+            final int requestId = playbackRequestId;
+            releasePlayer();
+            mimeProbeExecutor.execute(() -> {
+                String detectedMime = probeMimeType(uri.toString());
+                retryHandler.post(() -> {
+                    if (requestId != playbackRequestId || sourceIndex != index) return;
+                    JSONObject resolved = sources.optJSONObject(index);
+                    if (resolved == null) return;
+                    try {
+                        resolved.put("mimeType", detectedMime);
+                        resolved.put("mimeProbeDone", true);
+                    } catch (Exception ignored) {}
+                    playSource(index);
+                });
+            });
+            return;
+        }
         releasePlayer();
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setUserAgent(WebSettings.getDefaultUserAgent(context))
@@ -274,6 +304,55 @@ final class NativeInlinePlayer {
         if (!userPaused) player.play();
     }
 
+    private String probeMimeType(String rawUrl) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(rawUrl).openConnection();
+            connection.setRequestMethod("GET");
+            connection.setInstanceFollowRedirects(true);
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(8000);
+            connection.setRequestProperty("User-Agent", WebSettings.getDefaultUserAgent(context));
+            connection.setRequestProperty("Accept", "application/vnd.apple.mpegurl, application/x-mpegURL, application/dash+xml, video/*, */*");
+            connection.setRequestProperty("Range", "bytes=0-4095");
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) return "";
+            if (!"https".equalsIgnoreCase(connection.getURL().getProtocol())) return "";
+            String contentType = connection.getContentType();
+            String type = contentType == null ? "" : contentType.split(";", 2)[0].trim().toLowerCase(java.util.Locale.US);
+            if (type.equals("application/vnd.apple.mpegurl") || type.equals("application/x-mpegurl")
+                    || type.equals("audio/mpegurl") || type.equals("audio/x-mpegurl")) {
+                return "application/x-mpegURL";
+            }
+            if (type.equals("application/dash+xml")) return "application/dash+xml";
+            if (type.startsWith("video/mp4")) return "video/mp4";
+            if (type.equals("video/webm")) return "video/webm";
+            if (type.equals("video/mp2t")) return "video/mp2t";
+
+            InputStream input = connection.getInputStream();
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] buffer = new byte[1024];
+            int total = 0;
+            int count;
+            while (total < 4096 && (count = input.read(buffer, 0, Math.min(buffer.length, 4096 - total))) != -1) {
+                bytes.write(buffer, 0, count);
+                total += count;
+            }
+            String body = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+            String trimmed = body.replace("\uFEFF", "").trim();
+            if (trimmed.startsWith("#EXTM3U") && trimmed.contains("#EXT-X-")) {
+                return "application/x-mpegURL";
+            }
+            if (trimmed.startsWith("<?xml") || trimmed.startsWith("<MPD")) {
+                if (trimmed.contains("<MPD")) return "application/dash+xml";
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+        return "";
+    }
+
     void onNetworkAvailable() {
         if (!waitingForNetwork || sourceIndex < 0 || sources == null || sourceIndex >= sources.length()) return;
         waitingForNetwork = false;
@@ -290,7 +369,7 @@ final class NativeInlinePlayer {
     void play() { userPaused = false; if (player != null) player.play(); }
     void pause() { userPaused = true; if (player != null) player.pause(); }
     void togglePlay() { if (player == null) return; if (player.isPlaying()) pause(); else play(); }
-    void stop() { userPaused = true; releasePlayer(); container.setVisibility(View.GONE); }
+    void stop() { playbackRequestId++; userPaused = true; releasePlayer(); container.setVisibility(View.GONE); }
     void mute(boolean value) {
         muted = value;
         if (!muted && volume <= 0f) volume = lastAudibleVolume;
@@ -490,7 +569,7 @@ final class NativeInlinePlayer {
         player.setTrackSelectionParameters(parameters.build());
     }
 
-    void release() { releasePlayer(); }
+    void release() { playbackRequestId++; mimeProbeExecutor.shutdownNow(); releasePlayer(); }
     private void releasePlayer() {
         waitingForNetwork = false;
         if (pendingRetry != null) {
