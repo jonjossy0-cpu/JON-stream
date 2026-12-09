@@ -345,7 +345,10 @@ final class NativeInlinePlayer {
             }
             String body = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
             String trimmed = body.replace("\uFEFF", "").trim();
-            if (trimmed.startsWith("#EXTM3U") && trimmed.contains("#EXT-X-")) {
+            // #EXTM3U is the canonical playlist signature. Some valid extensionless
+            // HLS endpoints omit EXT-X tags in the first response bytes, so do not
+            // require an EXT-X marker before handing the URL to Media3 as HLS.
+            if (trimmed.startsWith("#EXTM3U")) {
                 return "application/x-mpegURL";
             }
             if (trimmed.startsWith("<?xml") || trimmed.startsWith("<MPD")) {
