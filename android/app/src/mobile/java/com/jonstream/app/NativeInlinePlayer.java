@@ -37,6 +37,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.TreeSet;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /** Mobile-only inline Media3 surface. The WebView remains above it for JON UI controls. */
 final class NativeInlinePlayer {
@@ -68,6 +76,10 @@ final class NativeInlinePlayer {
     private int sourceRetryCount;
     private int retryCount;
     private boolean waitingForNetwork;
+    // Allow a new channel's probe to start immediately even if an older CDN probe is slow.
+    private final ExecutorService mimeProbeExecutor = Executors.newFixedThreadPool(3);
+    private Future<?> pendingMimeProbe;
+    private int playbackRequestId;
 
     NativeInlinePlayer(Context context) {
         this.context = context;
@@ -116,7 +128,8 @@ final class NativeInlinePlayer {
                 String mime = item.optString("mimeType", "").trim();
                 Uri uri = Uri.parse(url);
                 if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) return false;
-                if (!("application/x-mpegURL".equalsIgnoreCase(mime)
+                if (!(mime.isEmpty()
+                        || "application/x-mpegURL".equalsIgnoreCase(mime)
                         || "application/vnd.apple.mpegurl".equalsIgnoreCase(mime)
                         || "application/dash+xml".equalsIgnoreCase(mime)
                         || "video/mp4".equalsIgnoreCase(mime)
@@ -125,8 +138,13 @@ final class NativeInlinePlayer {
                 JSONObject safe = new JSONObject();
                 safe.put("url", url);
                 safe.put("mimeType", mime);
+                safe.put("mimeProbeDone", item.optBoolean("mimeProbeDone", false));
+                safe.put("mimeTypeGuessed", item.optBoolean("mimeTypeGuessed", false));
+                safe.put("mimeTypeFallbackAttempted", item.optBoolean("mimeTypeFallbackAttempted", false));
                 checked.put(safe);
             }
+            playbackRequestId++;
+            if (pendingMimeProbe != null) { pendingMimeProbe.cancel(true); pendingMimeProbe = null; }
             retryHandler.removeCallbacksAndMessages(null);
             pendingRetry = null;
             sourceRetryCount = 0;
@@ -164,6 +182,32 @@ final class NativeInlinePlayer {
         JSONObject item = sources.optJSONObject(index);
         Uri uri = Uri.parse(item == null ? "" : item.optString("url", ""));
         String mime = item == null ? "" : item.optString("mimeType", "");
+        if (item != null && mime.isEmpty() && !item.optBoolean("mimeProbeDone", false)) {
+            final int requestId = playbackRequestId;
+            releasePlayer();
+            pendingMimeProbe = mimeProbeExecutor.submit(() -> {
+                String detectedMime = probeMimeType(uri.toString());
+                retryHandler.post(() -> {
+                    if (requestId != playbackRequestId || sourceIndex != index) return;
+                    pendingMimeProbe = null;
+                    JSONObject resolved = sources.optJSONObject(index);
+                    if (resolved == null) return;
+                    try {
+                        // If an extensionless endpoint does not expose a useful
+                        // Content-Type/body to the probe, try it as HLS first.
+                        // Some IPTV origins only reveal the playlist to Media3's
+                        // normal request path, despite returning an opaque probe response.
+                        boolean guessedHls = detectedMime.isEmpty();
+                        resolved.put("mimeType", guessedHls ? "application/x-mpegURL" : detectedMime);
+                        resolved.put("mimeProbeDone", true);
+                        resolved.put("mimeTypeGuessed", guessedHls);
+                        resolved.put("mimeTypeFallbackAttempted", false);
+                    } catch (Exception ignored) {}
+                    playSource(index);
+                });
+            });
+            return;
+        }
         releasePlayer();
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setUserAgent(WebSettings.getDefaultUserAgent(context))
@@ -204,6 +248,23 @@ final class NativeInlinePlayer {
                 if (context instanceof MainActivity && !((MainActivity) context).isOnline()) {
                     waitingForNetwork = true;
                     return;
+                }
+                // The probe could not classify this URL, so HLS was attempted
+                // optimistically. If Media3 rejects it, make one clean fallback
+                // to automatic source inference before consuming normal retries
+                // or moving to a backup URL.
+                JSONObject failedItem = sources.optJSONObject(failedSourceIndex);
+                if (failedItem != null
+                        && failedItem.optBoolean("mimeTypeGuessed", false)
+                        && !failedItem.optBoolean("mimeTypeFallbackAttempted", false)) {
+                    try {
+                        failedItem.put("mimeType", "");
+                        failedItem.put("mimeTypeGuessed", false);
+                        failedItem.put("mimeTypeFallbackAttempted", true);
+                        sourceRetryCount = 0;
+                        playSource(failedSourceIndex);
+                        return;
+                    } catch (Exception ignored) {}
                 }
                 if (sourceRetryCount < MAX_SAME_SOURCE_RETRIES) {
                     sourceRetryCount++;
@@ -274,6 +335,69 @@ final class NativeInlinePlayer {
         if (!userPaused) player.play();
     }
 
+    private String probeMimeType(String rawUrl) {
+        // Try a small byte-range request first, then retry as a normal GET.
+        // A number of IPTV/CDN endpoints reject Range requests even though the
+        // same URL serves a valid playlist to a regular media client.
+        for (int attempt = 0; attempt < 2; attempt++) {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(rawUrl).openConnection();
+                connection.setRequestMethod("GET");
+                connection.setInstanceFollowRedirects(true);
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(8000);
+                connection.setRequestProperty("User-Agent", WebSettings.getDefaultUserAgent(context));
+                connection.setRequestProperty("Accept", "application/vnd.apple.mpegurl, application/x-mpegURL, application/dash+xml, video/*, */*");
+                connection.setRequestProperty("Accept-Encoding", "identity");
+                connection.setRequestProperty("Cache-Control", "no-cache");
+                if (attempt == 0) connection.setRequestProperty("Range", "bytes=0-16383");
+
+                int status = connection.getResponseCode();
+                if (status < 200 || status >= 300) continue;
+                if (!"https".equalsIgnoreCase(connection.getURL().getProtocol())) return "";
+
+                String contentType = connection.getContentType();
+                String type = contentType == null ? "" : contentType.split(";", 2)[0].trim().toLowerCase(java.util.Locale.US);
+                if (type.equals("application/vnd.apple.mpegurl") || type.equals("application/x-mpegurl")
+                        || type.equals("audio/mpegurl") || type.equals("audio/x-mpegurl")) {
+                    return "application/x-mpegURL";
+                }
+                if (type.equals("application/dash+xml")) return "application/dash+xml";
+
+                // Inspect the body before generic video MIME types: some providers
+                // incorrectly label extensionless HLS playlists as video/mp2t.
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                try (InputStream input = connection.getInputStream()) {
+                    byte[] buffer = new byte[2048];
+                    int total = 0;
+                    int count;
+                    while (total < 16384 && (count = input.read(buffer, 0, Math.min(buffer.length, 16384 - total))) != -1) {
+                        bytes.write(buffer, 0, count);
+                        total += count;
+                    }
+                }
+                String body = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+                String trimmed = body.replace("\uFEFF", "").trim();
+                if (trimmed.startsWith("#EXTM3U")) return "application/x-mpegURL";
+                if ((trimmed.startsWith("<?xml") || trimmed.startsWith("<MPD")) && trimmed.contains("<MPD")) {
+                    return "application/dash+xml";
+                }
+
+                if (type.startsWith("video/mp4")) return "video/mp4";
+                if (type.equals("video/webm")) return "video/webm";
+                if (type.equals("video/mp2t")) return "video/mp2t";
+                // An unrecognised successful response is not enough to classify
+                // the stream; let the second request try without a Range header.
+            } catch (Exception ignored) {
+                // Retry without Range; some origins only support ordinary GET.
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }
+        return "";
+    }
+
     void onNetworkAvailable() {
         if (!waitingForNetwork || sourceIndex < 0 || sources == null || sourceIndex >= sources.length()) return;
         waitingForNetwork = false;
@@ -290,7 +414,7 @@ final class NativeInlinePlayer {
     void play() { userPaused = false; if (player != null) player.play(); }
     void pause() { userPaused = true; if (player != null) player.pause(); }
     void togglePlay() { if (player == null) return; if (player.isPlaying()) pause(); else play(); }
-    void stop() { userPaused = true; releasePlayer(); container.setVisibility(View.GONE); }
+    void stop() { playbackRequestId++; if (pendingMimeProbe != null) { pendingMimeProbe.cancel(true); pendingMimeProbe = null; } userPaused = true; releasePlayer(); container.setVisibility(View.GONE); }
     void mute(boolean value) {
         muted = value;
         if (!muted && volume <= 0f) volume = lastAudibleVolume;
@@ -490,7 +614,7 @@ final class NativeInlinePlayer {
         player.setTrackSelectionParameters(parameters.build());
     }
 
-    void release() { releasePlayer(); }
+    void release() { playbackRequestId++; if (pendingMimeProbe != null) { pendingMimeProbe.cancel(true); pendingMimeProbe = null; } mimeProbeExecutor.shutdownNow(); releasePlayer(); }
     private void releasePlayer() {
         waitingForNetwork = false;
         if (pendingRetry != null) {

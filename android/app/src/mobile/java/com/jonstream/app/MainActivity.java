@@ -965,7 +965,8 @@ public class MainActivity extends Activity {
                     String mime = item.optString("mimeType", "").trim();
                     Uri uri = Uri.parse(url);
                     if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) return false;
-                    if (!("application/x-mpegURL".equalsIgnoreCase(mime)
+                    if (!(mime.isEmpty()
+                            || "application/x-mpegURL".equalsIgnoreCase(mime)
                             || "application/vnd.apple.mpegurl".equalsIgnoreCase(mime)
                             || "application/dash+xml".equalsIgnoreCase(mime)
                             || "video/mp4".equalsIgnoreCase(mime)
@@ -974,6 +975,7 @@ public class MainActivity extends Activity {
                     JSONObject safeItem = new JSONObject();
                     safeItem.put("url", url);
                     safeItem.put("mimeType", mime);
+                    safeItem.put("mimeProbeDone", item.optBoolean("mimeProbeDone", false));
                     safeSources.put(safeItem);
                 }
 

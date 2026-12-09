@@ -20,6 +20,19 @@
  }
  const originalFullscreenNetworkUpdate=window.updateTVFullscreenNetwork;
  let nativeNetworkDisplay={level:"unknown",mbpsLabel:"— Mbps",qualityLabel:"Checking",detail:"Waiting for active Native Media3 measurements"};
+ let nativeNetworkLabelMode="mbps",nativeNetworkLabelModeSince=Date.now();
+ let nativeStableLevel="unknown",nativeCandidateLevel="",nativeCandidateCount=0,nativeStableSince=0;
+ function stabilizeNativeNetworkLevel(level){
+  const now=Date.now();
+  if(level==="unknown")return nativeStableLevel;
+  if(level===nativeStableLevel){nativeCandidateLevel="";nativeCandidateCount=0;return nativeStableLevel;}
+  if(level!==nativeCandidateLevel){nativeCandidateLevel=level;nativeCandidateCount=1;return nativeStableLevel;}
+  nativeCandidateCount++;
+  if(nativeCandidateCount>=2&&(nativeStableSince===0||now-nativeStableSince>=4000)){
+   nativeStableLevel=level;nativeStableSince=now;nativeCandidateLevel="";nativeCandidateCount=0;
+  }
+  return nativeStableLevel;
+ }
  function updateNativeFullscreenNetwork(){
   // Keep measuring while the fullscreen session survives a channel switch.
   // Native Media3 may briefly be inactive while the next channel is opening.
@@ -58,13 +71,17 @@
       else if(buffer<8||(ratio!==null&&ratio<2)||estimate<6){level="good";quality="Good"}
       else{level="very-good";quality="Very Good"}
       const source=mediaEstimate>0?"Media3 throughput":"Android network estimate";
-      nativeNetworkDisplay={level,mbpsLabel:(mediaEstimate>0?"":"~")+estimate.toFixed(1)+" Mbps",qualityLabel:quality,detail:source+" • "+(required>0?"video bitrate "+required.toFixed(2)+" Mbps • ":"")+buffer.toFixed(1)+"s buffered"};
+      const stableLevel=stabilizeNativeNetworkLevel(level);
+      const stableQuality=stableLevel==="bad"?"Bad":stableLevel==="weak"?"Weak":stableLevel==="good"?"Good":stableLevel==="very-good"?"Very Good":"Checking";
+      nativeNetworkDisplay={level:stableLevel,mbpsLabel:(mediaEstimate>0?"":"~")+estimate.toFixed(1)+" Mbps",qualityLabel:stableQuality,detail:source+" • "+(required>0?"video bitrate "+required.toFixed(2)+" Mbps • ":"")+buffer.toFixed(1)+"s buffered"};
      }else{
       nativeNetworkDisplay={level:buffer<1.5?"bad":"unknown",mbpsLabel:"Measuring…",qualityLabel:buffer<1.5?"Bad":"Checking",detail:"Native Media3 is playing; waiting for its first bandwidth estimate"};
      }
     }
    }
-   const showMbps=(Math.floor(Date.now()/1000)%2)===0;
+   const now=Date.now();
+   if(now-nativeNetworkLabelModeSince>=4000){nativeNetworkLabelMode=nativeNetworkLabelMode==="mbps"?"quality":"mbps";nativeNetworkLabelModeSince=now;}
+   const showMbps=nativeNetworkLabelMode==="mbps";
    badge.dataset.level=nativeNetworkDisplay.level;
    badge.title="TV stream bandwidth: "+nativeNetworkDisplay.detail;
    badge.setAttribute("aria-label","TV stream bandwidth: "+nativeNetworkDisplay.detail);
@@ -143,6 +160,8 @@
  }
  function startNativeNetworkDisplay(){
   if(networkDisplayTimer!==null)clearInterval(networkDisplayTimer);
+  nativeNetworkLabelMode="mbps";nativeNetworkLabelModeSince=Date.now();
+  nativeCandidateLevel="";nativeCandidateCount=0;nativeStableLevel="unknown";nativeStableSince=0;
   updateNativeFullscreenNetwork();
   networkDisplayTimer=setInterval(updateNativeFullscreenNetwork,1000);
  }
@@ -289,6 +308,17 @@
    window.playTVStream(url,name||"TV Channel",idx,0,true,false);
   }
  };
+ function nativeStreamKind(source,channel){
+  const detected=typeof jonStreamKind==="function"?jonStreamKind(source):"media";
+  if(detected!=="media")return detected;
+  // Honor any explicit HLS declaration, regardless of which metadata field carries it.
+  const declared=[channel&&channel.format,channel&&channel.streamFormat,channel&&channel.mediaFormat,channel&&channel.protocol,channel&&channel.type,channel&&channel.mimeType,channel&&channel.contentType]
+   .map(value=>String(value||"").trim().toLowerCase());
+  if(declared.some(value=>/^(hls|m3u8|application\/(x-mpegurl|vnd\.apple\.mpegurl))$/.test(value)))return "hls";
+  if(declared.some(value=>/^(dash|mpd|application\/dash\+xml)$/.test(value)))return "dash";
+  // Unknown extensionless streams are probed natively from their HTTP response.
+  return detected;
+ }
  function openNativeForCurrentChannel(){
   if(!fullscreen||!currentTV||typeof bridge.open!=="function")return false;
   nativeWebViewFallback=false;
@@ -300,7 +330,7 @@
    for(const raw of ordered){
     let url=String(raw||"").trim();
     if(!url)continue;
-    let kind=typeof jonStreamKind==="function"?jonStreamKind(url):"media";
+    let kind=nativeStreamKind(url,currentTV);
     const gateway=typeof jonGatewayForChannel==="function"?jonGatewayForChannel({...currentTV,url},kind):"";
     if(gateway&&gateway!==url){
      const originalKind=kind;
@@ -318,7 +348,7 @@
       else if(/\.webm$/.test(pathname))mimeType="video/webm";
      }catch(_){}
     }
-    if(!mimeType)continue;
+    // Keep unknown extensionless URLs: Native Media3 probes their response before selecting a source type.
     try{
      const parsed=new URL(url);
      if(parsed.protocol!=="https:"||!parsed.hostname||parsed.username||parsed.password)continue;
@@ -339,8 +369,18 @@
    if(window.__jonNativeBypassOnce){window.__jonNativeBypassOnce=false;return originalPlayTV.apply(this,arguments);}
    const keepFullscreen=fullscreen;
    const keepPaused=keepFullscreen?(active?nativeUserPaused:nativeStartPaused):false;
-   if(active){bridge.stop();window.__jonNativePlaybackStopped(keepFullscreen);}
-   if(keepFullscreen){nativeStartPaused=keepPaused;suppressWebViewPlayback();}
+   if(keepFullscreen){
+    // Always invalidate the previous Media3 request before handing off a channel.
+    // The JS "active" flag can briefly lag Android while a previous open/probe is queued.
+    // Stopping unconditionally prevents the old channel audio/video surviving that gap.
+    try{bridge.stop();}catch(_){}
+    window.__jonNativePlaybackStopped(true);
+    nativeStartPaused=keepPaused;
+    suppressWebViewPlayback();
+   }else if(active){
+    try{bridge.stop();}catch(_){}
+    window.__jonNativePlaybackStopped(false);
+   }
    window.__jonForceWebViewTV=!keepFullscreen;
    const result=originalPlayTV.apply(this,arguments);
    if(keepFullscreen){
