@@ -330,10 +330,11 @@ final class NativeInlinePlayer {
                 return "application/x-mpegURL";
             }
             if (type.equals("application/dash+xml")) return "application/dash+xml";
-            if (type.startsWith("video/mp4")) return "video/mp4";
-            if (type.equals("video/webm")) return "video/webm";
-            if (type.equals("video/mp2t")) return "video/mp2t";
 
+            // Inspect the response signature before trusting generic media MIME types.
+            // Some extensionless HLS endpoints incorrectly label their playlist as
+            // video/mp2t (or another video type); classifying by header first makes
+            // Next/Previous fail even though the response body is a valid #EXTM3U playlist.
             InputStream input = connection.getInputStream();
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             byte[] buffer = new byte[1024];
@@ -345,15 +346,19 @@ final class NativeInlinePlayer {
             }
             String body = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
             String trimmed = body.replace("\uFEFF", "").trim();
-            // #EXTM3U is the canonical playlist signature. Some valid extensionless
-            // HLS endpoints omit EXT-X tags in the first response bytes, so do not
-            // require an EXT-X marker before handing the URL to Media3 as HLS.
+            // #EXTM3U is the canonical playlist signature. Do not require EXT-X:
+            // valid playlists can have only the header in the inspected byte range.
             if (trimmed.startsWith("#EXTM3U")) {
                 return "application/x-mpegURL";
             }
             if (trimmed.startsWith("<?xml") || trimmed.startsWith("<MPD")) {
                 if (trimmed.contains("<MPD")) return "application/dash+xml";
             }
+
+            // Only use the generic response header after playlist sniffing.
+            if (type.startsWith("video/mp4")) return "video/mp4";
+            if (type.equals("video/webm")) return "video/webm";
+            if (type.equals("video/mp2t")) return "video/mp2t";
         } catch (Exception ignored) {
         } finally {
             if (connection != null) connection.disconnect();
