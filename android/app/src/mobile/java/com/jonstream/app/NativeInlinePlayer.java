@@ -310,58 +310,64 @@ final class NativeInlinePlayer {
     }
 
     private String probeMimeType(String rawUrl) {
-        HttpURLConnection connection = null;
-        try {
-            connection = (HttpURLConnection) new URL(rawUrl).openConnection();
-            connection.setRequestMethod("GET");
-            connection.setInstanceFollowRedirects(true);
-            connection.setConnectTimeout(8000);
-            connection.setReadTimeout(8000);
-            connection.setRequestProperty("User-Agent", WebSettings.getDefaultUserAgent(context));
-            connection.setRequestProperty("Accept", "application/vnd.apple.mpegurl, application/x-mpegURL, application/dash+xml, video/*, */*");
-            connection.setRequestProperty("Range", "bytes=0-4095");
-            int status = connection.getResponseCode();
-            if (status < 200 || status >= 300) return "";
-            if (!"https".equalsIgnoreCase(connection.getURL().getProtocol())) return "";
-            String contentType = connection.getContentType();
-            String type = contentType == null ? "" : contentType.split(";", 2)[0].trim().toLowerCase(java.util.Locale.US);
-            if (type.equals("application/vnd.apple.mpegurl") || type.equals("application/x-mpegurl")
-                    || type.equals("audio/mpegurl") || type.equals("audio/x-mpegurl")) {
-                return "application/x-mpegURL";
-            }
-            if (type.equals("application/dash+xml")) return "application/dash+xml";
+        // Try a small byte-range request first, then retry as a normal GET.
+        // A number of IPTV/CDN endpoints reject Range requests even though the
+        // same URL serves a valid playlist to a regular media client.
+        for (int attempt = 0; attempt < 2; attempt++) {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(rawUrl).openConnection();
+                connection.setRequestMethod("GET");
+                connection.setInstanceFollowRedirects(true);
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(8000);
+                connection.setRequestProperty("User-Agent", WebSettings.getDefaultUserAgent(context));
+                connection.setRequestProperty("Accept", "application/vnd.apple.mpegurl, application/x-mpegURL, application/dash+xml, video/*, */*");
+                connection.setRequestProperty("Accept-Encoding", "identity");
+                connection.setRequestProperty("Cache-Control", "no-cache");
+                if (attempt == 0) connection.setRequestProperty("Range", "bytes=0-16383");
 
-            // Inspect the response signature before trusting generic media MIME types.
-            // Some extensionless HLS endpoints incorrectly label their playlist as
-            // video/mp2t (or another video type); classifying by header first makes
-            // Next/Previous fail even though the response body is a valid #EXTM3U playlist.
-            InputStream input = connection.getInputStream();
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            byte[] buffer = new byte[1024];
-            int total = 0;
-            int count;
-            while (total < 4096 && (count = input.read(buffer, 0, Math.min(buffer.length, 4096 - total))) != -1) {
-                bytes.write(buffer, 0, count);
-                total += count;
-            }
-            String body = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
-            String trimmed = body.replace("\uFEFF", "").trim();
-            // #EXTM3U is the canonical playlist signature. Do not require EXT-X:
-            // valid playlists can have only the header in the inspected byte range.
-            if (trimmed.startsWith("#EXTM3U")) {
-                return "application/x-mpegURL";
-            }
-            if (trimmed.startsWith("<?xml") || trimmed.startsWith("<MPD")) {
-                if (trimmed.contains("<MPD")) return "application/dash+xml";
-            }
+                int status = connection.getResponseCode();
+                if (status < 200 || status >= 300) continue;
+                if (!"https".equalsIgnoreCase(connection.getURL().getProtocol())) return "";
 
-            // Only use the generic response header after playlist sniffing.
-            if (type.startsWith("video/mp4")) return "video/mp4";
-            if (type.equals("video/webm")) return "video/webm";
-            if (type.equals("video/mp2t")) return "video/mp2t";
-        } catch (Exception ignored) {
-        } finally {
-            if (connection != null) connection.disconnect();
+                String contentType = connection.getContentType();
+                String type = contentType == null ? "" : contentType.split(";", 2)[0].trim().toLowerCase(java.util.Locale.US);
+                if (type.equals("application/vnd.apple.mpegurl") || type.equals("application/x-mpegurl")
+                        || type.equals("audio/mpegurl") || type.equals("audio/x-mpegurl")) {
+                    return "application/x-mpegURL";
+                }
+                if (type.equals("application/dash+xml")) return "application/dash+xml";
+
+                // Inspect the body before generic video MIME types: some providers
+                // incorrectly label extensionless HLS playlists as video/mp2t.
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                try (InputStream input = connection.getInputStream()) {
+                    byte[] buffer = new byte[2048];
+                    int total = 0;
+                    int count;
+                    while (total < 16384 && (count = input.read(buffer, 0, Math.min(buffer.length, 16384 - total))) != -1) {
+                        bytes.write(buffer, 0, count);
+                        total += count;
+                    }
+                }
+                String body = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+                String trimmed = body.replace("\uFEFF", "").trim();
+                if (trimmed.startsWith("#EXTM3U")) return "application/x-mpegURL";
+                if ((trimmed.startsWith("<?xml") || trimmed.startsWith("<MPD")) && trimmed.contains("<MPD")) {
+                    return "application/dash+xml";
+                }
+
+                if (type.startsWith("video/mp4")) return "video/mp4";
+                if (type.equals("video/webm")) return "video/webm";
+                if (type.equals("video/mp2t")) return "video/mp2t";
+                // An unrecognised successful response is not enough to classify
+                // the stream; let the second request try without a Range header.
+            } catch (Exception ignored) {
+                // Retry without Range; some origins only support ordinary GET.
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
         }
         return "";
     }
