@@ -7156,7 +7156,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
    const id=channelLockId(target.channel);
    if(id)unlockedParentalChannelId=id;
    hideGate();
-   originalPlayTVStream(target.channel.url,target.channel.name,target.index);
+   window.playTVStream(target.channel.url,target.channel.name,target.index);
   };
   gate.querySelector("#jonFsParentalUnlock")?.addEventListener("click",unlock);
   input?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();unlock()}});
@@ -7237,7 +7237,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
   const channel=filteredTV[candidateIndex];
   if(!channel)return;
   selectedChannelIndex=candidateIndex;
-  attemptPlay(channel.url,channel.name,candidateIndex);
+  window.playTVStream(channel.url,channel.name,candidateIndex);
  }
  window.nextTV=function(){navigateUnlockedTV(1)};
  window.previousTV=function(){navigateUnlockedTV(-1)};
@@ -7248,7 +7248,7 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
   if(originalStopTV)return originalStopTV();
  };
  window.toggleTVPlay=function(){
-  if(gate&&!gate.hidden){if(pendingChannel)attemptPlay(pendingChannel.channel.url,pendingChannel.channel.name,pendingChannel.index);return;}
+  if(gate&&!gate.hidden){if(pendingChannel)window.playTVStream(pendingChannel.channel.url,pendingChannel.channel.name,pendingChannel.index);return;}
   if(typeof currentTV!=="undefined"&&currentTV){
    const player=document.getElementById("tvPlayer");
    if(player&&!player.paused){tvUserPaused=true;clearTimeout(tvStartupTimer);clearTimeout(tvRetryTimer);tvRetryTimer=null;player.pause();if(typeof tvStatus==="function")tvStatus("⏸ Paused");}
@@ -7256,13 +7256,13 @@ import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/fi
    return;
   }
   const index=selectedChannelIndex>=0?selectedChannelIndex:(typeof currentTVIndex==="number"?currentTVIndex:0);
-  const channel=Array.isArray(filteredTV)?filteredTV[index]:null;if(channel)attemptPlay(channel.url,channel.name,index);
+  const channel=Array.isArray(filteredTV)?filteredTV[index]:null;if(channel)window.playTVStream(channel.url,channel.name,index);
  };
  window.addEventListener("jon-premium-access-changed",()=>{
   if(!pendingChannel||gate.hidden)return;
   if(!isPremiumRestricted(pendingChannel.channel)){
    const target=pendingChannel;
-   attemptPlay(target.channel.url,target.channel.name,target.index);
+   window.playTVStream(target.channel.url,target.channel.name,target.index);
   }
  });
 })();
