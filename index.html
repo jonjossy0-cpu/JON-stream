@@ -2393,7 +2393,7 @@ document.querySelectorAll("[data-logo]").forEach(img=>{
        🔒 DO NOT CHANGE / DELETE
 ===================================================== */
 function jonNormalizeChannelName(value){
- return String(value||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"");
+ return String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"");
 }
 const JON_REMOVED_RADIO_CHANNELS=new Set(["fanafm981","fananational900"]);
 const JON_RADIO_CHANNEL_DISPLAY_NAMES=Object.freeze({
@@ -3385,7 +3385,7 @@ function toggleTheme(){
        🔒 RADIO HAS NO CONNECTION TO THIS
 ===================================================== */
 const JON_REMOVED_TV_CHANNELS=new Set([
- "13gochannelkids","af arinkids".replace(/ /g,""),"afrankids","cinoolatvkids","cartoonchannelkids",
+ "13gochannelkids","afarinkids","afrankids","cinoolatvkids","cartoonchannelkids",
  "75music","vevo80s","vivo80s","vevo90s","vivo90s","mbc2","mbc4",
  "universalactiontv","btvaction","actionhollywoodmovies","sonyonehitsaction",
  "vijutv1000action","action24","yesmoviesaction","plutotvaction","universalaction",
