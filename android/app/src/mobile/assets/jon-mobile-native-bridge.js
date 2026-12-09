@@ -292,18 +292,12 @@
  function nativeStreamKind(source,channel){
   const detected=typeof jonStreamKind==="function"?jonStreamKind(source):"media";
   if(detected!=="media")return detected;
-  // Honor explicit stream metadata when a valid HLS URL has no .m3u8 suffix.
+  // Honor any explicit HLS declaration, regardless of which metadata field carries it.
   const declared=[channel&&channel.format,channel&&channel.streamFormat,channel&&channel.mediaFormat,channel&&channel.protocol,channel&&channel.type,channel&&channel.mimeType,channel&&channel.contentType]
-   .map(value=>String(value||"").trim().toLowerCase()).find(Boolean)||"";
-  if(/^(hls|m3u8|application\/(x-mpegurl|vnd\.apple\.mpegurl))$/.test(declared))return "hls";
-  // JON Stream's fixed extensionless HLS gateway routes (EBS, Sony Movies, Great Christmas).
-  try{
-   const parsed=new URL(String(source||""));
-   const host=parsed.hostname.toLowerCase();
-   const route=parsed.pathname.toLowerCase().replace(/\/+$/,"");
-   if(host==="jon-stream.jonjossy0.workers.dev"&&
-      (/^\/ebs\/[^/]+$/.test(route)||route==="/sony/movies"||route==="/great/christmas"))return "hls";
-  }catch(_){}
+   .map(value=>String(value||"").trim().toLowerCase());
+  if(declared.some(value=>/^(hls|m3u8|application\/(x-mpegurl|vnd\.apple\.mpegurl))$/.test(value)))return "hls";
+  if(declared.some(value=>/^(dash|mpd|application\/dash\+xml)$/.test(value)))return "dash";
+  // Unknown extensionless streams are probed natively from their HTTP response.
   return detected;
  }
  function openNativeForCurrentChannel(){
@@ -335,7 +329,7 @@
       else if(/\.webm$/.test(pathname))mimeType="video/webm";
      }catch(_){}
     }
-    if(!mimeType)continue;
+    // Keep unknown extensionless URLs: Native Media3 probes their response before selecting a source type.
     try{
      const parsed=new URL(url);
      if(parsed.protocol!=="https:"||!parsed.hostname||parsed.username||parsed.password)continue;
