@@ -139,6 +139,8 @@ final class NativeInlinePlayer {
                 safe.put("url", url);
                 safe.put("mimeType", mime);
                 safe.put("mimeProbeDone", item.optBoolean("mimeProbeDone", false));
+                safe.put("mimeTypeGuessed", item.optBoolean("mimeTypeGuessed", false));
+                safe.put("mimeTypeFallbackAttempted", item.optBoolean("mimeTypeFallbackAttempted", false));
                 checked.put(safe);
             }
             playbackRequestId++;
@@ -191,8 +193,15 @@ final class NativeInlinePlayer {
                     JSONObject resolved = sources.optJSONObject(index);
                     if (resolved == null) return;
                     try {
-                        resolved.put("mimeType", detectedMime);
+                        // If an extensionless endpoint does not expose a useful
+                        // Content-Type/body to the probe, try it as HLS first.
+                        // Some IPTV origins only reveal the playlist to Media3's
+                        // normal request path, despite returning an opaque probe response.
+                        boolean guessedHls = detectedMime.isEmpty();
+                        resolved.put("mimeType", guessedHls ? "application/x-mpegURL" : detectedMime);
                         resolved.put("mimeProbeDone", true);
+                        resolved.put("mimeTypeGuessed", guessedHls);
+                        resolved.put("mimeTypeFallbackAttempted", false);
                     } catch (Exception ignored) {}
                     playSource(index);
                 });
@@ -239,6 +248,23 @@ final class NativeInlinePlayer {
                 if (context instanceof MainActivity && !((MainActivity) context).isOnline()) {
                     waitingForNetwork = true;
                     return;
+                }
+                // The probe could not classify this URL, so HLS was attempted
+                // optimistically. If Media3 rejects it, make one clean fallback
+                // to automatic source inference before consuming normal retries
+                // or moving to a backup URL.
+                JSONObject failedItem = sources.optJSONObject(failedSourceIndex);
+                if (failedItem != null
+                        && failedItem.optBoolean("mimeTypeGuessed", false)
+                        && !failedItem.optBoolean("mimeTypeFallbackAttempted", false)) {
+                    try {
+                        failedItem.put("mimeType", "");
+                        failedItem.put("mimeTypeGuessed", false);
+                        failedItem.put("mimeTypeFallbackAttempted", true);
+                        sourceRetryCount = 0;
+                        playSource(failedSourceIndex);
+                        return;
+                    } catch (Exception ignored) {}
                 }
                 if (sourceRetryCount < MAX_SAME_SOURCE_RETRIES) {
                     sourceRetryCount++;
