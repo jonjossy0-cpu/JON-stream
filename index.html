@@ -2663,6 +2663,7 @@ function playCurrent(){
  radioAdvancedPlaybackRequested=true;
  radioAdvancedRetryExhausted=false;
  radioAdvancedRetryAttempts=0;
+ startRadioAdvancedMonitoring();
  if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.resumeRadio==="function"){
   if(window.JONNativePlayer.resumeRadio())return;
  }
@@ -2675,6 +2676,9 @@ function playCurrent(){
 
 function pauseRadio(){
  radioAdvancedPlaybackRequested=false;
+ clearTimeout(radioAdvancedRetryTimer);
+ radioAdvancedRetryTimer=null;
+ clearTimeout(reconnectTimer);
  if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.pauseRadio==="function"){
   window.JONNativePlayer.pauseRadio();
   window.__jonNativeRadioPlaying=false;
@@ -2909,7 +2913,7 @@ function recoverRadioAdvanced(){
  setRadioAdvancedStatus("🔄 Reconnecting in "+Math.round(delay/1000)+"s...");
  radioAdvancedRetryTimer=setTimeout(()=>{
   radioAdvancedRetryTimer=null;
-  if(!currentStation)return;
+  if(!currentStation||!radioAdvancedPlaybackRequested)return;
   try{
    const p=loadRadioCurrentSource();
    if(p&&p.catch)p.catch(error=>{
@@ -2946,6 +2950,7 @@ function recoverRadioOnNetworkChange(){
  radioAdvancedRetryTimer=null;
  setRadioAdvancedStatus("📶 Network changed — recovering...");
  radioAdvancedRetryAttempts=0;
+ radioAdvancedRetryExhausted=false;
  try{
   const p=loadRadioCurrentSource();
   if(p&&p.catch)p.catch(()=>recoverRadioAdvanced());
