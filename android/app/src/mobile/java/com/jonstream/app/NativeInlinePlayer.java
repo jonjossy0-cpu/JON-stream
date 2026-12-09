@@ -44,6 +44,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /** Mobile-only inline Media3 surface. The WebView remains above it for JON UI controls. */
 final class NativeInlinePlayer {
@@ -75,7 +76,9 @@ final class NativeInlinePlayer {
     private int sourceRetryCount;
     private int retryCount;
     private boolean waitingForNetwork;
-    private final ExecutorService mimeProbeExecutor = Executors.newSingleThreadExecutor();
+    // Allow a new channel's probe to start immediately even if an older CDN probe is slow.
+    private final ExecutorService mimeProbeExecutor = Executors.newFixedThreadPool(3);
+    private Future<?> pendingMimeProbe;
     private int playbackRequestId;
 
     NativeInlinePlayer(Context context) {
@@ -139,6 +142,7 @@ final class NativeInlinePlayer {
                 checked.put(safe);
             }
             playbackRequestId++;
+            if (pendingMimeProbe != null) { pendingMimeProbe.cancel(true); pendingMimeProbe = null; }
             retryHandler.removeCallbacksAndMessages(null);
             pendingRetry = null;
             sourceRetryCount = 0;
@@ -179,10 +183,11 @@ final class NativeInlinePlayer {
         if (item != null && mime.isEmpty() && !item.optBoolean("mimeProbeDone", false)) {
             final int requestId = playbackRequestId;
             releasePlayer();
-            mimeProbeExecutor.execute(() -> {
+            pendingMimeProbe = mimeProbeExecutor.submit(() -> {
                 String detectedMime = probeMimeType(uri.toString());
                 retryHandler.post(() -> {
                     if (requestId != playbackRequestId || sourceIndex != index) return;
+                    pendingMimeProbe = null;
                     JSONObject resolved = sources.optJSONObject(index);
                     if (resolved == null) return;
                     try {
@@ -369,7 +374,7 @@ final class NativeInlinePlayer {
     void play() { userPaused = false; if (player != null) player.play(); }
     void pause() { userPaused = true; if (player != null) player.pause(); }
     void togglePlay() { if (player == null) return; if (player.isPlaying()) pause(); else play(); }
-    void stop() { playbackRequestId++; userPaused = true; releasePlayer(); container.setVisibility(View.GONE); }
+    void stop() { playbackRequestId++; if (pendingMimeProbe != null) { pendingMimeProbe.cancel(true); pendingMimeProbe = null; } userPaused = true; releasePlayer(); container.setVisibility(View.GONE); }
     void mute(boolean value) {
         muted = value;
         if (!muted && volume <= 0f) volume = lastAudibleVolume;
@@ -569,7 +574,7 @@ final class NativeInlinePlayer {
         player.setTrackSelectionParameters(parameters.build());
     }
 
-    void release() { playbackRequestId++; mimeProbeExecutor.shutdownNow(); releasePlayer(); }
+    void release() { playbackRequestId++; if (pendingMimeProbe != null) { pendingMimeProbe.cancel(true); pendingMimeProbe = null; } mimeProbeExecutor.shutdownNow(); releasePlayer(); }
     private void releasePlayer() {
         waitingForNetwork = false;
         if (pendingRetry != null) {
