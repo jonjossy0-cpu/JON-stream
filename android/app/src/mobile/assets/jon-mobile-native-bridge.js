@@ -20,6 +20,19 @@
  }
  const originalFullscreenNetworkUpdate=window.updateTVFullscreenNetwork;
  let nativeNetworkDisplay={level:"unknown",mbpsLabel:"— Mbps",qualityLabel:"Checking",detail:"Waiting for active Native Media3 measurements"};
+ let nativeNetworkLabelMode="mbps",nativeNetworkLabelModeSince=Date.now();
+ let nativeStableLevel="unknown",nativeCandidateLevel="",nativeCandidateCount=0,nativeStableSince=0;
+ function stabilizeNativeNetworkLevel(level){
+  const now=Date.now();
+  if(level==="unknown")return nativeStableLevel;
+  if(level===nativeStableLevel){nativeCandidateLevel="";nativeCandidateCount=0;return nativeStableLevel;}
+  if(level!==nativeCandidateLevel){nativeCandidateLevel=level;nativeCandidateCount=1;return nativeStableLevel;}
+  nativeCandidateCount++;
+  if(nativeCandidateCount>=2&&(nativeStableSince===0||now-nativeStableSince>=4000)){
+   nativeStableLevel=level;nativeStableSince=now;nativeCandidateLevel="";nativeCandidateCount=0;
+  }
+  return nativeStableLevel;
+ }
  function updateNativeFullscreenNetwork(){
   // Keep measuring while the fullscreen session survives a channel switch.
   // Native Media3 may briefly be inactive while the next channel is opening.
@@ -58,13 +71,17 @@
       else if(buffer<8||(ratio!==null&&ratio<2)||estimate<6){level="good";quality="Good"}
       else{level="very-good";quality="Very Good"}
       const source=mediaEstimate>0?"Media3 throughput":"Android network estimate";
-      nativeNetworkDisplay={level,mbpsLabel:(mediaEstimate>0?"":"~")+estimate.toFixed(1)+" Mbps",qualityLabel:quality,detail:source+" • "+(required>0?"video bitrate "+required.toFixed(2)+" Mbps • ":"")+buffer.toFixed(1)+"s buffered"};
+      const stableLevel=stabilizeNativeNetworkLevel(level);
+      const stableQuality=stableLevel==="bad"?"Bad":stableLevel==="weak"?"Weak":stableLevel==="good"?"Good":stableLevel==="very-good"?"Very Good":"Checking";
+      nativeNetworkDisplay={level:stableLevel,mbpsLabel:(mediaEstimate>0?"":"~")+estimate.toFixed(1)+" Mbps",qualityLabel:stableQuality,detail:source+" • "+(required>0?"video bitrate "+required.toFixed(2)+" Mbps • ":"")+buffer.toFixed(1)+"s buffered"};
      }else{
       nativeNetworkDisplay={level:buffer<1.5?"bad":"unknown",mbpsLabel:"Measuring…",qualityLabel:buffer<1.5?"Bad":"Checking",detail:"Native Media3 is playing; waiting for its first bandwidth estimate"};
      }
     }
    }
-   const showMbps=(Math.floor(Date.now()/1000)%2)===0;
+   const now=Date.now();
+   if(now-nativeNetworkLabelModeSince>=4000){nativeNetworkLabelMode=nativeNetworkLabelMode==="mbps"?"quality":"mbps";nativeNetworkLabelModeSince=now;}
+   const showMbps=nativeNetworkLabelMode==="mbps";
    badge.dataset.level=nativeNetworkDisplay.level;
    badge.title="TV stream bandwidth: "+nativeNetworkDisplay.detail;
    badge.setAttribute("aria-label","TV stream bandwidth: "+nativeNetworkDisplay.detail);
@@ -143,6 +160,8 @@
  }
  function startNativeNetworkDisplay(){
   if(networkDisplayTimer!==null)clearInterval(networkDisplayTimer);
+  nativeNetworkLabelMode="mbps";nativeNetworkLabelModeSince=Date.now();
+  nativeCandidateLevel="";nativeCandidateCount=0;nativeStableLevel="unknown";nativeStableSince=0;
   updateNativeFullscreenNetwork();
   networkDisplayTimer=setInterval(updateNativeFullscreenNetwork,1000);
  }
