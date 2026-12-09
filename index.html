@@ -2037,7 +2037,7 @@ img.jon-ad-media{
   <img data-logo class="featured-logo" alt="JON FM">
   <div>
    <div class="featured-title">⭐ FEATURED</div>
-   <div class="featured-name">JON FM ETHIOPIA</div>
+   <div class="featured-name">𝐉𝐎𝐍 𝐅𝐌 𝐄𝐓𝐇𝐈𝐎𝐏𝐈𝐀 🇪🇹</div>
   </div>
  </div>
  <p>🔴 Live Ethiopian Digital Radio</p>
@@ -2373,7 +2373,7 @@ img.jon-ad-media{
  <br><br>
  🇪🇹 Ethiopian Radio & TV
  <br><br>
- <strong>JON FM ETHIOPIA</strong>
+ <strong>𝐉𝐎𝐍 𝐅𝐌 𝐄𝐓𝐇𝐈𝐎𝐏𝐈𝐀 🇪🇹</strong>
 </div>
 
 </div>
@@ -2392,6 +2392,30 @@ document.querySelectorAll("[data-logo]").forEach(img=>{
                     RADIO LINKS
        🔒 DO NOT CHANGE / DELETE
 ===================================================== */
+function jonNormalizeChannelName(value){
+ return String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"");
+}
+const JON_REMOVED_RADIO_CHANNELS=new Set(["fanafm981","fananational900"]);
+const JON_RADIO_CHANNEL_DISPLAY_NAMES=Object.freeze({
+ "jonfmethiopia":"𝐉𝐎𝐍 𝐅𝐌 𝐄𝐓𝐇𝐈𝐎𝐏𝐈𝐀 🇪🇹",
+ "ethiofm1078":"𝐄𝐭𝐡𝐢𝐨 𝐅𝐌 𝟏𝟎𝟕.𝟖 🇪🇹",
+ "tireta976fm":"𝐓𝐢𝐫𝐞𝐭𝐚 𝟗𝟕.𝟔 𝐅𝐌 🇪🇹",
+ "shgerfm1021":"𝐒𝐡𝐞𝐠𝐞𝐫 𝐅𝐌 𝟏𝟎𝟐.𝟏 🇪🇹",
+ "shegerfm1021":"𝐒𝐡𝐞𝐠𝐞𝐫 𝐅𝐌 𝟏𝟎𝟐.𝟏 🇪🇹",
+ "aradafm951":"𝐀𝐫𝐚𝐝𝐚 𝐅𝐌 𝟗𝟓.𝟏 🇪🇹",
+ "fmadiss971":"𝐅𝐌 𝐀𝐝𝐝𝐢𝐬 𝟗𝟕.𝟏 🇪🇹",
+ "fmaddis971":"𝐅𝐌 𝐀𝐝𝐝𝐢𝐬 𝟗𝟕.𝟏 🇪🇹",
+ "1047ebcfm":"𝟏𝟎𝟒.𝟕 𝐄𝐁𝐂 𝐅𝐌 🇪🇹",
+ "bisratfm1011":"𝐁𝐢𝐬𝐫𝐚𝐭 𝐅𝐌 𝟏𝟎𝟏.𝟏 🇪🇹",
+ "awashfm907":"𝐀𝐰𝐚𝐬𝐡 𝐅𝐌 𝟗𝟎.𝟕 🇪🇹",
+ "amnradio963":"𝐀𝐦𝐧 𝐑𝐚𝐝𝐢𝐨 𝟗𝟔.𝟑 🇪🇹",
+ "amhararadio1035":"𝐀𝐦𝐡𝐚𝐫𝐚 𝐑𝐚𝐝𝐢𝐨 𝟏𝟎𝟑.𝟓 🇪🇹",
+ "obnradio923":"𝐎𝐁𝐍 𝐑𝐚𝐝𝐢𝐨 𝟗𝟐.𝟑 🇪🇹",
+ "deutschewelleamharic":"𝐃𝐞𝐮𝐭𝐬𝐜𝐡𝐞 𝐖𝐞𝐥𝐥𝐞 (𝐃𝐖) 𝐀𝐦𝐡𝐚𝐫𝐢𝐜 🇩🇪",
+ "ahaduradio943":"𝐀𝐡𝐚𝐝𝐮 𝐑𝐚𝐝𝐢𝐨 𝟗𝟒.𝟑 🇪🇹",
+ "ebcnationalradio931":"𝐄𝐁𝐂 𝐍𝐚𝐭𝐢𝐨𝐧𝐚𝐥 𝐑𝐚𝐝𝐢𝐨 𝟗𝟑.𝟏 🇪🇹"
+});
+
 let stations=[
 {
  name:"JON FM ETHIOPIA",
@@ -2463,6 +2487,10 @@ let stations=[
  url:"https://stream-284.surfernetwork.com/ad402tap7yzuv?zt=eyJhbGciOiJIUzI1NiJ9.eyJzdHJlYW0iOiJhZDQwMnRhcDd5enV2IiwiaG9zdCI6InN0cmVhbS0yODQuc3VyZmVybmV0d29yay5jb20iLCJydHRsIjo1LCJqdGkiOiJFYzhFMkRzZFJBcUozNFI4VmN2T0hRIiwiaWF0IjoxNzg2Mjc4OTkzLCJleHAiOjE3ODYyNzkwNTN9.lK8dJjXM2HMZUJi43-O6Q52kxqOpcsWhEe3pwZmqEo4"
 }
 ];
+stations=stations
+ .filter(station=>!JON_REMOVED_RADIO_CHANNELS.has(jonNormalizeChannelName(station.name)))
+ .map(station=>({...station,name:JON_RADIO_CHANNEL_DISPLAY_NAMES[jonNormalizeChannelName(station.name)]||station.name}));
+
 
 /* =====================================================
                          RADIO
@@ -2556,7 +2584,9 @@ function loadRadioCurrentSource(){
    });
    player.on(Hls.Events.MANIFEST_PARSED,()=>{
     if(!currentStation||currentStation.url!==url||radioPremiumHls!==player)return;
-    radioPlayer.play().catch(()=>setRadioAdvancedStatus("▶ Tap PLAY"));
+    radioPlayer.play().catch(error=>{
+     if(!handleRadioPlaybackRejection(error))setRadioAdvancedStatus("▶ Tap PLAY");
+    });
    });
    player.on(Hls.Events.ERROR,(_event,data)=>{
     if(data&&data.fatal&&radioPremiumHls===player){
@@ -2600,9 +2630,10 @@ async function selectStation(index){
   radioStatus.innerHTML="🔒 Premium access required";
   return;
  }
- clearTimeout(radioAdvancedRetryTimer);
- radioAdvancedRetryTimer=null;
+ clearRadioAdvancedTimers();
  radioAdvancedRetryAttempts=0;
+ radioAdvancedPlaybackRequested=true;
+ radioAdvancedRetryExhausted=false;
  currentStation=requestedStation;
  renderRadioStationIdentity(currentStation);
  const perfKey=String(currentStation.name||"Radio")+"|"+String(currentStation.url||"");
@@ -2615,10 +2646,12 @@ async function selectStation(index){
  reconnectAttempts=0;
 
  const initialPlayback=loadRadioCurrentSource();
+ startRadioAdvancedMonitoring();
  if(initialPlayback&&initialPlayback.then)initialPlayback.then(()=>{
-  radioStatus.innerHTML="🟢 Connected";
- }).catch(()=>{
-  radioStatus.innerHTML="▶ Tap PLAY";
+  if(currentStation===requestedStation)radioStatus.innerHTML="🟢 Connected";
+ }).catch(error=>{
+  if(currentStation!==requestedStation)return;
+  if(!handleRadioPlaybackRejection(error))radioStatus.innerHTML="▶ Tap PLAY";
  });
 }
 
@@ -2627,17 +2660,25 @@ function playCurrent(){
   selectStation(0);
   return;
  }
+ radioAdvancedPlaybackRequested=true;
+ radioAdvancedRetryExhausted=false;
+ radioAdvancedRetryAttempts=0;
+ startRadioAdvancedMonitoring();
  if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.resumeRadio==="function"){
   if(window.JONNativePlayer.resumeRadio())return;
  }
  radioPlayer.play().then(()=>{
   radioStatus.innerHTML="🟢 Connected";
- }).catch(()=>{
-  radioStatus.innerHTML="▶ Tap PLAY";
+ }).catch(error=>{
+  if(!handleRadioPlaybackRejection(error))radioStatus.innerHTML="▶ Tap PLAY";
  });
 }
 
 function pauseRadio(){
+ radioAdvancedPlaybackRequested=false;
+ clearTimeout(radioAdvancedRetryTimer);
+ radioAdvancedRetryTimer=null;
+ clearTimeout(reconnectTimer);
  if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.pauseRadio==="function"){
   window.JONNativePlayer.pauseRadio();
   window.__jonNativeRadioPlaying=false;
@@ -2649,6 +2690,7 @@ function pauseRadio(){
 }
 
 function stopRadio(){
+ radioAdvancedPlaybackRequested=false;
  clearTimeout(reconnectTimer);
  if(radioPremiumHls){try{radioPremiumHls.destroy()}catch(_){}radioPremiumHls=null}
  if(window.__jonNativeRadioActive&&window.JONNativePlayer&&typeof window.JONNativePlayer.stopRadio==="function"){
@@ -2746,6 +2788,8 @@ let radioAdvancedRetryTimer=null;
 let radioAdvancedStallTimer=null;
 let radioAdvancedDiagnosticsTimer=null;
 let radioAdvancedRetryAttempts=0;
+let radioAdvancedPlaybackRequested=false;
+let radioAdvancedRetryExhausted=false;
 let radioPerfStationKey="",radioPerfStartedAt=0,radioPerfFirstPlayingAt=0,radioPerfBufferCount=0,radioPerfBufferingStartedAt=0,radioPerfBufferingMs=0;
 function resetRadioPerformance(key){
  radioPerfStationKey=key;radioPerfStartedAt=key?Date.now():0;radioPerfFirstPlayingAt=0;radioPerfBufferCount=0;radioPerfBufferingStartedAt=0;radioPerfBufferingMs=0;
@@ -2762,7 +2806,7 @@ let radioAdvancedLastTime=0;
 let radioAdvancedLastTimeAt=Date.now();
 const RADIO_RETRY_DELAYS=[10000,15000,20000,30000];
 const RADIO_MAX_RETRIES=8;
-const RADIO_STALL_LIMIT=15000;
+const RADIO_STALL_LIMIT=18000;
 
 function radioDiag(id,value){
  const e=document.getElementById(id);
@@ -2809,6 +2853,16 @@ function setRadioAdvancedStatus(text){
  if(typeof radioStatus!=="undefined"&&radioStatus)radioStatus.innerHTML=text;
  radioDiag("radioDiagConnection",text.replace(/<[^>]*>/g,""));
 }
+function handleRadioPlaybackRejection(error){
+ if(error&&error.name==="NotAllowedError"){
+  radioAdvancedPlaybackRequested=false;
+  clearInterval(radioAdvancedStallTimer);
+  radioAdvancedStallTimer=null;
+  setRadioAdvancedStatus("▶ Tap PLAY");
+  return true;
+ }
+ return false;
+}
 function clearRadioAdvancedTimers(){
  clearTimeout(radioAdvancedRetryTimer);
  clearInterval(radioAdvancedDiagnosticsTimer);
@@ -2825,17 +2879,17 @@ function startRadioAdvancedMonitoring(){
  radioAdvancedDiagnosticsTimer=setInterval(updateRadioDiagnostics,1000);
  if(window.__jonNativeRadioActive)return;
  radioAdvancedStallTimer=setInterval(()=>{
-  if(!currentStation||radioPlayer.paused)return;
+  if(!currentStation||!radioAdvancedPlaybackRequested||radioAdvancedRetryExhausted)return;
   const now=radioPlayer.currentTime||0;
-  if(now!==radioAdvancedLastTime){
+  if(now>radioAdvancedLastTime+0.05){
    radioAdvancedLastTime=now;
    radioAdvancedLastTimeAt=Date.now();
    return;
   }
-  if(Date.now()-radioAdvancedLastTimeAt>RADIO_STALL_LIMIT){
-   setRadioAdvancedStatus("⏳ Stalled — recovering...");
-   recoverRadioAdvanced();
+  if(Date.now()-radioAdvancedLastTimeAt>=RADIO_STALL_LIMIT){
    radioAdvancedLastTimeAt=Date.now();
+   setRadioAdvancedStatus("⏳ Playback stalled — recovering...");
+   recoverRadioAdvanced();
   }
  },3000);
 }
@@ -2847,10 +2901,10 @@ function getRadioRetryDelay(){
 }
 function recoverRadioAdvanced(){
  // Keep stalled/error events from repeatedly resetting or overlapping the retry timer.
- if(!currentStation||radioAdvancedRetryTimer)return;
+ if(!currentStation||!radioAdvancedPlaybackRequested||radioAdvancedRetryExhausted||radioAdvancedRetryTimer)return;
  if(radioAdvancedRetryAttempts>=RADIO_MAX_RETRIES){
-  radioAdvancedRetryAttempts=0;
-  setRadioAdvancedStatus("⚠️ Stream unavailable — retry protection active");
+  radioAdvancedRetryExhausted=true;
+  setRadioAdvancedStatus("⚠️ Stream unavailable — press PLAY to retry");
   return;
  }
  const delay=getRadioRetryDelay();
@@ -2859,10 +2913,12 @@ function recoverRadioAdvanced(){
  setRadioAdvancedStatus("🔄 Reconnecting in "+Math.round(delay/1000)+"s...");
  radioAdvancedRetryTimer=setTimeout(()=>{
   radioAdvancedRetryTimer=null;
-  if(!currentStation)return;
+  if(!currentStation||!radioAdvancedPlaybackRequested)return;
   try{
    const p=loadRadioCurrentSource();
-   if(p&&p.catch)p.catch(()=>recoverRadioAdvanced());
+   if(p&&p.catch)p.catch(error=>{
+    if(!handleRadioPlaybackRejection(error))recoverRadioAdvanced();
+   });
   }catch(_){recoverRadioAdvanced()}
  },delay);
 }
@@ -2870,6 +2926,7 @@ function setRadioAdvancedMode(mode){
  clearTimeout(radioAdvancedRetryTimer);
  radioAdvancedRetryTimer=null;
  radioAdvancedRetryAttempts=0;
+ radioAdvancedRetryExhausted=false;
  radioAdvancedMode=mode;
  if(currentStation){
   setRadioAdvancedStatus("🔄 Applying playback mode...");
@@ -2888,11 +2945,12 @@ function resetRadioAdvancedRecovery(){
  if(currentStation)startRadioAdvancedMonitoring();
 }
 function recoverRadioOnNetworkChange(){
- if(!currentStation)return;
+ if(!currentStation||!radioAdvancedPlaybackRequested)return;
  clearTimeout(radioAdvancedRetryTimer);
  radioAdvancedRetryTimer=null;
  setRadioAdvancedStatus("📶 Network changed — recovering...");
  radioAdvancedRetryAttempts=0;
+ radioAdvancedRetryExhausted=false;
  try{
   const p=loadRadioCurrentSource();
   if(p&&p.catch)p.catch(()=>recoverRadioAdvanced());
@@ -2904,6 +2962,7 @@ radioPlayer.addEventListener("playing",()=>{
  clearTimeout(radioAdvancedRetryTimer);
  radioAdvancedRetryTimer=null;
  radioAdvancedRetryAttempts=0;
+ radioAdvancedRetryExhausted=false;
  if(radioPerfStartedAt&&!radioPerfFirstPlayingAt)radioPerfFirstPlayingAt=Date.now();
  if(radioPerfBufferingStartedAt){radioPerfBufferingMs+=Date.now()-radioPerfBufferingStartedAt;radioPerfBufferingStartedAt=0}
  updateRadioPerformance();
@@ -2914,7 +2973,7 @@ radioPlayer.addEventListener("playing",()=>{
 });
 radioPlayer.addEventListener("waiting",()=>{
  if(currentStation){
-  if(radioPerfFirstPlayingAt&&!radioPerfBufferingStartedAt){radioPerfBufferingStartedAt=Date.now();radioPerfBufferCount++}
+  if(!radioPerfBufferingStartedAt){radioPerfBufferingStartedAt=Date.now();radioPerfBufferCount++}
   updateRadioPerformance();
   setRadioAdvancedStatus("⏳ Buffering...");
  }
@@ -2931,10 +2990,6 @@ radioPlayer.addEventListener("error",()=>{
   recoverRadioAdvanced();
  }
 });
-radioPlayer.addEventListener("progress",()=>{
- radioAdvancedLastTimeAt=Date.now();
-});
-
 const radioNetworkConnection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
 if(radioNetworkConnection&&radioNetworkConnection.addEventListener){
  radioNetworkConnection.addEventListener("change",recoverRadioOnNetworkChange);
@@ -2943,6 +2998,7 @@ window.addEventListener("online",()=>{updateTVFullscreenNetwork();
  if(currentStation){
   setRadioAdvancedStatus("📶 Online — reconnecting...");
   radioAdvancedRetryAttempts=0;
+  radioAdvancedRetryExhausted=false;
   recoverRadioOnNetworkChange();
  }
 });
@@ -3203,14 +3259,8 @@ function jonEthiopianHoliday(date){
  try{
   const islamic=jonCalendarParts(date,"Africa/Addis_Ababa","islamic-umalqura","en");
   const islamicDays={
-   "9-1":["ረመዳን ይጀምራል • Ramadan begins","🌙"],
-   "9-27":["ለይለተል ቀድር • Laylat al-Qadr","🌙"],
    "10-1":["ዒድ አልፈጥር • Eid al-Fitr","☪️"],
-   "12-8":["ሐጅ • Hajj begins","🕋"],
-   "12-9":["የዓረፋ ቀን • Day of Arafah","🕋"],
    "12-10":["ዒድ አልአድሃ • Eid al-Adha","☪️"],
-   "1-1":["እስላማዊ አዲስ ዓመት • Islamic New Year","🌙"],
-   "1-10":["ዓሹራ • Ashura","☪️"],
    "3-12":["መውሊድ • Mawlid al-Nabi","☪️"]
   };
   const islamicEvent=islamicDays[islamic.month+"-"+islamic.day];
@@ -3362,6 +3412,40 @@ function toggleTheme(){
                     TV PLAYLIST
        🔒 RADIO HAS NO CONNECTION TO THIS
 ===================================================== */
+const JON_REMOVED_TV_CHANNELS=new Set([
+ "13gochannelkids","afarinkids","afrankids","cinoolatvkids","cartoonchannelkids",
+ "75music","vevo80s","vivo80s","vevo90s","vivo90s","mbc2","mbc4",
+ "universalactiontv","btvaction","actionhollywoodmovies","sonyonehitsaction",
+ "vijutv1000action","action24","yesmoviesaction","plutotvaction","universalaction",
+ "rockaction","sonyoneactionhitsuk","tv4","4utv","tv5mondefbs","tv5mondeinfo"
+]);
+const JON_TV_CHANNEL_DISPLAY_NAMES=Object.freeze({
+ "bbcnews":"𝐁𝐁𝐂 𝐍𝐞𝐰𝐬 🇬🇧",
+ "dwnews":"𝐃𝐖 𝐍𝐞𝐰𝐬 🇩🇪",
+ "france24news":"𝐅𝐫𝐚𝐧𝐜𝐞 𝟐𝟒 𝐍𝐞𝐰𝐬 🇫🇷",
+ "aljazeeranews":"𝐀𝐥 𝐉𝐚𝐳𝐞𝐞𝐫𝐚 𝐍𝐞𝐰𝐬 🇶🇦",
+ "abcnews":"𝐀𝐁𝐂 𝐍𝐞𝐰𝐬 🇺🇸",
+ "euronews":"𝐄𝐮𝐫𝐨𝐧𝐞𝐰𝐬 🇪🇺",
+ "moonbugkids":"𝐌𝐨𝐨𝐧𝐛𝐮𝐠 𝐊𝐢𝐝𝐬 🇺🇸",
+ "brattv":"𝐁𝐫𝐚𝐭 𝐓𝐕 🇺🇸",
+ "kidsflex":"𝐊𝐢𝐝𝐬 𝐅𝐥𝐞𝐱 🇺🇸",
+ "3abnkidsnetwork":"𝟑𝐀𝐁𝐍 𝐊𝐢𝐝𝐬 𝐍𝐞𝐭𝐰𝐨𝐫𝐤 🇺🇸",
+ "balapantvkids":"𝐁𝐚𝐥𝐚𝐩𝐚𝐧 𝐓𝐕 𝐊𝐢𝐝𝐬 🇰🇿",
+ "vevopopmusictv":"𝐕𝐞𝐯𝐨 𝐏𝐨𝐩 𝐌𝐮𝐬𝐢𝐜 𝐓𝐕 🇺🇸",
+ "vevopopraprb":"𝐕𝐞𝐯𝐨 𝐏𝐨𝐩 𝐑𝐚𝐩 & 𝐑&𝐁 🇺🇸",
+ "traceurbanmusic":"𝐓𝐫𝐚𝐜𝐞 𝐔𝐫𝐛𝐚𝐧 𝐌𝐮𝐬𝐢𝐜 🇫🇷",
+ "stingraypopmusic":"𝐒𝐭𝐢𝐧𝐠𝐫𝐚𝐲 𝐏𝐨𝐩 𝐌𝐮𝐬𝐢𝐜 𝐓𝐕 🇨🇦",
+ "afrobeats":"𝐀𝐟𝐫𝐨𝐛𝐞𝐚𝐭𝐬 🌐",
+ "fifatv":"𝐅𝐈𝐅𝐀 𝐓𝐕 🇨🇭",
+ "africa24sport":"𝐀𝐟𝐫𝐢𝐜𝐚 𝟐𝟒 𝐒𝐩𝐨𝐫𝐭 🌐",
+ "fifaenglish":"𝐅𝐈𝐅𝐀+ 𝐄𝐧𝐠𝐥𝐢𝐬𝐡 🇨🇭",
+ "as3sporttv":"𝐀𝐒𝟑 𝐒𝐩𝐨𝐫𝐭 𝐓𝐕 🌐",
+ "atglive":"𝐀𝐓𝐆 𝐋𝐢𝐯𝐞 🌐",
+ "tv5mondeeurope":"𝐓𝐕𝟓𝐌𝐎𝐍𝐃𝐄 𝐄𝐮𝐫𝐨𝐩𝐞 🇫🇷",
+ "tv5mondeafrica":"𝐓𝐕𝟓𝐌𝐎𝐍𝐃𝐄 𝐀𝐟𝐫𝐢𝐜𝐚 🇫🇷",
+ "tv5mondechefs":"𝐓𝐕𝟓𝐌𝐎𝐍𝐃𝐄 𝐂𝐡𝐞𝐟 🇫🇷"
+});
+
 const USER_TV_CHANNELS=[
  {name:"BBC News",logo:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRmWNqvf0npzVSw5rztYO5AMv6qgYKlc2qKmf-N14u_UurGXUyZ19IyxHaq&s=10",country:"International",group:"News",id:"",url:"https://vs-hls-push-ww-live.akamaized.net/x=4/i=urn:bbc:pips:service:bbc_news_channel_hd/pc_hd_abr_v2.m3u8"},
  {name:"DW News",logo:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRLy8eaVCD-RTne0gaA1rXdwIK66qKr_XOJdaEr2ed7xOBpGAJyep_Fia0&s=10",country:"International",group:"News",id:"",url:"https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8"},
@@ -3413,7 +3497,9 @@ const USER_TV_CHANNELS=[
  {name:"TV5MONDE Info",logo:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSB9w99pjM4C9RkmE9uo1KDnTbmymL5HtK8G6zp_Ofi2yP8evCKIweMQlo&s=10",country:"International",group:"News",id:"",url:"https://ott.tv5monde.com/Content/HLS/Live/channel(info)/index.m3u8"},
  {name:"TV5MONDE Africa",logo:"https://cdn.aptoide.com/imgs/7/5/0/75033f359a5565da4fb0f4d833ba6cf6_icon.png",country:"Africa",group:"General",id:"",url:"http://5.9.121.178/tv5monde/index.m3u8"},
  {name:"TV5MONDE Chefs",logo:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ7UpGVE9-GGhQRmDayPEeFglhynGBK1umy5GubVUUEwUtcR293FG-Vfvjm&s=10",country:"International",group:"Food",id:"",url:"https://tvf-tv5ch.otteravision.com/tvf/tv5ch/tv5ch.m3u8"}
-];
+].filter(channel=>!JON_REMOVED_TV_CHANNELS.has(jonNormalizeChannelName(channel.name)))
+ .map(channel=>({...channel,name:JON_TV_CHANNEL_DISPLAY_NAMES[jonNormalizeChannelName(channel.name)]||channel.name}));
+
 
 let tvChannels=USER_TV_CHANNELS.slice();
 let filteredTV=[];
@@ -3650,7 +3736,7 @@ function parseM3U(text){
 async function loadTVPlaylistFromURL(playlistURL){
  try{
   const response=await fetch(playlistURL,{cache:"no-store"});if(!response.ok)throw new Error("HTTP "+response.status);
-  const parsed=parseM3U(await response.text());if(!parsed.length)return 0;
+  const parsed=parseM3U(await response.text()).filter(channel=>!JON_REMOVED_TV_CHANNELS.has(jonNormalizeChannelName(channel.name))).map(channel=>({...channel,name:JON_TV_CHANNEL_DISPLAY_NAMES[jonNormalizeChannelName(channel.name)]||channel.name}));if(!parsed.length)return 0;
   const merged=[...tvChannels,...parsed],seen=new Set();
   tvChannels=applySavedTVOrder(merged.filter(ch=>{const key=String(ch.url||"").trim();if(!key||seen.has(key))return false;seen.add(key);return true}));
   saveTVOrder();
@@ -5292,8 +5378,8 @@ body.jon-ad-visible{padding-bottom:85px}
     /* Safe additive TV/Radio sync: Firestore items are merged into the original
        lists. Nothing already in this file is removed or replaced. */
     if(Array.isArray(remote.tv)){
-      const incoming=remote.tv.filter(x=>x&&x.enabled!==false&&typeof x.name==='string'&&x.name.trim()&&isHttpUrl(x.url)).map(x=>({
-        name:x.name.trim(),
+      const incoming=remote.tv.filter(x=>x&&x.enabled!==false&&typeof x.name==='string'&&x.name.trim()&&isHttpUrl(x.url)&&!JON_REMOVED_TV_CHANNELS.has(jonNormalizeChannelName(x.name))).map(x=>({
+        name:JON_TV_CHANNEL_DISPLAY_NAMES[jonNormalizeChannelName(x.name)]||x.name.trim(),
         url:x.url.trim(),
         logo:typeof x.logo==='string'?x.logo:'',
         country:typeof x.country==='string'?x.country:'',
@@ -5327,8 +5413,8 @@ body.jon-ad-visible{padding-bottom:85px}
       const st=document.getElementById('tvStatus'); if(st) st.innerHTML='📺 '+tvChannels.length+' TV channels available';
     }
     if(Array.isArray(remote.radio)){
-      const incoming=remote.radio.filter(x=>x&&x.enabled!==false&&typeof x.name==='string'&&x.name.trim()&&isHttpUrl(x.url)).map(x=>({
-        name:x.name.trim(),
+      const incoming=remote.radio.filter(x=>x&&x.enabled!==false&&typeof x.name==='string'&&x.name.trim()&&isHttpUrl(x.url)&&!JON_REMOVED_RADIO_CHANNELS.has(jonNormalizeChannelName(x.name))).map(x=>({
+        name:JON_RADIO_CHANNEL_DISPLAY_NAMES[jonNormalizeChannelName(x.name)]||x.name.trim(),
         url:x.url.trim(),
         logo:typeof x.logo==='string'?x.logo:'',
         accessTier:String(x.accessTier||'free').toLowerCase()==='premium'?'premium':'free'
