@@ -295,14 +295,14 @@
   // Honor explicit stream metadata when a valid HLS URL has no .m3u8 suffix.
   const declared=[channel&&channel.format,channel&&channel.streamFormat,channel&&channel.mediaFormat,channel&&channel.protocol,channel&&channel.type,channel&&channel.mimeType,channel&&channel.contentType]
    .map(value=>String(value||"").trim().toLowerCase()).find(Boolean)||"";
-  if(/^(hls|m3u8|application\\/(x-mpegurl|vnd\\.apple\\.mpegurl))$/.test(declared))return "hls";
+  if(/^(hls|m3u8|application\/(x-mpegurl|vnd\.apple\.mpegurl))$/.test(declared))return "hls";
   // JON Stream's fixed extensionless HLS gateway routes (EBS, Sony Movies, Great Christmas).
   try{
    const parsed=new URL(String(source||""));
    const host=parsed.hostname.toLowerCase();
-   const route=parsed.pathname.toLowerCase().replace(/\\/+$/,"");
+   const route=parsed.pathname.toLowerCase().replace(/\/+$/,"");
    if(host==="jon-stream.jonjossy0.workers.dev"&&
-      (/^\\/ebs\\/[^/]+$/.test(route)||route==="/sony/movies"||route==="/great/christmas"))return "hls";
+      (/^\/ebs\/[^/]+$/.test(route)||route==="/sony/movies"||route==="/great/christmas"))return "hls";
   }catch(_){}
   return detected;
  }
