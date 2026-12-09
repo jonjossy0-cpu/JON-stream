@@ -369,8 +369,18 @@
    if(window.__jonNativeBypassOnce){window.__jonNativeBypassOnce=false;return originalPlayTV.apply(this,arguments);}
    const keepFullscreen=fullscreen;
    const keepPaused=keepFullscreen?(active?nativeUserPaused:nativeStartPaused):false;
-   if(active){bridge.stop();window.__jonNativePlaybackStopped(keepFullscreen);}
-   if(keepFullscreen){nativeStartPaused=keepPaused;suppressWebViewPlayback();}
+   if(keepFullscreen){
+    // Always invalidate the previous Media3 request before handing off a channel.
+    // The JS "active" flag can briefly lag Android while a previous open/probe is queued.
+    // Stopping unconditionally prevents the old channel audio/video surviving that gap.
+    try{bridge.stop();}catch(_){}
+    window.__jonNativePlaybackStopped(true);
+    nativeStartPaused=keepPaused;
+    suppressWebViewPlayback();
+   }else if(active){
+    try{bridge.stop();}catch(_){}
+    window.__jonNativePlaybackStopped(false);
+   }
    window.__jonForceWebViewTV=!keepFullscreen;
    const result=originalPlayTV.apply(this,arguments);
    if(keepFullscreen){
