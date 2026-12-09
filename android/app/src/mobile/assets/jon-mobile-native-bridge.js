@@ -289,6 +289,23 @@
    window.playTVStream(url,name||"TV Channel",idx,0,true,false);
   }
  };
+ function nativeStreamKind(source,channel){
+  const detected=typeof jonStreamKind==="function"?jonStreamKind(source):"media";
+  if(detected!=="media")return detected;
+  // Honor explicit stream metadata when a valid HLS URL has no .m3u8 suffix.
+  const declared=[channel&&channel.format,channel&&channel.streamFormat,channel&&channel.mediaFormat,channel&&channel.protocol,channel&&channel.type,channel&&channel.mimeType,channel&&channel.contentType]
+   .map(value=>String(value||"").trim().toLowerCase()).find(Boolean)||"";
+  if(/^(hls|m3u8|application\\/(x-mpegurl|vnd\\.apple\\.mpegurl))$/.test(declared))return "hls";
+  // JON Stream's fixed extensionless HLS gateway routes (EBS, Sony Movies, Great Christmas).
+  try{
+   const parsed=new URL(String(source||""));
+   const host=parsed.hostname.toLowerCase();
+   const route=parsed.pathname.toLowerCase().replace(/\\/+$/,"");
+   if(host==="jon-stream.jonjossy0.workers.dev"&&
+      (/^\\/ebs\\/[^/]+$/.test(route)||route==="/sony/movies"||route==="/great/christmas"))return "hls";
+  }catch(_){}
+  return detected;
+ }
  function openNativeForCurrentChannel(){
   if(!fullscreen||!currentTV||typeof bridge.open!=="function")return false;
   nativeWebViewFallback=false;
@@ -300,7 +317,7 @@
    for(const raw of ordered){
     let url=String(raw||"").trim();
     if(!url)continue;
-    let kind=typeof jonStreamKind==="function"?jonStreamKind(url):"media";
+    let kind=nativeStreamKind(url,currentTV);
     const gateway=typeof jonGatewayForChannel==="function"?jonGatewayForChannel({...currentTV,url},kind):"";
     if(gateway&&gateway!==url){
      const originalKind=kind;
