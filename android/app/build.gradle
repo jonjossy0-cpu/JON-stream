@@ -210,7 +210,21 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         channelId:x.channelId==null?'':String(x.channelId),
         id:x.id==null?'':String(x.id)
       }));
-      const merged=[...stations,...incoming];'''
+      /* Keep Production's existing station positions while applying fresh
+         Firebase Premium tier and stable-ID metadata to matching URLs.
+         Append only genuinely new stations at the end. */
+      const incomingByUrl=new Map(incoming.map(x=>[String(x.url||'').trim(),x]));
+      const existingUrls=new Set();
+      const merged=stations.map(x=>{
+        const key=String(x.url||'').trim();
+        existingUrls.add(key);
+        const fresh=incomingByUrl.get(key);
+        return fresh?{...x,...fresh}:x;
+      });
+      incoming.forEach(x=>{
+        const key=String(x.url||'').trim();
+        if(key&&!existingUrls.has(key)){merged.push(x);existingUrls.add(key);}
+      });'''
         if (html.count(originalRadioMapping) == 1) {
             html = html.replace(originalRadioMapping, ticketRadioMapping)
         } else if (!html.contains("premiumChannelId:x.premiumChannelId==null")) {
