@@ -33,11 +33,13 @@ module.exports = async function handler(req, res) {
 
     const data = selectPublicAppData(snapshot.data());
 
-    // Public app settings (including the Admin-controlled News Ticker speed)
-    // must reflect the latest Firestore value instead of a stale shared CDN copy.
-    // The client already keeps a short in-memory cache to avoid repeated reads.
-    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
-    res.setHeader("Vercel-CDN-Cache-Control", "no-store");
+    // Public app data is identical for every visitor. Cache it at Vercel's CDN
+    // for a short window to reduce Firestore reads while keeping Admin changes
+    // visible quickly. Serve stale data during background revalidation and,
+    // if Firestore is temporarily unavailable, for a bounded recovery window.
+    // Browser caching remains disabled; only Vercel's CDN stores this response.
+    res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+    res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=30, stale-while-revalidate=60, stale-if-error=86400");
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     return res.status(200).json({ data });
   } catch (error) {
