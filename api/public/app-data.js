@@ -1,6 +1,7 @@
 "use strict";
 
 const { get } = require("@vercel/blob");
+const { getServices } = require("../_lib/firebaseAdmin");
 
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -18,6 +19,24 @@ module.exports = async function handler(req, res) {
   }
 
   try {
+    // Keep the existing Preview behavior until the Blob snapshot has been
+    // provisioned and seeded. Once enabled, this route is Blob-only and never
+    // falls back to Firestore on misses, expiry, or storage errors.
+    if (process.env.PUBLIC_APP_DATA_BLOB_ENABLED !== "true") {
+      const { db } = getServices();
+      const snapshot = await db.collection("jonStream").doc("appData").get();
+      if (!snapshot.exists) {
+        res.setHeader("Cache-Control", "no-store");
+        return res.status(404).json({ error: "Public app data is not configured" });
+      }
+      const { selectPublicAppData } = require("../_lib/publicAppData");
+      const data = selectPublicAppData(snapshot.data());
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      return res.status(200).json({ data });
+    }
+
     if (!process.env.BLOB_READ_WRITE_TOKEN) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(503).json({ error: "Public data storage is not configured" });
