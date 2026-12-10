@@ -8,6 +8,7 @@ on:
       - fix/mobile-7-2-premium-session-expiry
       - fix/mobile-636-radio-glow-20261024
       - release/mobile-apk-7-4-build695
+      - preview/mobile-apk-7-4-radio-order-id-fix-20261211
       - fix/mobile-7.4-premium-radio-ticket-preview
       - security/mobile-7-3-origin-hardening-20261022
   pull_request:
