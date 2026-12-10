@@ -207,7 +207,8 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         accessTier:String(x.accessTier||'free').toLowerCase()==='premium'?'premium':'free',
         premiumChannelId:x.premiumChannelId==null?'':String(x.premiumChannelId),
         playbackChannelId:x.playbackChannelId==null?'':String(x.playbackChannelId),
-        channelId:x.channelId==null?'':String(x.channelId)
+        channelId:x.channelId==null?'':String(x.channelId),
+        id:x.id==null?'':String(x.id)
       }));
       const merged=[...incoming,...stations];'''
         if (html.count(originalRadioMapping) == 1) {
@@ -221,7 +222,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         def authHelper = '''if(authPanel){
  const auth=getAuth(getApp());
  window.jonGetPremiumPlaybackUrl=async channel=>{
-   const channelId=String(channel&&(channel.premiumChannelId||channel.playbackChannelId||channel.channelId)||"").trim();
+   const channelId=String(channel&&(channel.premiumChannelId||channel.playbackChannelId||channel.channelId||channel.id)||"").trim();
    if(!/^[a-zA-Z0-9_-]{1,100}$/.test(channelId))throw new Error("Premium channel ID is missing");
    const user=auth.currentUser;
    if(!user||!user.emailVerified)throw new Error("Sign in with a verified email first");
@@ -298,7 +299,7 @@ let radioPremiumTicketRefreshTimer=null;'''
   return;
  }
  if(isPremium&&!jonTicketedPlayback){
-  const channelId=String(requestedStation.premiumChannelId||requestedStation.playbackChannelId||requestedStation.channelId||"").trim();
+  const channelId=String(requestedStation.premiumChannelId||requestedStation.playbackChannelId||requestedStation.channelId||requestedStation.id||"").trim();
   if(!/^[a-zA-Z0-9_-]{1,100}$/.test(channelId)||typeof window.jonGetPremiumPlaybackUrl!=="function"){
    radioStatus.innerHTML="🔒 Secure Premium playback is not configured for this station";
    return;
