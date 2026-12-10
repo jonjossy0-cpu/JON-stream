@@ -334,7 +334,7 @@ let radioPremiumTicketRefreshTimer=null;'''
  let secureUrl="";
  if(isPremium){
   const expiresAt=Number(jonTicketExpiresAt);
-  try{const parsed=new URL(String(jonPlaybackUrl||""));if(parsed.origin!=="https://jon-stream.vercel.app"||parsed.pathname!=="/api/hls"||!parsed.searchParams.get("ticket"))throw new Error("Invalid ticket URL");secureUrl=parsed.href;}catch(_){radioStatus.innerHTML="🔒 Invalid Premium playback ticket";return;}
+  try{const parsed=new URL(String(jonPlaybackUrl||""));if(!["https://jon-stream.vercel.app","https://jon-stream-git-preview-mobile-74-premium-2b6a70-jonjossy0-5772.vercel.app"].includes(parsed.origin)||parsed.pathname!=="/api/hls"||!parsed.searchParams.get("ticket"))throw new Error("Invalid ticket URL");secureUrl=parsed.href;}catch(_){radioStatus.innerHTML="🔒 Invalid Premium playback ticket";return;}
   if(!Number.isFinite(expiresAt)||expiresAt<=Math.floor(Date.now()/1000)){radioStatus.innerHTML="🔒 Expired Premium playback ticket";return;}
  }
  radioPremiumRequestId++;
