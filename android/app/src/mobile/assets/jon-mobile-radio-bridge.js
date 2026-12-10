@@ -404,7 +404,9 @@
       premiumTicketRequestStationIndex = index;
       setRadioStatus("🔐 Authorizing Premium radio...");
       if (typeof window.jonGetPremiumPlaybackUrl !== "function") {
-        setRadioStatus("🔒 Secure Premium playback is not configured");
+        premiumTicketRequestInFlight = false;
+        premiumTicketRequestStationIndex = -1;
+        setRadioStatus("🔒 Premium authorization is still loading — please retry");
         return true;
       }
       Promise.resolve().then(() => window.jonGetPremiumPlaybackUrl(station)).then(ticket => {
@@ -426,7 +428,8 @@
         premiumTicketRequestInFlight = false;
         premiumTicketRequestStationIndex = -1;
         console.warn("JON Native Premium Radio authorization failed:", error);
-        setRadioStatus("🔒 Premium authorization failed — please sign in again or contact support");
+        const detail = String(error && error.message || "Unknown authorization error").slice(0, 120);
+        setRadioStatus("🔒 Premium authorization failed: " + detail);
       });
       return true;
     }
