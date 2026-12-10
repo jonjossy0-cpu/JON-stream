@@ -23,6 +23,7 @@ test("fresh Firestore Radio metadata takes precedence over bundled entries", () 
 
 test("Premium Radio bypasses the native raw-URL queue and uses the ticketed WebView URL", () => {
   assert.match(html, /String\(currentStation\.accessTier\|\|"free"\)\.toLowerCase\(\)!=="premium" && !window\.__jonNativeRadioFallback/);
+  assert.match(html, /let playableStations=stations\.filter\(station=>\s*String\(station\.accessTier\|\|"free"\)\.toLowerCase\(\)!=="premium"\s*\)/);
   assert.match(html, /backupUrls:\[\],backupStreams:\[\],backupUrl:"",gatewayUrl:"",gatewayURL:"",proxyUrl:"",proxyURL:"",hlsGateway:"",hlsUrl:""/);
 });
 
