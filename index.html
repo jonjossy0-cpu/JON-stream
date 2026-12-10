@@ -2567,9 +2567,10 @@ function loadRadioCurrentSource(){
   // Keep Premium stations out of the hardware/media-session queue unless
   // Premium entitlement has been confirmed, so Next/Previous cannot bypass
   // the normal in-app Premium gate.
-  const premiumQueueAllowed=!!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed);
+  // Never pass raw Premium source URLs into the native queue. Premium Radio
+  // uses the short-lived server-ticket URL through the WebView player instead.
   let playableStations=stations.filter(station=>
-   String(station.accessTier||"free").toLowerCase()!=="premium"||premiumQueueAllowed
+   String(station.accessTier||"free").toLowerCase()!=="premium"
   );
   // Media3 queue validation is intentionally bounded. Always keep the
   // selected station in the queue even if the catalog exceeds that bound.
