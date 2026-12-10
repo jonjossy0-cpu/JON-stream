@@ -210,7 +210,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         channelId:x.channelId==null?'':String(x.channelId),
         id:x.id==null?'':String(x.id)
       }));
-      const merged=[...incoming,...stations];'''
+      const merged=[...stations,...incoming];'''
         if (html.count(originalRadioMapping) == 1) {
             html = html.replace(originalRadioMapping, ticketRadioMapping)
         } else if (!html.contains("premiumChannelId:x.premiumChannelId==null")) {
