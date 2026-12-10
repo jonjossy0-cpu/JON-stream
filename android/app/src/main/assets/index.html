@@ -1699,7 +1699,16 @@ function stopRadio(){
 window.addEventListener("jon-premium-access-changed",event=>{
  const access=event.detail||window.jonPremiumAccess||{};
  if(currentStation&&jonIsPremiumTier(currentStation.accessTier)&&!(access.ready===true&&access.allowed===true)){
-  stopRadio();currentStation=null;radioPremiumTicketExpiresAt=0;radioPremiumStationIndex=-1;radioStatus.innerHTML="🔒 Premium radio stopped — subscription inactive";
+  clearTimeout(reconnectTimer);
+  clearTimeout(radioAdvancedRetryTimer);
+  radioAdvancedRetryTimer=null;
+  clearInterval(radioAdvancedDiagnosticsTimer);
+  clearInterval(radioAdvancedStallTimer);
+  stopRadio();
+  currentStation=null;
+  radioPremiumTicketExpiresAt=0;
+  radioPremiumStationIndex=-1;
+  radioStatus.innerHTML="🔒 Premium radio stopped — subscription inactive";
  }
 });
 
