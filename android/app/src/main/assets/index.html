@@ -49,8 +49,14 @@
     if (cached) {
       const parsed = JSON.parse(cached);
       if (parsed && parsed.data && typeof parsed.data === "object" && !Array.isArray(parsed.data)) {
-        dispatchPublicAppData(parsed.data);
         hasCachedPublicData = true;
+        // Wait until the document's app modules have registered their listeners.
+        const publishCachedData = () => dispatchPublicAppData(parsed.data);
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", publishCachedData, { once: true });
+        } else {
+          publishCachedData();
+        }
       }
     }
   } catch (cacheError) {
