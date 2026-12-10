@@ -1621,6 +1621,9 @@ let currentStation=null;
 let reconnectTimer=null;
 let reconnectAttempts=0;
 let previousVolume=.8;
+let radioPremiumStationIndex=-1;
+let radioPremiumTicketExpiresAt=0;
+let radioPremiumRequestId=0;
 
 let favorites=JSON.parse(localStorage.getItem("jonRadioFavorites")||"[]");
 
@@ -1644,47 +1647,40 @@ function renderRadioStationIdentity(station){
  if(station&&station.logo){logo.src=station.logo}else{logo.removeAttribute("src");logo.hidden=true;fallback.hidden=false}
  if(player)player.classList.remove("jon-radio-playing");
 }
-function selectStation(index){
- const requestedStation=stations[index];
- if(requestedStation&&jonIsPremiumTier(requestedStation.accessTier)&&!jonPremiumAllowed()){
-  if(typeof window.jonShowPremiumUpgrade==="function")window.jonShowPremiumUpgrade();
-  radioStatus.innerHTML="🔒 Premium access required";
+async function selectStation(index,ticketPlayback=false,playbackUrl="",ticketExpiresAt=0){
+ const requestedStation=stations[index];if(!requestedStation)return;
+ const isPremium=jonIsPremiumTier(requestedStation.accessTier);
+ if(isPremium&&!jonPremiumAllowed()){if(typeof window.jonShowPremiumUpgrade==="function")window.jonShowPremiumUpgrade();radioStatus.innerHTML="🔒 Premium access required";return;}
+ if(isPremium&&!ticketPlayback){
+  const channelId=String(requestedStation.premiumChannelId||requestedStation.playbackChannelId||requestedStation.channelId||"").trim();
+  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(channelId)||typeof window.jonGetPremiumPlaybackUrl!=="function"){radioStatus.innerHTML="🔒 Secure Premium playback is not configured for this station";return;}
+  const requestId=++radioPremiumRequestId;radioStatus.innerHTML="🔐 Authorizing Premium radio...";
+  try{const ticket=await window.jonGetPremiumPlaybackUrl(requestedStation);if(requestId!==radioPremiumRequestId||stations[index]!==requestedStation)return;await selectStation(index,true,ticket.url,ticket.expiresAt);}
+  catch(error){if(requestId!==radioPremiumRequestId)return;console.warn("JON Premium radio authorization failed:",error);radioStatus.innerHTML="🔒 Premium authorization failed — please sign in again or contact support";}
   return;
  }
- clearTimeout(radioAdvancedRetryTimer);
- radioAdvancedRetryTimer=null;
- radioAdvancedRetryAttempts=0;
- currentStation=stations[index];
- renderRadioStationIdentity(currentStation);
- const perfKey=String(currentStation.name||"Radio")+"|"+String(currentStation.url||"");
- resetRadioPerformance(perfKey);
- updateRadioMediaSession();
- clearTimeout(reconnectTimer);
-
- radioPlayer.src=currentStation.url;
-
- nowPlaying.innerHTML="🔴 Now Playing: <b>"+escapeHTML(currentStation.name)+"</b>";
- radioStatus.innerHTML="🔄 Connecting...";
- reconnectAttempts=0;
-
- radioPlayer.play().then(()=>{
-  radioStatus.innerHTML="🟢 Connected";
- }).catch(()=>{
-  radioStatus.innerHTML="▶ Tap PLAY";
- });
+ if(isPremium&&(!/^https:\/\/jon-stream\.vercel\.app\/api\/hls\?/.test(String(playbackUrl||""))||!Number.isFinite(Number(ticketExpiresAt))||Number(ticketExpiresAt)<=Math.floor(Date.now()/1000))){radioStatus.innerHTML="🔒 Invalid or expired Premium playback ticket";return;}
+ radioPremiumRequestId++;clearTimeout(radioAdvancedRetryTimer);radioAdvancedRetryTimer=null;radioAdvancedRetryAttempts=0;
+ currentStation=isPremium?{...requestedStation,url:playbackUrl,backupUrl:"",backupUrls:[],backupStreams:[],gatewayUrl:"",gatewayURL:"",proxyUrl:"",proxyURL:"",hlsGateway:"",hlsUrl:""}:requestedStation;
+ radioPremiumStationIndex=isPremium?index:-1;radioPremiumTicketExpiresAt=isPremium?Number(ticketExpiresAt):0;
+ renderRadioStationIdentity(currentStation);const perfKey=String(currentStation.name||"Radio")+"|"+String(currentStation.url||"");resetRadioPerformance(perfKey);updateRadioMediaSession();clearTimeout(reconnectTimer);
+ if(jonRefreshExpiredPremiumRadioTicket())return;
+  radioPlayer.src=currentStation.url;nowPlaying.innerHTML="🔴 Now Playing: <b>"+escapeHTML(currentStation.name)+"</b>";radioStatus.innerHTML="🔄 Connecting...";reconnectAttempts=0;
+ const activeStation=currentStation;radioPlayer.play().then(()=>{if(currentStation===activeStation)radioStatus.innerHTML="🟢 Connected";}).catch(()=>{if(currentStation===activeStation)radioStatus.innerHTML="▶ Tap PLAY";});
 }
-
-function playCurrent(){
- if(currentStation&&jonIsPremiumTier(currentStation.accessTier)&&!jonPremiumAllowed()){if(typeof window.jonShowPremiumUpgrade==="function")window.jonShowPremiumUpgrade();radioStatus.innerHTML="🔒 Premium access required";return;}
- if(!currentStation){
-  selectStation(0);
-  return;
+function jonRefreshExpiredPremiumRadioTicket(){
+ if(!currentStation||!jonIsPremiumTier(currentStation.accessTier))return false;
+ if(!jonPremiumAllowed()){stopRadio();currentStation=null;radioPremiumTicketExpiresAt=0;radioPremiumStationIndex=-1;radioStatus.innerHTML="🔒 Premium access required";return true;}
+ if(!radioPremiumTicketExpiresAt||Math.floor(Date.now()/1000)>=radioPremiumTicketExpiresAt-90){
+  const index=radioPremiumStationIndex;if(!Number.isInteger(index)||!stations[index]){stopRadio();currentStation=null;radioPremiumTicketExpiresAt=0;radioStatus.innerHTML="🔒 Premium playback authorization expired";return true;}
+  void selectStation(index);return true;
  }
- radioPlayer.play().then(()=>{
-  radioStatus.innerHTML="🟢 Connected";
- }).catch(()=>{
-  radioStatus.innerHTML="▶ Tap PLAY";
- });
+ return false;
+}
+function playCurrent(){
+ if(!currentStation){selectStation(0);return;}
+ if(jonRefreshExpiredPremiumRadioTicket())return;
+ radioPlayer.play().then(()=>{radioStatus.innerHTML="🟢 Connected";}).catch(()=>{radioStatus.innerHTML="▶ Tap PLAY";});
 }
 
 function pauseRadio(){
@@ -1700,6 +1696,12 @@ function stopRadio(){
  nowPlaying.innerHTML="Radio stopped";
  radioStatus.innerHTML="⚪ Stopped";
 }
+window.addEventListener("jon-premium-access-changed",event=>{
+ const access=event.detail||window.jonPremiumAccess||{};
+ if(currentStation&&jonIsPremiumTier(currentStation.accessTier)&&!(access.ready===true&&access.allowed===true)){
+  stopRadio();currentStation=null;radioPremiumTicketExpiresAt=0;radioPremiumStationIndex=-1;radioStatus.innerHTML="🔒 Premium radio stopped — subscription inactive";
+ }
+});
 
 radioPlayer.addEventListener("playing",()=>{
  radioStatus.innerHTML="🟢 Connected";
@@ -1726,6 +1728,7 @@ function reconnectRadio(){
  const delay=Math.min(30000,Math.max(10000,reconnectAttempts*10000));
 
  reconnectTimer=setTimeout(()=>{
+  if(jonRefreshExpiredPremiumRadioTicket())return;
   radioPlayer.src=currentStation.url;
   radioPlayer.play().catch(()=>{
    reconnectRadio();
@@ -1848,7 +1851,8 @@ function recoverRadioAdvanced(){
   if(!currentStation)return;
   try{
    radioPlayer.load();
-   radioPlayer.src=currentStation.url;
+   if(jonRefreshExpiredPremiumRadioTicket())return;
+  radioPlayer.src=currentStation.url;
    const p=radioPlayer.play();
    if(p&&p.catch)p.catch(()=>recoverRadioAdvanced());
   }catch(_){recoverRadioAdvanced()}
@@ -1863,7 +1867,8 @@ function setRadioAdvancedMode(mode){
   setRadioAdvancedStatus("🔄 Applying playback mode...");
   try{
    radioPlayer.load();
-   radioPlayer.src=currentStation.url;
+   if(jonRefreshExpiredPremiumRadioTicket())return;
+  radioPlayer.src=currentStation.url;
    const p=radioPlayer.play();
    if(p&&p.then)p.then(()=>{
     radioAdvancedRetryAttempts=0;
@@ -1885,6 +1890,7 @@ function recoverRadioOnNetworkChange(){
  radioAdvancedRetryAttempts=0;
  try{
   radioPlayer.load();
+  if(jonRefreshExpiredPremiumRadioTicket())return;
   radioPlayer.src=currentStation.url;
   const p=radioPlayer.play();
   if(p&&p.catch)p.catch(()=>recoverRadioAdvanced());
@@ -3628,7 +3634,10 @@ body.jon-ad-visible{padding-bottom:85px}
         name:x.name.trim(),
         url:x.url.trim(),
         logo:typeof x.logo==='string'?x.logo:'',
-        accessTier:String(x.accessTier||'free').toLowerCase()==='premium'?'premium':'free'
+        accessTier:jonIsPremiumTier(x.accessTier)?'premium':'free',
+        premiumChannelId:x.premiumChannelId==null?'':String(x.premiumChannelId),
+        playbackChannelId:x.playbackChannelId==null?'':String(x.playbackChannelId),
+        channelId:x.channelId==null?'':String(x.channelId)
       }));
       const merged=[...incoming,...stations];
       const seen=new Set();
@@ -4135,6 +4144,19 @@ if(authPanel){
    }
  }
 
+ window.jonGetPremiumPlaybackUrl=async channel=>{
+   const channelId=String(channel&&(channel.premiumChannelId||channel.playbackChannelId||channel.channelId)||"").trim();
+   if(!/^[a-zA-Z0-9_-]{1,100}$/.test(channelId))throw new Error("Premium channel ID is missing");
+   const user=auth.currentUser;if(!user||!user.emailVerified)throw new Error("Sign in with a verified email first");
+   const token=await user.getIdToken(true),apiOrigin="https://jon-stream.vercel.app";
+   const response=await fetch(apiOrigin+"/api/subscription/playback-ticket",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({channelId}),cache:"no-store"});
+   let data={};try{data=await response.json()}catch(_){}
+   if(!response.ok)throw new Error(data.error||("Playback authorization failed ("+response.status+")"));
+   if(!data.playbackUrl||!data.ticket)throw new Error("Server returned an invalid playback ticket");
+   const playbackUrl=new URL(data.playbackUrl,apiOrigin),expiresAt=Number(data.expiresAt);
+   if(playbackUrl.origin!==apiOrigin||playbackUrl.pathname!=="/api/hls"||!playbackUrl.searchParams.get("ticket")||!Number.isFinite(expiresAt)||expiresAt<=Math.floor(Date.now()/1000))throw new Error("Server returned an invalid or expired playback ticket");
+   return {url:playbackUrl.href,expiresAt,isHls:data.isHls===true};
+ };
  window.jonShowPremiumUpgrade=()=>{
    if(authPanel)authPanel.hidden=false;
    const panel=document.getElementById("jonAccountPanel");
