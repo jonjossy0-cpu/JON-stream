@@ -289,7 +289,7 @@ let radioPremiumTicketRefreshTimer=null;'''
         if (selectStartIndex < 0 || selectEndIndex < 0) {
             throw new GradleException("Mobile Premium Radio fix: selectStation function boundaries not found safely.")
         }
-        def secureSelectStation = '''async function selectStation(index,jonTicketedPlayback=false,jonPlaybackUrl="",jonTicketExpiresAt=0){
+        def secureSelectStation = '''async function selectStation(index,jonTicketedPlayback=false,jonPlaybackUrl="",jonTicketExpiresAt=0,jonTicketIsHls=false){
  const requestedStation=stations[index];
  if(!requestedStation)return;
  const isPremium=String(requestedStation.accessTier||"free").toLowerCase()==="premium";
@@ -309,7 +309,7 @@ let radioPremiumTicketRefreshTimer=null;'''
   try{
    const ticket=await window.jonGetPremiumPlaybackUrl(requestedStation);
    if(requestId!==radioPremiumRequestId||stations[index]!==requestedStation)return;
-   return await selectStation(index,true,ticket.url,ticket.expiresAt);
+   return await selectStation(index,true,ticket.url,ticket.expiresAt,ticket.isHls);
   }catch(error){
    if(requestId!==radioPremiumRequestId)return;
    console.warn("JON Premium radio authorization failed:",error);
@@ -332,7 +332,7 @@ let radioPremiumTicketRefreshTimer=null;'''
  radioAdvancedRetryAttempts=0;
  radioAdvancedPlaybackRequested=true;
  radioAdvancedRetryExhausted=false;
- const playbackStation=isPremium?{...requestedStation,url:secureUrl,premiumHls:true,backupUrl:"",backupUrls:[],backupStreams:[],gatewayUrl:"",gatewayURL:"",proxyUrl:"",proxyURL:"",hlsGateway:"",hlsUrl:""}:requestedStation;
+ const playbackStation=isPremium?{...requestedStation,url:secureUrl,premiumHls:jonTicketIsHls===true,backupUrl:"",backupUrls:[],backupStreams:[],gatewayUrl:"",gatewayURL:"",proxyUrl:"",proxyURL:"",hlsGateway:"",hlsUrl:""}:requestedStation;
  currentStation=playbackStation;
  if(isPremium){
   const delay=Math.max(1000,radioPremiumTicketExpiresAt*1000-Date.now()-120000);
