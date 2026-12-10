@@ -3646,11 +3646,24 @@ body.jon-ad-visible{padding-bottom:85px}
         accessTier:jonIsPremiumTier(x.accessTier)?'premium':'free',
         premiumChannelId:x.premiumChannelId==null?'':String(x.premiumChannelId),
         playbackChannelId:x.playbackChannelId==null?'':String(x.playbackChannelId),
-        channelId:x.channelId==null?'':String(x.channelId)
+        channelId:x.channelId==null?'':String(x.channelId),
+        id:x.id==null?'':String(x.id)
       }));
-      const merged=[...incoming,...stations];
-      const seen=new Set();
-      stations=merged.filter(x=>{const k=String(x.url||'').trim(); if(!k||seen.has(k)) return false; seen.add(k); return true;});
+      /* Preserve Production station order: update matching station metadata by URL,
+         then append only stations that are genuinely new. */
+      const incomingByUrl=new Map(incoming.map(x=>[String(x.url||'').trim(),x]));
+      const existingUrls=new Set();
+      const merged=stations.map(x=>{
+        const key=String(x.url||'').trim();
+        existingUrls.add(key);
+        const fresh=incomingByUrl.get(key);
+        return fresh?{...x,...fresh}:x;
+      });
+      incoming.forEach(x=>{
+        const key=String(x.url||'').trim();
+        if(key&&!existingUrls.has(key)){merged.push(x);existingUrls.add(key);}
+      });
+      stations=merged;
       renderStations(getRadioList());
       renderFavorites();
     }
