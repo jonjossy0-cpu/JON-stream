@@ -197,6 +197,202 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         def tierCss = '\n<style id="jonMobileAccessTier">.jon-access-tier{display:inline-block;margin-top:4px;padding:3px 7px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.25px;line-height:1.2}.jon-access-tier.free{color:#86efac;background:#14532d;border:1px solid #166534}.jon-access-tier.premium{color:#fde68a;background:#78350f;border:1px solid #92400e}</style>\n'
         if (!html.contains('id="jonMobileAccessTier"')) html = html.replace("</head>", tierCss + "</head>")
 
+
+        /* Mobile-only Premium Radio playback-ticket protection. Keep shared website HTML and TV APK unchanged. */
+        def originalRadioMapping = '''        logo:typeof x.logo==='string'?x.logo:'',
+        accessTier:String(x.accessTier||'free').toLowerCase()==='premium'?'premium':'free'
+      }));
+      const merged=[...stations,...incoming];'''
+        def ticketRadioMapping = '''        logo:typeof x.logo==='string'?x.logo:'',
+        accessTier:String(x.accessTier||'free').toLowerCase()==='premium'?'premium':'free',
+        premiumChannelId:x.premiumChannelId==null?'':String(x.premiumChannelId),
+        playbackChannelId:x.playbackChannelId==null?'':String(x.playbackChannelId),
+        channelId:x.channelId==null?'':String(x.channelId)
+      }));
+      const merged=[...incoming,...stations];'''
+        if (html.count(originalRadioMapping) == 1) {
+            html = html.replace(originalRadioMapping, ticketRadioMapping)
+        } else if (!html.contains("premiumChannelId:x.premiumChannelId==null")) {
+            throw new GradleException("Mobile Premium Radio fix: remote station ID mapping not found safely.")
+        }
+
+        def authMarker = ' const auth=getAuth(getApp());'
+        def authHelper = ''' const auth=getAuth(getApp());
+ window.jonGetPremiumPlaybackUrl=async channel=>{
+   const channelId=String(channel&&(channel.premiumChannelId||channel.playbackChannelId||channel.channelId)||"").trim();
+   if(!/^[a-zA-Z0-9_-]{1,100}$/.test(channelId))throw new Error("Premium channel ID is missing");
+   const user=auth.currentUser;
+   if(!user||!user.emailVerified)throw new Error("Sign in with a verified email first");
+   const token=await user.getIdToken(true),apiOrigin="https://jon-stream.vercel.app";
+   const response=await fetch(apiOrigin+"/api/subscription/playback-ticket",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({channelId}),cache:"no-store"});
+   let data={};try{data=await response.json()}catch(_){}
+   if(!response.ok)throw new Error(data.error||("Playback authorization failed ("+response.status+")"));
+   if(!data.playbackUrl||!data.ticket)throw new Error("Server returned an invalid playback ticket");
+   const playbackUrl=new URL(data.playbackUrl,apiOrigin),expiresAt=Number(data.expiresAt);
+   if(playbackUrl.origin!==apiOrigin||playbackUrl.pathname!=="/api/hls"||!playbackUrl.searchParams.get("ticket")||!Number.isFinite(expiresAt)||expiresAt<=Math.floor(Date.now()/1000))throw new Error("Server returned an invalid or expired playback ticket");
+   return {url:playbackUrl.href,expiresAt,isHls:data.isHls===true};
+ };
+'''
+        if (!html.contains("window.jonGetPremiumPlaybackUrl=")) {
+            if (html.count(authMarker) != 1) throw new GradleException("Mobile Premium Radio fix: Firebase Auth insertion point not unique.")
+            html = html.replace(authMarker, authHelper)
+        }
+
+        def premiumStateMarker = "let previousVolume=.8;"
+        def premiumStateReplacement = '''let previousVolume=.8;
+let radioPremiumStationIndex=-1;
+let radioPremiumTicketExpiresAt=0;
+let radioPremiumRequestId=0;
+let radioPremiumTicketRefreshTimer=null;'''
+        if (html.count(premiumStateMarker) == 1) {
+            html = html.replace(premiumStateMarker, premiumStateReplacement)
+        } else if (!html.contains("let radioPremiumTicketExpiresAt=0;")) {
+            throw new GradleException("Mobile Premium Radio fix: ticket state insertion point not unique.")
+        }
+
+        def selectStart = "async function selectStation(index){"
+        def selectEnd = "\n\nfunction playCurrent(){"
+        def selectStartIndex = html.indexOf(selectStart)
+        def selectEndIndex = selectStartIndex >= 0 ? html.indexOf(selectEnd, selectStartIndex) : -1
+        if (selectStartIndex < 0 || selectEndIndex < 0) {
+            throw new GradleException("Mobile Premium Radio fix: selectStation function boundaries not found safely.")
+        }
+        def secureSelectStation = '''async function selectStation(index,jonTicketedPlayback=false,jonPlaybackUrl="",jonTicketExpiresAt=0){
+ const requestedStation=stations[index];
+ if(!requestedStation)return;
+ const isPremium=String(requestedStation.accessTier||"free").toLowerCase()==="premium";
+ if(isPremium&&!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed)){
+  if(typeof window.jonShowPremiumUpgrade==="function")window.jonShowPremiumUpgrade();
+  radioStatus.innerHTML="🔒 Premium access required";
+  return;
+ }
+ if(isPremium&&!jonTicketedPlayback){
+  const channelId=String(requestedStation.premiumChannelId||requestedStation.playbackChannelId||requestedStation.channelId||"").trim();
+  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(channelId)||typeof window.jonGetPremiumPlaybackUrl!=="function"){
+   radioStatus.innerHTML="🔒 Secure Premium playback is not configured for this station";
+   return;
+  }
+  const requestId=++radioPremiumRequestId;
+  radioStatus.innerHTML="🔐 Authorizing Premium radio...";
+  try{
+   const ticket=await window.jonGetPremiumPlaybackUrl(requestedStation);
+   if(requestId!==radioPremiumRequestId||stations[index]!==requestedStation)return;
+   return await selectStation(index,true,ticket.url,ticket.expiresAt);
+  }catch(error){
+   if(requestId!==radioPremiumRequestId)return;
+   console.warn("JON Premium radio authorization failed:",error);
+   radioStatus.innerHTML="🔒 Premium authorization failed — please sign in again or contact support";
+   return;
+  }
+ }
+ let secureUrl="";
+ if(isPremium){
+  const expiresAt=Number(jonTicketExpiresAt);
+  try{const parsed=new URL(String(jonPlaybackUrl||""));if(parsed.origin!=="https://jon-stream.vercel.app"||parsed.pathname!=="/api/hls"||!parsed.searchParams.get("ticket"))throw new Error("Invalid ticket URL");secureUrl=parsed.href;}catch(_){radioStatus.innerHTML="🔒 Invalid Premium playback ticket";return;}
+  if(!Number.isFinite(expiresAt)||expiresAt<=Math.floor(Date.now()/1000)){radioStatus.innerHTML="🔒 Expired Premium playback ticket";return;}
+ }
+ radioPremiumRequestId++;
+ if(radioPremiumTicketRefreshTimer!==null)clearTimeout(radioPremiumTicketRefreshTimer);
+ radioPremiumTicketRefreshTimer=null;
+ radioPremiumTicketExpiresAt=isPremium?Number(jonTicketExpiresAt):0;
+ radioPremiumStationIndex=isPremium?index:-1;
+ clearRadioAdvancedTimers();
+ radioAdvancedRetryAttempts=0;
+ radioAdvancedPlaybackRequested=true;
+ radioAdvancedRetryExhausted=false;
+ const playbackStation=isPremium?{...requestedStation,url:secureUrl,premiumHls:true,backupUrl:"",backupUrls:[],backupStreams:[],gatewayUrl:"",gatewayURL:"",proxyUrl:"",proxyURL:"",hlsGateway:"",hlsUrl:""}:requestedStation;
+ currentStation=playbackStation;
+ if(isPremium){
+  const delay=Math.max(1000,radioPremiumTicketExpiresAt*1000-Date.now()-120000);
+  radioPremiumTicketRefreshTimer=setTimeout(()=>{if(currentStation===playbackStation)selectStation(index);},delay);
+ }
+ renderRadioStationIdentity(currentStation);
+ const perfKey=String(currentStation.name||"Radio")+"|"+String(currentStation.url||"");
+ resetRadioPerformance(perfKey);
+ updateRadioMediaSession();
+ clearTimeout(reconnectTimer);
+ nowPlaying.innerHTML="🔴 Now Playing: <b>"+escapeHTML(currentStation.name)+"</b>";
+ radioStatus.innerHTML="🔄 Connecting...";
+ reconnectAttempts=0;
+ const initialPlayback=loadRadioCurrentSource();
+ startRadioAdvancedMonitoring();
+ if(initialPlayback&&initialPlayback.then)initialPlayback.then(()=>{
+  if(currentStation===playbackStation)radioStatus.innerHTML="🟢 Connected";
+ }).catch(error=>{
+  if(currentStation!==playbackStation)return;
+  if(!handleRadioPlaybackRejection(error))radioStatus.innerHTML="▶ Tap PLAY";
+ });
+}
+
+function jonRefreshExpiredPremiumRadioTicket(){
+ if(!currentStation||String(currentStation.accessTier||"free").toLowerCase()!=="premium")return false;
+ if(!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed)){
+  if(typeof window.stopRadio==="function")window.stopRadio();
+  currentStation=null;
+  radioStatus.innerHTML="🔒 Premium access required";
+  return true;
+ }
+ if(!radioPremiumTicketExpiresAt||Date.now()>=radioPremiumTicketExpiresAt*1000-120000){
+  const index=radioPremiumStationIndex;
+  if(!Number.isInteger(index)||!stations[index]){if(typeof window.stopRadio==="function")window.stopRadio();currentStation=null;radioStatus.innerHTML="🔒 Premium playback authorization expired";return true;}
+  selectStation(index);
+  return true;
+ }
+ return false;
+}
+'''
+        html = html.substring(0, selectStartIndex) + secureSelectStation + html.substring(selectEndIndex)
+
+        def playCurrentMarker = ''' if(!currentStation){
+  selectStation(0);
+  return;
+ }
+ radioAdvancedPlaybackRequested=true;'''
+        def playCurrentSecure = ''' if(!currentStation){
+  selectStation(0);
+  return;
+ }
+ if(jonRefreshExpiredPremiumRadioTicket())return;
+ radioAdvancedPlaybackRequested=true;'''
+        if (html.count(playCurrentMarker) == 1) html = html.replace(playCurrentMarker, playCurrentSecure)
+        else throw new GradleException("Mobile Premium Radio fix: playCurrent refresh hook not found safely.")
+
+        def reconnectMarker = '''reconnectTimer=setTimeout(()=>{
+  const p=loadRadioCurrentSource();'''
+        def reconnectSecure = '''reconnectTimer=setTimeout(()=>{
+  if(jonRefreshExpiredPremiumRadioTicket())return;
+  const p=loadRadioCurrentSource();'''
+        if (html.count(reconnectMarker) == 1) html = html.replace(reconnectMarker, reconnectSecure)
+        else throw new GradleException("Mobile Premium Radio fix: reconnect refresh hook not found safely.")
+
+        def stopMarker = '''function stopRadio(){
+ radioAdvancedPlaybackRequested=false;
+ clearTimeout(reconnectTimer);'''
+        def stopSecure = '''function stopRadio(){
+ radioAdvancedPlaybackRequested=false;
+ radioPremiumRequestId++;
+ if(radioPremiumTicketRefreshTimer!==null)clearTimeout(radioPremiumTicketRefreshTimer);
+ radioPremiumTicketRefreshTimer=null;
+ radioPremiumTicketExpiresAt=0;
+ radioPremiumStationIndex=-1;
+ clearTimeout(reconnectTimer);'''
+        if (html.count(stopMarker) == 1) html = html.replace(stopMarker, stopSecure)
+        else throw new GradleException("Mobile Premium Radio fix: stopRadio cleanup hook not found safely.")
+
+        def stopPremiumMarker = "\nfunction updateRadioTransportButton(){"
+        def stopPremiumFunction = '''
+window.jonStopPremiumPlayback=function(reason){
+ if(currentStation&&String(currentStation.accessTier||"free").toLowerCase()==="premium"){
+  window.stopRadio();
+  currentStation=null;
+  radioStatus.innerHTML="🔒 Premium radio stopped — subscription inactive";
+ }
+};
+function updateRadioTransportButton(){'''
+        if (html.count(stopPremiumMarker) == 1) html = html.replace(stopPremiumMarker, stopPremiumFunction)
+        else throw new GradleException("Mobile Premium Radio fix: entitlement-stop insertion point not unique.")
+
+
         def target = outputFile.get().asFile
         target.parentFile.mkdirs()
         target.setText(html, "UTF-8")
