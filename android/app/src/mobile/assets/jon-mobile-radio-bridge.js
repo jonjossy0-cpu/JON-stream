@@ -13,6 +13,8 @@
   const NATIVE_RETRY_DELAYS = [10000, 15000, 20000, 30000];
   const NATIVE_MAX_RETRIES = 8;
   let premiumTicketRequestId = 0;
+  let premiumTicketRequestInFlight = false;
+  let premiumTicketRequestStationIndex = -1;
   let premiumTicketExpiresAt = 0;
   let premiumTicketRefreshTimer = null;
   let premiumStationIndex = -1;
@@ -396,7 +398,10 @@
         setRadioStatus("🔒 Premium access required");
         return true;
       }
+      if (premiumTicketRequestInFlight && premiumTicketRequestStationIndex === index) return true;
       const requestId = ++premiumTicketRequestId;
+      premiumTicketRequestInFlight = true;
+      premiumTicketRequestStationIndex = index;
       setRadioStatus("🔐 Authorizing Premium radio...");
       if (typeof window.jonGetPremiumPlaybackUrl !== "function") {
         setRadioStatus("🔒 Secure Premium playback is not configured");
@@ -404,6 +409,8 @@
       }
       Promise.resolve().then(() => window.jonGetPremiumPlaybackUrl(station)).then(ticket => {
         if (requestId !== premiumTicketRequestId || stationList()[index] !== station) return;
+        premiumTicketRequestInFlight = false;
+        premiumTicketRequestStationIndex = -1;
         const secureTicket = validatePremiumTicket(ticket);
         const playbackStation = { ...station, url: secureTicket.url, premiumHls: secureTicket.isHls };
         if (!startNativeStationPlayback(station, playbackStation, index, secureTicket.expiresAt)) {
@@ -411,12 +418,16 @@
         }
       }).catch(error => {
         if (requestId !== premiumTicketRequestId) return;
+        premiumTicketRequestInFlight = false;
+        premiumTicketRequestStationIndex = -1;
         console.warn("JON Native Premium Radio authorization failed:", error);
         setRadioStatus("🔒 Premium authorization failed — please sign in again or contact support");
       });
       return true;
     }
     premiumTicketRequestId++;
+    premiumTicketRequestInFlight = false;
+    premiumTicketRequestStationIndex = -1;
     clearPremiumTicketRefresh();
     return startNativeStationPlayback(station, station, index, 0);
   }
@@ -498,6 +509,8 @@
 
   window.stopRadio = function () {
     premiumTicketRequestId++;
+    premiumTicketRequestInFlight = false;
+    premiumTicketRequestStationIndex = -1;
     clearPremiumTicketRefresh();
     if (nativeRadio) {
       clearNativeReconnect(true);
@@ -544,6 +557,8 @@
     }
     if (event === "timer_expired" || event === "stopped") {
       premiumTicketRequestId++;
+      premiumTicketRequestInFlight = false;
+      premiumTicketRequestStationIndex = -1;
       clearPremiumTicketRefresh();
       clearNativeReconnect(true);
       nativeRadio = false;
