@@ -30,8 +30,32 @@
   // GitHub Pages must still receive TV/Radio catalog data if browser-side Firebase setup fails.
   const apiOrigin = window.JON_PUBLIC_DATA_API_ORIGIN ||
     (location.hostname.endsWith(".vercel.app") ? location.origin : "https://jon-stream-git-mainv-jonjossy0-5772.vercel.app");
+  const PUBLIC_DATA_CACHE_KEY = "jonPublicAppDataCacheV1";
   let publicDataRequest = null;
   let publicDataLoadedAt = 0;
+  let hasCachedPublicData = false;
+
+  function dispatchPublicAppData(data) {
+    window.__JON_FIREBASE_DATA = data;
+    window.dispatchEvent(new CustomEvent("jon-firebase-data", {
+      detail: window.__JON_FIREBASE_DATA
+    }));
+  }
+
+  // Show the last successful catalog immediately on app launch. The network
+  // request below refreshes it in the background; storage failures are harmless.
+  try {
+    const cached = localStorage.getItem(PUBLIC_DATA_CACHE_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (parsed && parsed.data && typeof parsed.data === "object" && !Array.isArray(parsed.data)) {
+        dispatchPublicAppData(parsed.data);
+        hasCachedPublicData = true;
+      }
+    }
+  } catch (cacheError) {
+    console.warn("JON Stream local public-data cache could not be read:", cacheError);
+  }
 
   async function loadPublicAppData() {
     if (publicDataRequest) return publicDataRequest;
@@ -40,17 +64,26 @@
     publicDataRequest = (async () => {
       const response = await fetch(apiOrigin + "/api/public/app-data", {
         method: "GET",
-        headers: { "Accept": "application/json" }
+        headers: { "Accept": "application/json" },
+        cache: "no-store"
       });
       if (!response.ok) throw new Error("Public app data API returned HTTP " + response.status);
       const payload = await response.json();
       if (!payload || !payload.data || typeof payload.data !== "object" || Array.isArray(payload.data)) {
         throw new Error("Public app data API returned an invalid response");
       }
-      window.__JON_FIREBASE_DATA = payload.data;
-      window.dispatchEvent(new CustomEvent("jon-firebase-data", {
-        detail: window.__JON_FIREBASE_DATA
-      }));
+
+      try {
+        localStorage.setItem(PUBLIC_DATA_CACHE_KEY, JSON.stringify({
+          savedAt: Date.now(),
+          data: payload.data
+        }));
+      } catch (cacheError) {
+        console.warn("JON Stream local public-data cache could not be saved:", cacheError);
+      }
+
+      dispatchPublicAppData(payload.data);
+      hasCachedPublicData = true;
       publicDataLoadedAt = Date.now();
     })();
 
@@ -58,12 +91,15 @@
       await publicDataRequest;
     } catch (error) {
       console.error("JON Stream public app data request failed:", error);
-      window.dispatchEvent(new CustomEvent("jon-firebase-error", { detail: error }));
+      if (!hasCachedPublicData) {
+        window.dispatchEvent(new CustomEvent("jon-firebase-error", { detail: error }));
+      }
     } finally {
       publicDataRequest = null;
     }
   }
 
+  // Refresh after the cached catalog is already visible, without blocking startup.
   void loadPublicAppData();
   window.addEventListener("focus", () => { void loadPublicAppData(); });
   window.addEventListener("online", () => { void loadPublicAppData(); });
