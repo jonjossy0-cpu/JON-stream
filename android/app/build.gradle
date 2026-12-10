@@ -240,6 +240,35 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
             html = html.replace(authMarker, authHelper)
         }
 
+
+        /* Never put raw Premium URLs into the native media-session queue.
+         * Premium uses the ticketed Native bridge path; if that bridge is unavailable,
+         * it falls back to Hls.js with the ticketed URL rather than a raw source URL.
+         */
+        def originalNativeRadioCondition = ''' if(!window.__jonNativeRadioFallback && window.JONNativePlayer
+    && typeof window.JONNativePlayer.playRadio==="function"){'''
+        def secureNativeRadioCondition = ''' if(!window.__jonNativeRadioFallback && window.JONNativePlayer
+    && typeof window.JONNativePlayer.playRadio==="function"
+    && String(currentStation.accessTier||"free").toLowerCase()!=="premium"){'''
+        if (html.count(originalNativeRadioCondition) == 1) {
+            html = html.replace(originalNativeRadioCondition, secureNativeRadioCondition)
+        } else if (!html.contains('String(currentStation.accessTier||"free").toLowerCase()!=="premium"')) {
+            throw new GradleException("Mobile Premium Radio fix: native fallback guard not found safely.")
+        }
+
+        def originalPremiumQueueFilter = '''  const premiumQueueAllowed=!!(window.jonPremiumAccess&&window.jonPremiumAccess.ready&&window.jonPremiumAccess.allowed);
+  let playableStations=stations.filter(station=>
+   String(station.accessTier||"free").toLowerCase()!=="premium"||premiumQueueAllowed
+  );'''
+        def securePremiumQueueFilter = '''  let playableStations=stations.filter(station=>
+   String(station.accessTier||"free").toLowerCase()!=="premium"
+  );'''
+        if (html.count(originalPremiumQueueFilter) == 1) {
+            html = html.replace(originalPremiumQueueFilter, securePremiumQueueFilter)
+        } else if (!html.contains('let playableStations=stations.filter(station=>\n   String(station.accessTier||"free").toLowerCase()!=="premium"')) {
+            throw new GradleException("Mobile Premium Radio fix: native media-session queue filter not found safely.")
+        }
+
         def premiumStateMarker = "let previousVolume=.8;"
         def premiumStateReplacement = '''let previousVolume=.8;
 let radioPremiumStationIndex=-1;
