@@ -12,6 +12,10 @@
   let nativeReconnectAttempts = 0;
   const NATIVE_RETRY_DELAYS = [10000, 15000, 20000, 30000];
   const NATIVE_MAX_RETRIES = 8;
+  let premiumTicketRequestId = 0;
+  let premiumTicketExpiresAt = 0;
+  let premiumTicketRefreshTimer = null;
+  let premiumStationIndex = -1;
 
   const originalSelectStation = window.selectStation;
   const originalPlayCurrent = window.playCurrent;
@@ -24,6 +28,57 @@
 
   function stationList() {
     try { return Array.isArray(stations) ? stations : []; } catch (_) { return []; }
+  }
+
+  function isPremiumStation(station) {
+    return !!station && String(station.accessTier || "free").toLowerCase() === "premium";
+  }
+
+  function premiumAccessAllowed() {
+    const access = window.jonPremiumAccess || {};
+    return access.ready === true && access.allowed === true;
+  }
+
+  function clearPremiumTicketRefresh() {
+    if (premiumTicketRefreshTimer !== null) clearTimeout(premiumTicketRefreshTimer);
+    premiumTicketRefreshTimer = null;
+    premiumTicketExpiresAt = 0;
+    premiumStationIndex = -1;
+  }
+
+  function schedulePremiumTicketRefresh(index, expiresAt) {
+    clearPremiumTicketRefresh();
+    premiumStationIndex = index;
+    premiumTicketExpiresAt = Number(expiresAt) || 0;
+    if (!premiumTicketExpiresAt) return;
+    const delay = Math.max(1000, premiumTicketExpiresAt * 1000 - Date.now() - 120000);
+    premiumTicketRefreshTimer = setTimeout(function () {
+      premiumTicketRefreshTimer = null;
+      if (!nativeRadio || !currentStation || !isPremiumStation(currentStation)) return;
+      if (!premiumAccessAllowed()) {
+        window.stopRadio();
+        setRadioStatus("🔒 Premium access required");
+        return;
+      }
+      if (Number.isInteger(premiumStationIndex) && premiumStationIndex >= 0) {
+        playNativeStation(premiumStationIndex);
+      }
+    }, delay);
+  }
+
+  function validatePremiumTicket(ticket) {
+    if (!ticket || !ticket.url) throw new Error("Server returned an invalid Premium playback ticket");
+    const url = new URL(String(ticket.url));
+    const expiresAt = Number(ticket.expiresAt);
+    if (url.origin !== "https://jon-stream.vercel.app" ||
+        url.pathname !== "/api/hls" ||
+        !url.searchParams.get("ticket") ||
+        !url.searchParams.get("channelId") ||
+        !Number.isFinite(expiresAt) ||
+        expiresAt <= Math.floor(Date.now() / 1000)) {
+      throw new Error("Server returned an invalid or expired Premium playback ticket");
+    }
+    return { url: url.href, expiresAt, isHls: ticket.isHls === true };
   }
 
   function setRadioStatus(message, isReady) {
@@ -89,9 +144,13 @@
       }
       const list = stationList();
       let index = list.indexOf(currentStation);
-      if (index < 0) index = list.findIndex(item => item && item.url === currentStation.url);
+      if (index < 0) index = list.findIndex(item => item && item.name === currentStation.name);
       if (index < 0) index = 0;
-      if (!requestNativePlayback(currentStation, index)) {
+      if (isPremiumStation(currentStation)) {
+        playNativeStation(index);
+        return;
+      }
+      if (!requestNativePlayback(currentStation, index, currentStation)) {
         scheduleNativeReconnect();
         return;
       }
@@ -188,8 +247,18 @@
 
       const list = stationList();
       let station = list.find(item => item && item.url === state.url) || null;
-      if (!station) station = { name: state.title || "JON FM ETHIOPIA", url: state.url, logo: "" };
+      if (!station && currentStation && String(currentStation.name || "") === String(state.title || "")) {
+        station = currentStation;
+      }
+      if (!station && state.title) {
+        station = list.find(item => item && String(item.name || "") === String(state.title)) || null;
+      }
+      if (!station) station = { name: state.title || "JON FM ETHIOPIA", url: state.url, logo: "", accessTier: "free" };
       currentStation = station;
+      if (isPremiumStation(station) && (!premiumTicketExpiresAt || Date.now() >= premiumTicketExpiresAt * 1000 - 120000)) {
+        const premiumIndex = list.indexOf(station);
+        if (premiumIndex >= 0) setTimeout(function () { playNativeStation(premiumIndex); }, 0);
+      }
 
       // Restore the in-app Radio Player artwork as well as its text/status.
       // The native notification already carries the station artwork; the WebView
@@ -247,19 +316,35 @@
     return "";
   }
 
-  function requestNativePlayback(station, index) {
+  function requestNativePlayback(station, index, sourceStation) {
     const list = stationList();
     if (!station || !/^https:\/\//i.test(String(station.url || ""))) return false;
-    const queue = list.map(item => ({
-      url: String(item && item.url || ""),
-      name: String(item && item.name || "JON FM ETHIOPIA"),
-      logo: String(item && item.logo || ""),
-      premiumHls: !!(item && item.premiumHls)
-    }));
-    const queueIsSafe = queue.length > 0 && queue.length <= 100 &&
-      queue.every(item => /^https:\/\//i.test(item.url));
-    const queueJson = queueIsSafe ? JSON.stringify(queue) : "";
-    const queueIndex = queueIsSafe ? index : 0;
+    const selectedStation = sourceStation || station;
+    const premium = isPremiumStation(selectedStation);
+    let queueJson = "";
+    let queueIndex = 0;
+    if (!premium) {
+      let playableStations = list.filter(item => !isPremiumStation(item));
+      if (playableStations.length > 100) {
+        const selectedIndex = playableStations.indexOf(selectedStation);
+        playableStations = selectedIndex >= 100
+          ? [selectedStation, ...playableStations.filter(item => item !== selectedStation).slice(0, 99)]
+          : playableStations.slice(0, 100);
+      }
+      const selectedIndex = playableStations.indexOf(selectedStation);
+      const queue = playableStations.map(item => ({
+        url: String(item && item.url || ""),
+        name: String(item && item.name || "JON FM ETHIOPIA"),
+        logo: String(item && item.logo || ""),
+        premiumHls: !!(item && item.premiumHls)
+      }));
+      const queueIsSafe = queue.length > 0 && queue.length <= 100 &&
+        queue.every(item => /^https:\/\//i.test(item.url));
+      queueJson = queueIsSafe ? JSON.stringify(queue) : "";
+      queueIndex = queueIsSafe && selectedIndex >= 0 ? selectedIndex : 0;
+    }
+    // Premium stations deliberately use a single ticketed URL with no raw-URL
+    // station queue, so lock-screen Next/Previous cannot bypass authorization.
     return bridge.playRadio(
       station.url,
       station.name || "JON FM ETHIOPIA",
@@ -271,21 +356,19 @@
     );
   }
 
-  function playNativeStation(index) {
-    const list = stationList();
-    const station = list[index];
-    if (!station || !/^https:\/\//i.test(String(station.url || ""))) return false;
+  function startNativeStationPlayback(sourceStation, playbackStation, index, expiresAt) {
     clearNativeReconnect(true);
-    if (!requestNativePlayback(station, index)) return false;
+    if (!requestNativePlayback(playbackStation, index, sourceStation)) return false;
 
     nativeRadio = true;
     window.__jonNativeRadioActive = true;
     window.__jonNativeRadioPlaying = false;
-    currentStation = station;
-    // Keep the native playback path in sync with the in-app station title and logo.
+    currentStation = sourceStation;
+    if (isPremiumStation(sourceStation)) schedulePremiumTicketRefresh(index, expiresAt);
+    else clearPremiumTicketRefresh();
     try {
       if (typeof renderRadioStationIdentity === "function") {
-        renderRadioStationIdentity(station);
+        renderRadioStationIdentity(sourceStation);
       }
     } catch (_) {}
     try { clearTimeout(reconnectTimer); } catch (_) {}
@@ -296,12 +379,46 @@
       radioPlayer.load();
     } catch (_) {}
     const label = document.getElementById("nowPlaying");
-    const status = document.getElementById("radioStatus");
-    if (label) label.innerHTML = "🔴 Now Playing: <b>" + escapeHTML(station.name || "JON FM ETHIOPIA") + "</b>";
+    if (label) label.innerHTML = "🔴 Now Playing: <b>" + escapeHTML(sourceStation.name || "JON FM ETHIOPIA") + "</b>";
     setRadioStatus("🔄 Connecting...");
     updateNativeRadioDiagnostics("Connecting");
     clearBrowserMediaSession();
     return true;
+  }
+
+  function playNativeStation(index) {
+    const list = stationList();
+    const station = list[index];
+    if (!station || !/^https:\/\//i.test(String(station.url || ""))) return false;
+    if (isPremiumStation(station)) {
+      if (!premiumAccessAllowed()) {
+        if (typeof window.jonShowPremiumUpgrade === "function") window.jonShowPremiumUpgrade();
+        setRadioStatus("🔒 Premium access required");
+        return true;
+      }
+      const requestId = ++premiumTicketRequestId;
+      setRadioStatus("🔐 Authorizing Premium radio...");
+      if (typeof window.jonGetPremiumPlaybackUrl !== "function") {
+        setRadioStatus("🔒 Secure Premium playback is not configured");
+        return true;
+      }
+      Promise.resolve().then(() => window.jonGetPremiumPlaybackUrl(station)).then(ticket => {
+        if (requestId !== premiumTicketRequestId || stationList()[index] !== station) return;
+        const secureTicket = validatePremiumTicket(ticket);
+        const playbackStation = { ...station, url: secureTicket.url, premiumHls: secureTicket.isHls };
+        if (!startNativeStationPlayback(station, playbackStation, index, secureTicket.expiresAt)) {
+          setRadioStatus("🔒 Native Premium playback could not start");
+        }
+      }).catch(error => {
+        if (requestId !== premiumTicketRequestId) return;
+        console.warn("JON Native Premium Radio authorization failed:", error);
+        setRadioStatus("🔒 Premium authorization failed — please sign in again or contact support");
+      });
+      return true;
+    }
+    premiumTicketRequestId++;
+    clearPremiumTicketRefresh();
+    return startNativeStationPlayback(station, station, index, 0);
   }
 
   window.selectStation = function (index) {
@@ -312,6 +429,19 @@
 
   window.playCurrent = function () {
     if (nativeRadio) {
+      if (isPremiumStation(currentStation)) {
+        if (!premiumAccessAllowed()) {
+          window.stopRadio();
+          setRadioStatus("🔒 Premium access required");
+          return;
+        }
+        const index = premiumStationIndex >= 0 ? premiumStationIndex : stationList().indexOf(currentStation);
+        if (!premiumTicketExpiresAt || Date.now() >= premiumTicketExpiresAt * 1000 - 120000) {
+          if (index >= 0) playNativeStation(index);
+          else setRadioStatus("🔒 Premium playback authorization expired");
+          return;
+        }
+      }
       clearNativeReconnect(false);
       const accepted = bridge.resumeRadio();
       if (accepted) {
@@ -367,6 +497,8 @@
   };
 
   window.stopRadio = function () {
+    premiumTicketRequestId++;
+    clearPremiumTicketRefresh();
     if (nativeRadio) {
       clearNativeReconnect(true);
       bridge.stopRadio();
@@ -411,6 +543,8 @@
       return;
     }
     if (event === "timer_expired" || event === "stopped") {
+      premiumTicketRequestId++;
+      clearPremiumTicketRefresh();
       clearNativeReconnect(true);
       nativeRadio = false;
       applyTimer(0);
