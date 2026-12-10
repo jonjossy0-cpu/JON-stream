@@ -408,7 +408,12 @@
         return true;
       }
       Promise.resolve().then(() => window.jonGetPremiumPlaybackUrl(station)).then(ticket => {
-        if (requestId !== premiumTicketRequestId || stationList()[index] !== station) return;
+        if (requestId !== premiumTicketRequestId) return;
+        if (stationList()[index] !== station) {
+          premiumTicketRequestInFlight = false;
+          premiumTicketRequestStationIndex = -1;
+          return;
+        }
         premiumTicketRequestInFlight = false;
         premiumTicketRequestStationIndex = -1;
         const secureTicket = validatePremiumTicket(ticket);
