@@ -240,7 +240,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
    if(!/^[a-zA-Z0-9_-]{1,100}$/.test(channelId))throw new Error("Premium channel ID is missing");
    const user=auth.currentUser;
    if(!user||!user.emailVerified)throw new Error("Sign in with a verified email first");
-   const token=await user.getIdToken(true),apiOrigin="https://jon-stream.vercel.app";
+   const token=await user.getIdToken(true),apiOrigin="https://jon-stream-git-preview-mobile-74-premium-2b6a70-jonjossy0-5772.vercel.app";
    const response=await fetch(apiOrigin+"/api/subscription/playback-ticket",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({channelId}),cache:"no-store"});
    let data={};try{data=await response.json()}catch(_){}
    if(!response.ok)throw new Error(data.error||("Playback authorization failed ("+response.status+")"));
