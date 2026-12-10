@@ -3773,9 +3773,15 @@ body.jon-ad-visible{padding-bottom:85px}
         name:x.name.trim(),
         url:x.url.trim(),
         logo:typeof x.logo==='string'?x.logo:'',
-        accessTier:String(x.accessTier||'free').toLowerCase()==='premium'?'premium':'free'
+        accessTier:String(x.accessTier||'free').toLowerCase()==='premium'?'premium':'free',
+        /* Read only an explicitly configured private-catalog key. Do not
+           change the public payload or guess that a generic row ID is a
+           Premium catalog ID. The ticket API validates this key server-side. */
+        premiumChannelId:[x.premiumChannelId,x.playbackChannelId,x.channelId].find(v=>typeof v==='string'&&v.trim())||''
       }));
-      const merged=[...stations,...incoming];
+      /* Fresh Firebase metadata must win for a matching URL so an updated
+         Premium tier/channel key is not masked by the bundled Free row. */
+      const merged=[...incoming,...stations];
       const seen=new Set();
       stations=merged.filter(x=>{const k=String(x.url||'').trim(); if(!k||seen.has(k)) return false; seen.add(k); return true;});
       renderStations(getRadioList());
