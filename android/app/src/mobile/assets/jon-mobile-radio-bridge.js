@@ -72,7 +72,7 @@
     if (!ticket || !ticket.url) throw new Error("Server returned an invalid Premium playback ticket");
     const url = new URL(String(ticket.url));
     const expiresAt = Number(ticket.expiresAt);
-    if (url.origin !== "https://jon-stream.vercel.app" ||
+    if (!["https://jon-stream.vercel.app", "https://jon-stream-git-preview-mobile-74-premium-2b6a70-jonjossy0-5772.vercel.app"].includes(url.origin) ||
         url.pathname !== "/api/hls" ||
         !url.searchParams.get("ticket") ||
         !url.searchParams.get("channelId") ||
