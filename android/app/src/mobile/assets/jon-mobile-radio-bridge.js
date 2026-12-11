@@ -269,30 +269,27 @@
     if (!station || !/^https:\/\//i.test(String(station.url || ""))) return false;
     const selectedStation = sourceStation || station;
     const premium = isPremiumStation(selectedStation);
-    let queueJson = "";
-    let queueIndex = 0;
-    if (!premium) {
-      let playableStations = list.filter(item => !isPremiumStation(item));
-      if (playableStations.length > 100) {
-        const selectedIndex = playableStations.indexOf(selectedStation);
-        playableStations = selectedIndex >= 100
-          ? [selectedStation, ...playableStations.filter(item => item !== selectedStation).slice(0, 99)]
-          : playableStations.slice(0, 100);
-      }
+    // Keep notification Next/Previous available for both tiers, but never mix
+    // Free and Premium stations in the native queue. Premium queues are created
+    // only after the app's Premium authorization gate has allowed playback.
+    let playableStations = list.filter(item => isPremiumStation(item) === premium);
+    if (playableStations.length > 100) {
       const selectedIndex = playableStations.indexOf(selectedStation);
-      const queue = playableStations.map(item => ({
-        url: String(item && item.url || ""),
-        name: String(item && item.name || "JON FM ETHIOPIA"),
-        logo: String(item && item.logo || ""),
-        premiumHls: !!(item && item.premiumHls)
-      }));
-      const queueIsSafe = queue.length > 0 && queue.length <= 100 &&
-        queue.every(item => /^https:\/\//i.test(item.url));
-      queueJson = queueIsSafe ? JSON.stringify(queue) : "";
-      queueIndex = queueIsSafe && selectedIndex >= 0 ? selectedIndex : 0;
+      playableStations = selectedIndex >= 100
+        ? [selectedStation, ...playableStations.filter(item => item !== selectedStation).slice(0, 99)]
+        : playableStations.slice(0, 100);
     }
-    // Premium stations deliberately use a single station URL with no station queue,
-    // so lock-screen Next/Previous cannot bypass the app's Premium authorization.
+    const selectedIndex = playableStations.indexOf(selectedStation);
+    const queue = playableStations.map(item => ({
+      url: String(item && item.url || ""),
+      name: String(item && item.name || "JON FM ETHIOPIA"),
+      logo: String(item && item.logo || ""),
+      premiumHls: !!(item && item.premiumHls)
+    }));
+    const queueIsSafe = queue.length > 1 && queue.length <= 100 &&
+      queue.every(item => /^https:\/\//i.test(item.url));
+    const queueJson = queueIsSafe ? JSON.stringify(queue) : "";
+    const queueIndex = queueIsSafe && selectedIndex >= 0 ? selectedIndex : 0;
     return bridge.playRadio(
       station.url,
       station.name || "JON FM ETHIOPIA",
