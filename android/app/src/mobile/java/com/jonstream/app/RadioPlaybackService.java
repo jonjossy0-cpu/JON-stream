@@ -11,7 +11,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
@@ -39,6 +41,8 @@ public final class RadioPlaybackService extends MediaSessionService {
     public static final String ACTION_SET_VOLUME = "com.jonstream.app.radio.SET_VOLUME";
     public static final String ACTION_TIMER_START = "com.jonstream.app.radio.TIMER_START";
     public static final String ACTION_TIMER_CANCEL = "com.jonstream.app.radio.TIMER_CANCEL";
+    public static final String ACTION_SET_PREMIUM_ACCESS = "com.jonstream.app.radio.SET_PREMIUM_ACCESS";
+    public static final String EXTRA_PREMIUM_ALLOWED = "com.jonstream.app.radio.PREMIUM_ALLOWED";
     public static final String EXTRA_TIMER_MINUTES = "com.jonstream.app.radio.TIMER_MINUTES";
     private static final String RADIO_PREFS = "jon_radio_state";
 
@@ -56,6 +60,8 @@ public final class RadioPlaybackService extends MediaSessionService {
     private MediaSession mediaSession;
     private final Handler timerHandler = new Handler(Looper.getMainLooper());
     private final Runnable sleepTimerRunnable = this::finishSleepTimer;
+    private final Set<String> premiumStationUrls = new HashSet<>();
+    private volatile boolean premiumAccessAllowed;
 
     @Override
     public void onCreate() {
@@ -66,7 +72,8 @@ public final class RadioPlaybackService extends MediaSessionService {
         player = new ExoPlayer.Builder(this).build();
         // Keep a live radio station selected when its stream ends; explicit
         // media-session Next/Previous actions still move through the station queue.
-        player.setRepeatMode(Player.REPEAT_MODE_ONE);
+        // Keep Next/Previous available for the complete station queue.
+        player.setRepeatMode(Player.REPEAT_MODE_OFF);
         player.setAudioAttributes(
                 new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
@@ -107,6 +114,11 @@ public final class RadioPlaybackService extends MediaSessionService {
 
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
+                if (isPlaying && isCurrentStationPremium() && !premiumAccessAllowed) {
+                    player.pause();
+                    sendEvent("premium_access_required", null);
+                    return;
+                }
                 persistPlayerState();
                 if (player.getPlaybackState() == Player.STATE_READY
                         || player.getPlaybackState() == Player.STATE_BUFFERING) {
@@ -116,6 +128,11 @@ public final class RadioPlaybackService extends MediaSessionService {
 
             @Override
             public void onMediaItemTransition(MediaItem mediaItem, int reason) {
+                if (isCurrentStationPremium() && !premiumAccessAllowed) {
+                    // Selection is allowed; Premium audio remains gated.
+                    player.pause();
+                    sendEvent("premium_access_required", null);
+                }
                 persistPlayerState();
                 sendEvent("station_changed", null);
             }
@@ -145,7 +162,8 @@ public final class RadioPlaybackService extends MediaSessionService {
                 || ACTION_STOP.equals(action)
                 || ACTION_SET_VOLUME.equals(action)
                 || ACTION_TIMER_START.equals(action)
-                || ACTION_TIMER_CANCEL.equals(action);
+                || ACTION_TIMER_CANCEL.equals(action)
+                || ACTION_SET_PREMIUM_ACCESS.equals(action);
 
         // MediaSessionService treats unknown start intents as invalid media-button
         // actions and may stop itself. Pass null for our app-owned commands while still
@@ -179,6 +197,12 @@ public final class RadioPlaybackService extends MediaSessionService {
         } else if (ACTION_TIMER_CANCEL.equals(action)) {
             cancelSleepTimer();
             sendEvent("timer_cancelled", null);
+        } else if (ACTION_SET_PREMIUM_ACCESS.equals(action)) {
+            premiumAccessAllowed = intent.getBooleanExtra(EXTRA_PREMIUM_ALLOWED, false);
+            if (!premiumAccessAllowed && isCurrentStationPremium() && player != null) {
+                player.pause();
+                sendEvent("premium_access_required", null);
+            }
         }
         return result;
     }
@@ -210,6 +234,7 @@ public final class RadioPlaybackService extends MediaSessionService {
 
         String mimeType = intent.getStringExtra(EXTRA_MIME_TYPE);
         String artwork = intent.getStringExtra(EXTRA_ARTWORK_URI);
+        premiumAccessAllowed = intent.getBooleanExtra(EXTRA_PREMIUM_ALLOWED, false);
         String playlistJson = intent.getStringExtra(EXTRA_PLAYLIST_JSON);
         int stationIndex = intent.getIntExtra(EXTRA_STATION_INDEX, 0);
         List<MediaItem> queue = buildStationQueue(playlistJson);
@@ -283,6 +308,7 @@ public final class RadioPlaybackService extends MediaSessionService {
     }
 
     private List<MediaItem> buildStationQueue(String raw) {
+        premiumStationUrls.clear();
         if (raw == null || raw.length() > 65536) return null;
         try {
             JSONArray stations = new JSONArray(raw);
@@ -296,6 +322,9 @@ public final class RadioPlaybackService extends MediaSessionService {
                 if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
                         || uri.getUserInfo() != null) return null;
                 String name = station.optString("name", "JON Stream Radio");
+                if ("premium".equalsIgnoreCase(station.optString("accessTier", "free"))) {
+                    premiumStationUrls.add(url);
+                }
                 String logo = station.optString("logo", "");
                 Uri artwork = null;
                 if (!logo.isEmpty()) {
@@ -310,6 +339,12 @@ public final class RadioPlaybackService extends MediaSessionService {
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    private boolean isCurrentStationPremium() {
+        if (player == null || player.getCurrentMediaItem() == null
+                || player.getCurrentMediaItem().localConfiguration == null) return false;
+        return premiumStationUrls.contains(player.getCurrentMediaItem().localConfiguration.uri.toString());
     }
 
     private String inferMimeType(String rawUrl, boolean premiumHls) {
