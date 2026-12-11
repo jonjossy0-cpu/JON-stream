@@ -197,6 +197,11 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         def tierCss = '\n<style id="jonMobileAccessTier">.jon-access-tier{display:inline-block;margin-top:4px;padding:3px 7px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.25px;line-height:1.2}.jon-access-tier.free{color:#86efac;background:#14532d;border:1px solid #166534}.jon-access-tier.premium{color:#fde68a;background:#78350f;border:1px solid #92400e}</style>\n'
         if (!html.contains('id="jonMobileAccessTier"')) html = html.replace("</head>", tierCss + "</head>")
 
+
+        /* Premium Radio authorization stays on the shared Production flow in index.html.
+         * The native bridge receives the original station URL only after jonPremiumAccess allows it.
+         */
+
         def target = outputFile.get().asFile
         target.parentFile.mkdirs()
         target.setText(html, "UTF-8")
