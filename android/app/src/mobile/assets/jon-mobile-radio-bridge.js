@@ -480,6 +480,7 @@
     const access = event && event.detail ? event.detail : window.jonPremiumAccess || {};
     try { bridge.setPremiumAccessAllowed(access.ready === true && access.allowed === true); } catch (_) {}
   });
+  try { bridge.setPremiumAccessAllowed(premiumAccessAllowed()); } catch (_) {}
   window.addEventListener("pageshow", syncFromNative);
   window.addEventListener("focus", syncFromNative);
   document.addEventListener("visibilitychange", function () {
