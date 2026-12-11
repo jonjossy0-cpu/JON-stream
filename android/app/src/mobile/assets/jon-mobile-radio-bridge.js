@@ -291,8 +291,8 @@
       queueJson = queueIsSafe ? JSON.stringify(queue) : "";
       queueIndex = queueIsSafe && selectedIndex >= 0 ? selectedIndex : 0;
     }
-    // Premium stations deliberately use a single ticketed URL with no raw-URL
-    // station queue, so lock-screen Next/Previous cannot bypass authorization.
+    // Premium stations deliberately use a single station URL with no station queue,
+    // so lock-screen Next/Previous cannot bypass the app's Premium authorization.
     return bridge.playRadio(
       station.url,
       station.name || "JON FM ETHIOPIA",
@@ -312,7 +312,6 @@
     window.__jonNativeRadioActive = true;
     window.__jonNativeRadioPlaying = false;
     currentStation = sourceStation;
-    clearPremiumTicketRefresh();
     try {
       if (typeof renderRadioStationIdentity === "function") {
         renderRadioStationIdentity(sourceStation);
@@ -342,7 +341,6 @@
       setRadioStatus("🔒 Premium access required");
       return true;
     }
-    clearPremiumTicketRefresh();
     return startNativeStationPlayback(station, station, index, 0);
   }
 
@@ -414,7 +412,6 @@
   };
 
   window.stopRadio = function () {
-    clearPremiumTicketRefresh();
     if (nativeRadio) {
       clearNativeReconnect(true);
       bridge.stopRadio();
@@ -459,7 +456,6 @@
       return;
     }
     if (event === "timer_expired" || event === "stopped") {
-      clearPremiumTicketRefresh();
       clearNativeReconnect(true);
       nativeRadio = false;
       applyTimer(0);
