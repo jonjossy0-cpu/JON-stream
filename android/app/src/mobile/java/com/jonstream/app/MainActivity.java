@@ -840,7 +840,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean playRadio(String url, String title, String mimeType, float volume,
-                                   String artworkUri, String playlistJson, int stationIndex) {
+                                   String artworkUri, String playlistJson, int stationIndex, boolean premiumAllowed) {
             try {
                 if (!isSafeRadioUrl(url)) return false;
                 if (mimeType != null && !mimeType.isEmpty()
@@ -856,6 +856,7 @@ public class MainActivity extends Activity {
                 intent.putExtra(RadioPlaybackService.EXTRA_TITLE, title == null ? "JON Stream Radio" : title);
                 intent.putExtra(RadioPlaybackService.EXTRA_MIME_TYPE, mimeType == null ? "" : mimeType);
                 intent.putExtra(RadioPlaybackService.EXTRA_VOLUME, Math.max(0f, Math.min(1f, volume)));
+                intent.putExtra(RadioPlaybackService.EXTRA_PREMIUM_ALLOWED, premiumAllowed);
                 if (artworkUri != null && artworkUri.length() <= 8192) {
                     Uri artwork = Uri.parse(artworkUri);
                     if ("https".equalsIgnoreCase(artwork.getScheme()) && artwork.getHost() != null) {
@@ -878,6 +879,17 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {
                 return false;
             }
+        }
+
+        @JavascriptInterface
+        public boolean setPremiumAccessAllowed(boolean allowed) {
+            try {
+                Intent intent = new Intent(MainActivity.this, RadioPlaybackService.class);
+                intent.setAction(RadioPlaybackService.ACTION_SET_PREMIUM_ACCESS);
+                intent.putExtra(RadioPlaybackService.EXTRA_PREMIUM_ALLOWED, allowed);
+                startService(intent);
+                return true;
+            } catch (Exception ignored) { return false; }
         }
 
         @JavascriptInterface
