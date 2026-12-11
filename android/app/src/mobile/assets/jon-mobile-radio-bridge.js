@@ -366,8 +366,7 @@
     window.__jonNativeRadioActive = true;
     window.__jonNativeRadioPlaying = false;
     currentStation = sourceStation;
-    if (isPremiumStation(sourceStation)) schedulePremiumTicketRefresh(index, expiresAt);
-    else clearPremiumTicketRefresh();
+    clearPremiumTicketRefresh();
     try {
       if (typeof renderRadioStationIdentity === "function") {
         renderRadioStationIdentity(sourceStation);
@@ -392,45 +391,9 @@
     const list = stationList();
     const station = list[index];
     if (!station || !/^https:\/\//i.test(String(station.url || ""))) return false;
-    if (isPremiumStation(station)) {
-      if (!premiumAccessAllowed()) {
-        if (typeof window.jonShowPremiumUpgrade === "function") window.jonShowPremiumUpgrade();
-        setRadioStatus("🔒 Premium access required");
-        return true;
-      }
-      if (premiumTicketRequestInFlight && premiumTicketRequestStationIndex === index) return true;
-      const requestId = ++premiumTicketRequestId;
-      premiumTicketRequestInFlight = true;
-      premiumTicketRequestStationIndex = index;
-      setRadioStatus("🔐 Authorizing Premium radio...");
-      if (typeof window.jonGetPremiumPlaybackUrl !== "function") {
-        premiumTicketRequestInFlight = false;
-        premiumTicketRequestStationIndex = -1;
-        setRadioStatus("🔒 Premium authorization is still loading — please retry");
-        return true;
-      }
-      Promise.resolve().then(() => window.jonGetPremiumPlaybackUrl(station)).then(ticket => {
-        if (requestId !== premiumTicketRequestId) return;
-        if (stationList()[index] !== station) {
-          premiumTicketRequestInFlight = false;
-          premiumTicketRequestStationIndex = -1;
-          return;
-        }
-        premiumTicketRequestInFlight = false;
-        premiumTicketRequestStationIndex = -1;
-        const secureTicket = validatePremiumTicket(ticket);
-        const playbackStation = { ...station, url: secureTicket.url, premiumHls: secureTicket.isHls };
-        if (!startNativeStationPlayback(station, playbackStation, index, secureTicket.expiresAt)) {
-          setRadioStatus("🔒 Native Premium playback could not start");
-        }
-      }).catch(error => {
-        if (requestId !== premiumTicketRequestId) return;
-        premiumTicketRequestInFlight = false;
-        premiumTicketRequestStationIndex = -1;
-        console.warn("JON Native Premium Radio authorization failed:", error);
-        const detail = String(error && error.message || "Unknown authorization error").slice(0, 120);
-        setRadioStatus("🔒 Premium authorization failed: " + detail);
-      });
+    if (isPremiumStation(station) && !premiumAccessAllowed()) {
+      if (typeof window.jonShowPremiumUpgrade === "function") window.jonShowPremiumUpgrade();
+      setRadioStatus("🔒 Premium access required");
       return true;
     }
     premiumTicketRequestId++;
