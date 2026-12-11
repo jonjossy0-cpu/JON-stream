@@ -269,13 +269,9 @@
     if (!station || !/^https:\/\//i.test(String(station.url || ""))) return false;
     const selectedStation = sourceStation || station;
     const premium = isPremiumStation(selectedStation);
-    // Authorized Premium members can navigate the complete station catalog,
-    // including Premium -> Free and Free -> Premium transitions. Free members
-    // receive a Free-only queue so native notification controls cannot bypass
-    // the existing Premium authorization gate.
-    let playableStations = premiumAccessAllowed()
-      ? list.slice()
-      : list.filter(item => !isPremiumStation(item));
+    // Navigation is independent from entitlement: always expose every station.
+    // The native service gates Premium playback, never Next/Previous selection.
+    let playableStations = list.slice();
     if (playableStations.length > 100) {
       const selectedIndex = playableStations.indexOf(selectedStation);
       playableStations = selectedIndex >= 100
@@ -287,7 +283,8 @@
       url: String(item && item.url || ""),
       name: String(item && item.name || "JON FM ETHIOPIA"),
       logo: String(item && item.logo || ""),
-      premiumHls: !!(item && item.premiumHls)
+      premiumHls: !!(item && item.premiumHls),
+      accessTier: isPremiumStation(item) ? "premium" : "free"
     }));
     const queueIsSafe = queue.length > 1 && queue.length <= 100 &&
       queue.every(item => /^https:\/\//i.test(item.url));
@@ -300,7 +297,8 @@
       Number(radioPlayer && radioPlayer.volume),
       station.logo || "",
       queueJson,
-      queueIndex
+      queueIndex,
+      premiumAccessAllowed()
     );
   }
 
@@ -478,6 +476,10 @@
     // Paused is reflected separately from the Play/Pause transport control.
   };
 
+  window.addEventListener("jon-premium-access-changed", function (event) {
+    const access = event && event.detail ? event.detail : window.jonPremiumAccess || {};
+    try { bridge.setPremiumAccessAllowed(access.ready === true && access.allowed === true); } catch (_) {}
+  });
   window.addEventListener("pageshow", syncFromNative);
   window.addEventListener("focus", syncFromNative);
   document.addEventListener("visibilitychange", function () {
