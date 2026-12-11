@@ -308,6 +308,7 @@ public final class RadioPlaybackService extends MediaSessionService {
     }
 
     private List<MediaItem> buildStationQueue(String raw) {
+        premiumStationUrls.clear();
         if (raw == null || raw.length() > 65536) return null;
         try {
             JSONArray stations = new JSONArray(raw);
