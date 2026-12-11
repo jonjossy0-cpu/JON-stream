@@ -269,10 +269,13 @@
     if (!station || !/^https:\/\//i.test(String(station.url || ""))) return false;
     const selectedStation = sourceStation || station;
     const premium = isPremiumStation(selectedStation);
-    // Keep notification Next/Previous available for both tiers, but never mix
-    // Free and Premium stations in the native queue. Premium queues are created
-    // only after the app's Premium authorization gate has allowed playback.
-    let playableStations = list.filter(item => isPremiumStation(item) === premium);
+    // Authorized Premium members can navigate the complete station catalog,
+    // including Premium -> Free and Free -> Premium transitions. Free members
+    // receive a Free-only queue so native notification controls cannot bypass
+    // the existing Premium authorization gate.
+    let playableStations = premiumAccessAllowed()
+      ? list.slice()
+      : list.filter(item => !isPremiumStation(item));
     if (playableStations.length > 100) {
       const selectedIndex = playableStations.indexOf(selectedStation);
       playableStations = selectedIndex >= 100
