@@ -12,13 +12,6 @@
   let nativeReconnectAttempts = 0;
   const NATIVE_RETRY_DELAYS = [10000, 15000, 20000, 30000];
   const NATIVE_MAX_RETRIES = 8;
-  let premiumTicketRequestId = 0;
-  let premiumTicketRequestInFlight = false;
-  let premiumTicketRequestStationIndex = -1;
-  let premiumTicketExpiresAt = 0;
-  let premiumTicketRefreshTimer = null;
-  let premiumStationIndex = -1;
-
   const originalSelectStation = window.selectStation;
   const originalPlayCurrent = window.playCurrent;
   const originalPauseRadio = window.pauseRadio;
@@ -39,48 +32,6 @@
   function premiumAccessAllowed() {
     const access = window.jonPremiumAccess || {};
     return access.ready === true && access.allowed === true;
-  }
-
-  function clearPremiumTicketRefresh() {
-    if (premiumTicketRefreshTimer !== null) clearTimeout(premiumTicketRefreshTimer);
-    premiumTicketRefreshTimer = null;
-    premiumTicketExpiresAt = 0;
-    premiumStationIndex = -1;
-  }
-
-  function schedulePremiumTicketRefresh(index, expiresAt) {
-    clearPremiumTicketRefresh();
-    premiumStationIndex = index;
-    premiumTicketExpiresAt = Number(expiresAt) || 0;
-    if (!premiumTicketExpiresAt) return;
-    const delay = Math.max(1000, premiumTicketExpiresAt * 1000 - Date.now() - 120000);
-    premiumTicketRefreshTimer = setTimeout(function () {
-      premiumTicketRefreshTimer = null;
-      if (!nativeRadio || !currentStation || !isPremiumStation(currentStation)) return;
-      if (!premiumAccessAllowed()) {
-        window.stopRadio();
-        setRadioStatus("🔒 Premium access required");
-        return;
-      }
-      if (Number.isInteger(premiumStationIndex) && premiumStationIndex >= 0) {
-        playNativeStation(premiumStationIndex);
-      }
-    }, delay);
-  }
-
-  function validatePremiumTicket(ticket) {
-    if (!ticket || !ticket.url) throw new Error("Server returned an invalid Premium playback ticket");
-    const url = new URL(String(ticket.url));
-    const expiresAt = Number(ticket.expiresAt);
-    if (!["https://jon-stream.vercel.app", "https://jon-stream-git-preview-mobile-74-premium-2b6a70-jonjossy0-5772.vercel.app"].includes(url.origin) ||
-        url.pathname !== "/api/hls" ||
-        !url.searchParams.get("ticket") ||
-        !url.searchParams.get("channelId") ||
-        !Number.isFinite(expiresAt) ||
-        expiresAt <= Math.floor(Date.now() / 1000)) {
-      throw new Error("Server returned an invalid or expired Premium playback ticket");
-    }
-    return { url: url.href, expiresAt, isHls: ticket.isHls === true };
   }
 
   function setRadioStatus(message, isReady) {
@@ -257,11 +208,6 @@
       }
       if (!station) station = { name: state.title || "JON FM ETHIOPIA", url: state.url, logo: "", accessTier: "free" };
       currentStation = station;
-      if (isPremiumStation(station) && (!premiumTicketExpiresAt || Date.now() >= premiumTicketExpiresAt * 1000 - 120000)) {
-        const premiumIndex = list.indexOf(station);
-        if (premiumIndex >= 0) setTimeout(function () { playNativeStation(premiumIndex); }, 0);
-      }
-
       // Restore the in-app Radio Player artwork as well as its text/status.
       // The native notification already carries the station artwork; the WebView
       // must refresh its own hero image when it reconnects to the native session.
@@ -396,9 +342,6 @@
       setRadioStatus("🔒 Premium access required");
       return true;
     }
-    premiumTicketRequestId++;
-    premiumTicketRequestInFlight = false;
-    premiumTicketRequestStationIndex = -1;
     clearPremiumTicketRefresh();
     return startNativeStationPlayback(station, station, index, 0);
   }
@@ -411,18 +354,10 @@
 
   window.playCurrent = function () {
     if (nativeRadio) {
-      if (isPremiumStation(currentStation)) {
-        if (!premiumAccessAllowed()) {
-          window.stopRadio();
-          setRadioStatus("🔒 Premium access required");
-          return;
-        }
-        const index = premiumStationIndex >= 0 ? premiumStationIndex : stationList().indexOf(currentStation);
-        if (!premiumTicketExpiresAt || Date.now() >= premiumTicketExpiresAt * 1000 - 120000) {
-          if (index >= 0) playNativeStation(index);
-          else setRadioStatus("🔒 Premium playback authorization expired");
-          return;
-        }
+      if (isPremiumStation(currentStation) && !premiumAccessAllowed()) {
+        window.stopRadio();
+        setRadioStatus("🔒 Premium access required");
+        return;
       }
       clearNativeReconnect(false);
       const accepted = bridge.resumeRadio();
@@ -479,9 +414,6 @@
   };
 
   window.stopRadio = function () {
-    premiumTicketRequestId++;
-    premiumTicketRequestInFlight = false;
-    premiumTicketRequestStationIndex = -1;
     clearPremiumTicketRefresh();
     if (nativeRadio) {
       clearNativeReconnect(true);
@@ -527,9 +459,6 @@
       return;
     }
     if (event === "timer_expired" || event === "stopped") {
-      premiumTicketRequestId++;
-      premiumTicketRequestInFlight = false;
-      premiumTicketRequestStationIndex = -1;
       clearPremiumTicketRefresh();
       clearNativeReconnect(true);
       nativeRadio = false;
