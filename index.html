@@ -1983,41 +1983,46 @@ img.jon-ad-media{
 
 
 <style id="jonRadioAdvancedSleepTimerUI">
-/* Radio-only sleep timer treatment; no TV/player playback styles are changed. */
+/* Radio-only Ultra Premium sleep timer. TV styles and playback controls remain untouched. */
 .radio-section .timer-box{
- position:relative;overflow:hidden;
- border:1px solid rgba(70,155,255,.28);
- background:radial-gradient(ellipse at 5% 0%,rgba(0,145,255,.16),transparent 48%),linear-gradient(145deg,#101d31,#0b1424);
- box-shadow:0 12px 30px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.06);
+ position:relative;isolation:isolate;overflow:hidden;padding:18px;
+ border:1px solid rgba(67,169,255,.38);border-radius:20px;
+ background:radial-gradient(ellipse at 8% 0%,rgba(0,145,255,.22),transparent 48%),radial-gradient(ellipse at 100% 100%,rgba(227,27,55,.13),transparent 46%),linear-gradient(145deg,#101f36,#091321 72%);
+ box-shadow:0 14px 34px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.09);
 }
-.radio-section .timer-box .box-title{display:flex;align-items:center;gap:9px;color:#f4f8ff;letter-spacing:.3px}
-.radio-section .timer-box .box-title:before{
- content:"";width:30px;height:30px;flex:0 0 30px;border-radius:10px;
- background:linear-gradient(145deg,#087cff,#32c7ff);box-shadow:0 4px 14px rgba(0,132,255,.3);
-}
-.radio-section .timer-box .box-title:after{content:"◷";position:absolute;left:22px;top:17px;color:#fff;font-size:20px;font-weight:900}
-.radio-section .timer-row button{
- border:1px solid rgba(125,177,235,.22);border-radius:10px;
- background:rgba(255,255,255,.07);color:#eaf3ff;font-weight:800;
- transition:background .18s,border-color .18s,transform .18s;
-}
-.radio-section .timer-row button:hover{background:rgba(0,132,255,.2);border-color:rgba(60,170,255,.65);transform:translateY(-1px)}
-.radio-section .timer-row button.stop{background:rgba(227,27,35,.16);border-color:rgba(255,75,85,.35);color:#ff9da4}
-.radio-section .timer-display{font-variant-numeric:tabular-nums;letter-spacing:2px;color:#58c8ff;text-shadow:0 0 18px rgba(42,172,255,.3)}
+.radio-section .timer-box:after{content:"";position:absolute;inset:5px;border:1px solid rgba(125,190,255,.1);border-radius:15px;pointer-events:none;z-index:-1}
+.radio-section .timer-box .box-title{display:flex;align-items:center;gap:10px;color:#f4f8ff;letter-spacing:.5px;font-weight:900}
+.radio-section .timer-box .box-title:before{content:"";width:34px;height:34px;flex:0 0 34px;border-radius:12px;background:linear-gradient(145deg,#087cff,#32c7ff);box-shadow:0 4px 17px rgba(0,132,255,.38)}
+.radio-section .timer-box .box-title:after{content:"◷";position:absolute;left:25px;top:22px;color:#fff;font-size:22px;font-weight:900}
+.radio-section .timer-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.radio-section .timer-row button{min-width:66px;border:1px solid rgba(125,177,235,.25);border-radius:12px;background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.035));color:#eaf3ff;font-weight:900;transition:background .18s,border-color .18s,transform .18s,box-shadow .18s}
+.radio-section .timer-row button:hover{background:rgba(0,132,255,.23);border-color:rgba(60,170,255,.72);transform:translateY(-2px);box-shadow:0 5px 16px rgba(0,132,255,.16)}
+.radio-section .timer-row button.stop{background:rgba(227,27,35,.16);border-color:rgba(255,75,85,.38);color:#ff9da4}
+.radio-section .timer-display{margin-top:14px;padding:12px 14px;border-radius:13px;border:1px solid rgba(49,178,255,.2);background:rgba(2,10,22,.45);font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:2px;color:#70d5ff;text-shadow:0 0 18px rgba(42,172,255,.42)}
 .radio-section .jon-radio-countdown{
- display:flex;align-items:center;gap:12px;margin:12px 0 4px;padding:11px 14px;
- border:1px solid rgba(49,178,255,.42);border-radius:15px;
- background:linear-gradient(110deg,rgba(0,105,210,.2),rgba(12,26,48,.94) 55%,rgba(173,25,55,.15));
- box-shadow:0 0 20px rgba(0,130,255,.13),inset 0 1px rgba(255,255,255,.06);
+ display:flex;align-items:center;gap:13px;margin:13px 0 5px;padding:12px 14px;min-width:0;
+ border:1px solid rgba(49,178,255,.5);border-radius:18px;
+ background:radial-gradient(ellipse at 0 50%,rgba(0,132,255,.22),transparent 52%),linear-gradient(110deg,rgba(7,25,48,.98),rgba(12,26,48,.97) 62%,rgba(87,12,32,.35));
+ box-shadow:0 0 22px rgba(0,130,255,.17),inset 0 1px rgba(255,255,255,.08);
+ animation:jonRadioTimerAura 3.2s ease-in-out infinite;
 }
 .radio-section .jon-radio-countdown[hidden]{display:none!important}
-.jon-radio-countdown-icon{width:38px;height:38px;display:grid;place-items:center;flex:0 0 38px;border-radius:12px;background:linear-gradient(145deg,#087cff,#31c8ff);box-shadow:0 5px 16px rgba(0,132,255,.28)}
-.jon-radio-countdown-icon svg{width:23px;height:23px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.jon-radio-countdown-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
-.jon-radio-countdown-copy small{font-size:9px;font-weight:900;letter-spacing:1.5px;color:#9fc9f4}
-.jon-radio-countdown-copy b{font-size:21px;line-height:1.15;letter-spacing:2px;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 0 14px rgba(49,190,255,.42)}
-.jon-radio-countdown-live{margin-left:auto;padding:5px 8px;border-radius:20px;background:rgba(255,54,76,.14);border:1px solid rgba(255,75,95,.28);color:#ff9ca8;font-size:8px;font-weight:900;letter-spacing:1px;white-space:nowrap}
-@media(prefers-reduced-motion:reduce){.radio-section .timer-row button{transition:none}}
+.jon-radio-countdown-ring{position:relative;width:54px;height:54px;display:grid;place-items:center;flex:0 0 54px;filter:drop-shadow(0 0 8px rgba(0,155,255,.38))}
+.jon-radio-countdown-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.jon-countdown-track,.jon-countdown-progress{fill:none;stroke-width:4}
+.jon-countdown-track{stroke:rgba(150,194,235,.18)}
+.jon-countdown-progress{stroke:url(#jonTimerRingGradient);stroke:#25c5ff;stroke-linecap:round;stroke-dasharray:169.65;stroke-dashoffset:0;transition:stroke-dashoffset .8s linear;filter:drop-shadow(0 0 4px rgba(0,190,255,.8))}
+.jon-radio-countdown-ring-icon{position:relative;z-index:1;font-size:25px;font-weight:900;color:#fff;text-shadow:0 0 10px #12aaff}
+.jon-radio-countdown-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.jon-radio-countdown-copy small{font-size:9px;font-weight:900;letter-spacing:1.6px;color:#9fcfff}
+.jon-radio-countdown-copy b{font-size:clamp(18px,4.5vw,23px);line-height:1.12;letter-spacing:1.5px;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 0 15px rgba(49,190,255,.55)}
+.jon-radio-countdown-copy em{font-size:9px;font-style:normal;color:#91a9c4;white-space:normal}
+.jon-radio-countdown-live{display:flex;align-items:center;gap:5px;margin-left:auto;padding:6px 8px;border-radius:20px;background:rgba(20,205,151,.1);border:1px solid rgba(49,220,170,.3);color:#7cf2cb;font-size:8px;font-weight:900;letter-spacing:.9px;white-space:nowrap}
+.jon-radio-countdown-live i{width:6px;height:6px;border-radius:50%;background:#39e6ae;box-shadow:0 0 8px #39e6ae;animation:jonTimerDot 1.5s ease-in-out infinite}
+@keyframes jonRadioTimerAura{0%,100%{box-shadow:0 0 17px rgba(0,130,255,.14),inset 0 1px rgba(255,255,255,.07)}50%{box-shadow:0 0 25px rgba(0,160,255,.27),inset 0 1px rgba(255,255,255,.1)}}
+@keyframes jonTimerDot{50%{opacity:.45;transform:scale(.78)}}
+@media(max-width:380px){.radio-section .jon-radio-countdown{gap:9px;padding:10px}.jon-radio-countdown-ring{width:48px;height:48px;flex-basis:48px}.jon-radio-countdown-live{font-size:7px;padding:5px 6px}}
+@media(prefers-reduced-motion:reduce){.radio-section .timer-row button,.radio-section .jon-radio-countdown,.jon-radio-countdown-live i{transition:none;animation:none}}
 </style>
 </head>
 
@@ -2192,9 +2197,12 @@ img.jon-ad-media{
   </div>
   <div class="now" id="nowPlaying">Select a radio station</div>
   <div class="jon-radio-countdown" id="radioPlayerTimer" aria-live="off" hidden>
-   <span class="jon-radio-countdown-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.2"></circle><path d="M12 8.5v4.8l3.1 1.8M9 2.5h6M18.2 5.8l1.4-1.4"></path></svg></span>
-   <span class="jon-radio-countdown-copy"><small>SLEEP TIMER</small><b id="radioPlayerTimerValue">00:00:00</b></span>
-   <span class="jon-radio-countdown-live">COUNTDOWN</span>
+   <span class="jon-radio-countdown-ring" aria-hidden="true">
+    <svg viewBox="0 0 64 64"><circle class="jon-countdown-track" cx="32" cy="32" r="27"></circle><circle class="jon-countdown-progress" id="radioTimerProgress" cx="32" cy="32" r="27"></circle></svg>
+    <span class="jon-radio-countdown-ring-icon">◷</span>
+   </span>
+   <span class="jon-radio-countdown-copy"><small>RADIO SLEEP TIMER</small><b id="radioPlayerTimerValue">00:00:00</b><em>Radio will stop when the timer ends</em></span>
+   <span class="jon-radio-countdown-live"><i></i> ACTIVE</span>
   </div>
 
   <audio id="radioPlayer" preload="none" aria-label="Live radio audio"></audio>
@@ -2472,13 +2480,7 @@ img.jon-ad-media{
  </div>
 </div>
 
-<div class="footer">
- <img data-logo class="footer-logo" alt="JON FM ETHIOPIA">
- <br><br>
- 🇪🇹 Ethiopian Radio & TV
- <br><br>
- <strong>𝐉𝐎𝐍 𝐅𝐌 𝐄𝐓𝐇𝐈𝐎𝐏𝐈𝐀 🇪🇹</strong>
-</div>
+<!-- Removed the old footer logo and station branding as requested. -->
 
 </div>
 
@@ -3255,10 +3257,12 @@ function searchStations(){
 ===================================================== */
 let timerInterval=null;
 let timerEnd=0;
+let timerDurationMs=0;
 
 function startTimer(minutes){
  clearInterval(timerInterval);
- timerEnd=Date.now()+minutes*60000;
+ timerDurationMs=minutes*60000;
+ timerEnd=Date.now()+timerDurationMs;
  updateTimer();
  timerInterval=setInterval(updateTimer,1000);
 }
@@ -3268,13 +3272,16 @@ function updateTimer(){
  const timerDisplay=document.getElementById("timerDisplay");
  const playerTimer=document.getElementById("radioPlayerTimer");
  const playerTimerValue=document.getElementById("radioPlayerTimerValue");
+ const progress=document.getElementById("radioTimerProgress");
 
  if(!remaining){
   clearInterval(timerInterval);
   timerInterval=null;
   timerEnd=0;
+  timerDurationMs=0;
   if(timerDisplay)timerDisplay.innerHTML="Timer OFF";
   if(playerTimer)playerTimer.hidden=true;
+  if(progress)progress.style.strokeDashoffset="169.65";
   stopRadio();
   return;
  }
@@ -3284,9 +3291,11 @@ function updateTimer(){
  const m=Math.floor((total%3600)/60);
  const s=total%60;
  const formatted=String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+ const ratio=timerDurationMs>0?Math.max(0,Math.min(1,remaining/timerDurationMs)):0;
 
  if(timerDisplay)timerDisplay.innerHTML="⏱️ "+formatted;
  if(playerTimerValue)playerTimerValue.textContent=formatted;
+ if(progress)progress.style.strokeDashoffset=String((1-ratio)*169.65);
  if(playerTimer)playerTimer.hidden=false;
 }
 
@@ -3294,10 +3303,13 @@ function cancelTimer(){
  clearInterval(timerInterval);
  timerInterval=null;
  timerEnd=0;
+ timerDurationMs=0;
  const timerDisplay=document.getElementById("timerDisplay");
  const playerTimer=document.getElementById("radioPlayerTimer");
+ const progress=document.getElementById("radioTimerProgress");
  if(timerDisplay)timerDisplay.innerHTML="Timer OFF";
  if(playerTimer)playerTimer.hidden=true;
+ if(progress)progress.style.strokeDashoffset="169.65";
 }
 
 /* =====================================================
