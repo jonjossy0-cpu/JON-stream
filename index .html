@@ -215,9 +215,25 @@ button:active{transform:scale(.98)}
 .time-card .label{font-size:12px;color:var(--muted);font-weight:800;margin-bottom:5px}
 .time-card .time{font-size:20px;font-weight:900}
 .time-card .date{font-size:11px;color:var(--muted);margin-top:4px}
-.social-box{background:var(--card);border:1px solid var(--border);border-radius:17px;padding:15px;margin:16px 0}
-.social-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.social-link{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;text-decoration:none;background:var(--card2);color:var(--text);font-weight:800;font-size:12px;border:1px solid var(--border)}
+/* JON SOCIAL HUB — Preview-only visual refresh */
+.social-box{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(145deg,rgba(15,34,58,.97),rgba(7,17,31,.98));border:1px solid rgba(0,190,255,.28);border-radius:24px;padding:20px;margin:20px 0;box-shadow:0 16px 42px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.07)}
+.social-box:before{content:"";position:absolute;inset:-55% -20%;z-index:-1;pointer-events:none;background:conic-gradient(from 0deg,transparent 0 62%,rgba(0,190,255,.13),transparent 78%);animation:jonSocialSweep 13s linear infinite}
+.social-box:after{content:"";position:absolute;width:65%;height:130px;left:17%;top:-75px;z-index:-1;border-radius:50%;background:rgba(0,190,255,.17);filter:blur(38px);pointer-events:none}
+.social-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:5px}
+.social-heading .box-title{font-size:17px;letter-spacing:.06em;margin:0;color:#fff}
+.social-subtitle{font-size:10px;letter-spacing:.16em;font-weight:800;color:#8bdfff;margin:7px 0 17px}
+.social-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.social-link{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:112px;padding:13px 8px;border-radius:18px;text-decoration:none;background:linear-gradient(150deg,rgba(31,54,82,.88),rgba(12,27,47,.94));color:#fff;font-weight:800;font-size:12px;border:1px solid rgba(158,203,238,.16);box-shadow:0 7px 18px rgba(0,0,0,.18);transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease,background .28s ease;overflow:hidden}
+.social-link:before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(125deg,rgba(255,255,255,.11),transparent 42%);opacity:.65;z-index:-1}
+.social-link:hover,.social-link:focus-visible{transform:translateY(-5px) scale(1.025);border-color:rgba(0,205,255,.72);box-shadow:0 12px 27px rgba(0,160,255,.2),0 0 0 1px rgba(0,190,255,.12);outline:none}
+.social-icon{width:43px;height:43px;object-fit:contain;display:block;filter:drop-shadow(0 4px 8px rgba(0,0,0,.28));transition:transform .28s ease}
+.social-link:hover .social-icon{transform:scale(1.12) rotate(-3deg)}
+.social-name{line-height:1.2;text-align:center}
+.social-link.inbox-link{background:linear-gradient(145deg,#102d70,#07152f 72%);border-color:rgba(0,190,255,.38)}
+.inbox-mark{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#fff,#dbe8ff);color:#0739b8;font-size:28px;font-weight:1000;font-style:italic;letter-spacing:-.1em;text-shadow:2px 2px 0 #a9c5ff;box-shadow:0 5px 15px rgba(0,0,0,.35),inset 0 1px 2px #fff}
+@keyframes jonSocialSweep{to{transform:rotate(360deg)}}
+@media(max-width:520px){.social-box{padding:15px;border-radius:20px}.social-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.social-link{min-height:98px;padding:10px 5px;font-size:11px;border-radius:15px}.social-icon{width:38px;height:38px}.social-heading .box-title{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.social-box:before{animation:none}.social-link,.social-icon{transition:none}.social-link:hover,.social-link:focus-visible{transform:none}}
 
 .section{
  margin-top:0;
@@ -673,13 +689,19 @@ audio,video{
 
 </div>
 
-<div class="social-box">
- <div class="box-title">📱 JON SOCIAL MEDIA</div>
+<div class="social-box" aria-label="JON Media Service social links">
+ <div class="social-heading"><div class="box-title">JON SOCIAL MEDIA</div><span aria-hidden="true">✦</span></div>
+ <div class="social-subtitle">CONNECT WITH JON MEDIA SERVICE</div>
  <div class="social-grid">
-  <a class="social-link" href="https://www.instagram.com/jon_social_media_management?igsh=aHB0bmRpNGJlNGx1" target="_blank" rel="noopener">📸 Instagram</a>
-  <a class="social-link" href="https://www.facebook.com/share/1BprEbcqjP/" target="_blank" rel="noopener">📘 Facebook</a>
-  <a class="social-link" href="https://www.linkedin.com/in/jon-social-media-service-0865073b8?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener">💼 LinkedIn</a>
-  <a class="social-link" href="https://t.me/jon_social_media_management" target="_blank" rel="noopener">✈️ Telegram</a>
+  <a class="social-link" href="https://x.com/jonmediaservice" target="_blank" rel="noopener noreferrer" aria-label="JON Media Service on X"><img class="social-icon" src="https://cdn.simpleicons.org/x/FFFFFF" alt=""><span class="social-name">X</span></a>
+  <a class="social-link" href="https://www.tiktok.com/@jonmediaservice" target="_blank" rel="noopener noreferrer" aria-label="JON Media Service on TikTok"><img class="social-icon" src="https://cdn.simpleicons.org/tiktok/FFFFFF" alt=""><span class="social-name">TikTok</span></a>
+  <a class="social-link" href="https://www.facebook.com/jonsocialmediamanagement" target="_blank" rel="noopener noreferrer" aria-label="JON Media Service on Facebook"><img class="social-icon" src="https://cdn.simpleicons.org/facebook/1877F2" alt=""><span class="social-name">Facebook</span></a>
+  <a class="social-link" href="https://www.instagram.com/jon_social_media_management?igsh=aHB0bmRpNGJlNGx1" target="_blank" rel="noopener noreferrer" aria-label="JON Media Service on Instagram"><img class="social-icon" src="https://cdn.simpleicons.org/instagram/E4405F" alt=""><span class="social-name">Instagram</span></a>
+  <a class="social-link" href="https://www.linkedin.com/in/jon-media-service-0865073b8?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener noreferrer" aria-label="JON Media Service on LinkedIn"><img class="social-icon" src="https://cdn.simpleicons.org/linkedin/0A66C2" alt=""><span class="social-name">LinkedIn</span></a>
+  <a class="social-link" href="https://youtube.com/@jon_tube_et?si=maRPDwaUqyKdPyRy" target="_blank" rel="noopener noreferrer" aria-label="JON Tube on YouTube"><img class="social-icon" src="https://cdn.simpleicons.org/youtube/FF0033" alt=""><span class="social-name">YouTube</span></a>
+  <a class="social-link" href="https://t.me/jon_social_media_management" target="_blank" rel="noopener noreferrer" aria-label="JON Media Service on Telegram"><img class="social-icon" src="https://cdn.simpleicons.org/telegram/26A5E4" alt=""><span class="social-name">Telegram</span></a>
+  <a class="social-link" href="mailto:Jonmediaservice@gmail.com" aria-label="Email JON Media Service"><img class="social-icon" src="https://cdn.simpleicons.org/gmail/EA4335" alt=""><span class="social-name">Email</span></a>
+  <a class="social-link inbox-link" href="https://t.me/jon_media_service" target="_blank" rel="noopener noreferrer" aria-label="Open JON Inbox"><span class="inbox-mark" aria-hidden="true">J</span><span class="social-name">JON Inbox</span></a>
  </div>
 </div>
 
