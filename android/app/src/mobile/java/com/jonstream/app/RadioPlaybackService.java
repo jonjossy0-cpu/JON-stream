@@ -290,7 +290,10 @@ public final class RadioPlaybackService extends MediaSessionService {
 
     private void cancelSleepTimer() {
         timerHandler.removeCallbacks(sleepTimerRunnable);
-        getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit().remove("timerEndAt").apply();
+        getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit()
+                .remove("timerStartAt")
+                .remove("timerEndAt")
+                .apply();
     }
 
     private void finishSleepTimer() {
