@@ -3325,8 +3325,16 @@ function previousStation(){stepRadioStation(-1)}
 function nextStation(){stepRadioStation(1)}
 
 radioPlayer.addEventListener("playing",updateRadioTransportButton);
-radioPlayer.addEventListener("pause",updateRadioTransportButton);
-radioPlayer.addEventListener("ended",updateRadioTransportButton);
+radioPlayer.addEventListener("pause",()=>{
+ const box=document.querySelector(".radio-section .player");
+ if(box&&!window.__jonNativeRadioPlaying)box.classList.remove("jon-radio-playing");
+ updateRadioTransportButton();
+});
+radioPlayer.addEventListener("ended",()=>{
+ const box=document.querySelector(".radio-section .player");
+ if(box)box.classList.remove("jon-radio-playing");
+ updateRadioTransportButton();
+});
 
 radioPlayer.addEventListener("playing",()=>{
  const radioBox=document.querySelector(".radio-section .player");
@@ -5397,12 +5405,16 @@ window.__jonNativeRadioEvent=function(type,message){
  if(type==="paused"){
   window.__jonNativeRadioActive=true;
   window.__jonNativeRadioPlaying=false;
+  const box=document.querySelector(".radio-section .player");
+  if(box)box.classList.remove("jon-radio-playing");
   setRadioAdvancedStatus("⏸ Paused");
   updateRadioTransportButton();
   return;
  }
  if(type==="stopped"){
   window.__jonNativeRadioPlaying=false;
+  const box=document.querySelector(".radio-section .player");
+  if(box)box.classList.remove("jon-radio-playing");
   updateRadioTransportButton();
   return;
  }
@@ -8532,5 +8544,43 @@ document.addEventListener("keydown",function(event){if(event.key==="Escape")hide
   display:none !important;
   opacity:0 !important;
   background:none !important;
+}
+</style>
+<style id="jonRadioWaveMotionFix20261220">
+/* Strong, clearly visible station-wave movement; playback state remains controlled by radio events. */
+.radio-section .player.jon-radio-player-premium .jon-radio-station-hero .jon-radio-equalizer{
+ display:flex!important;visibility:visible!important;opacity:1!important;
+ align-items:center!important;justify-content:center!important;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-station-hero .jon-radio-equalizer i{
+ transform-origin:50% 50%!important;
+ animation-name:jonRadioWaveMotionStrong20261220!important;
+ animation-duration:620ms!important;
+ animation-timing-function:cubic-bezier(.42,0,.58,1)!important;
+ animation-iteration-count:infinite!important;
+ animation-direction:alternate!important;
+ animation-play-state:paused!important;
+ will-change:transform,opacity!important;
+}
+.radio-section .player.jon-radio-player-premium.jon-radio-playing .jon-radio-station-hero .jon-radio-equalizer i{
+ animation-play-state:running!important;
+ opacity:1!important;
+}
+.radio-section .player.jon-radio-player-premium:not(.jon-radio-playing) .jon-radio-station-hero .jon-radio-equalizer i{
+ animation-play-state:paused!important;
+ transform:scaleY(.24)!important;
+ opacity:.42!important;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-station-hero .jon-radio-equalizer i:nth-child(2){animation-delay:-170ms!important}
+.radio-section .player.jon-radio-player-premium .jon-radio-station-hero .jon-radio-equalizer i:nth-child(3){animation-delay:-340ms!important}
+.radio-section .player.jon-radio-player-premium .jon-radio-station-hero .jon-radio-equalizer i:nth-child(4){animation-delay:-90ms!important}
+.radio-section .player.jon-radio-player-premium .jon-radio-station-hero .jon-radio-equalizer i:nth-child(5){animation-delay:-260ms!important}
+@keyframes jonRadioWaveMotionStrong20261220{
+ 0%{transform:scaleY(.2);opacity:.62}
+ 45%{transform:scaleY(1.35);opacity:1}
+ 100%{transform:scaleY(.38);opacity:.78}
+}
+@media(max-width:600px){
+ .radio-section .player.jon-radio-player-premium .jon-radio-station-hero .jon-radio-equalizer{display:flex!important}
 }
 </style>
