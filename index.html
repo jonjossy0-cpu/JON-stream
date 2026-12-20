@@ -2203,6 +2203,101 @@ img.jon-ad-media{
  .radio-section #stations .station{transition:none!important}
  .radio-section .jon-radio-art-ring{animation:none!important}
 }
+
+<style id="jonRadioPreviewFeedbackRefinement20261220">
+/* PREVIEW refinement from user feedback — restore familiar player controls,
+   give station artwork more room, and match the standard section surfaces. */
+.radio-section{
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.radio-section .player.jon-radio-player-premium{
+  padding:clamp(15px,2.5vw,22px)!important;
+  border:1px solid var(--border)!important;
+  border-radius:18px!important;
+  background:var(--card)!important;
+  box-shadow:0 10px 26px rgba(0,0,0,.18)!important;
+  animation:none!important;
+}
+.radio-section .player.jon-radio-player-premium::before,
+.radio-section .player.jon-radio-player-premium::after{
+  content:none!important;
+  display:none!important;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-station-hero{
+  min-height:0!important;
+  margin:14px 0!important;
+  padding:14px!important;
+  border:1px solid var(--border)!important;
+  border-radius:16px!important;
+  background:var(--card2)!important;
+  box-shadow:none!important;
+}
+.radio-section .jon-radio-art-wrap{
+  flex:0 0 clamp(112px,20vw,148px)!important;
+  width:clamp(112px,20vw,148px)!important;
+  height:clamp(112px,20vw,148px)!important;
+  overflow:visible!important;
+  border:0!important;
+  border-radius:16px!important;
+  background:transparent!important;
+}
+.radio-section .jon-radio-art,
+.radio-section .jon-radio-art-fallback{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  max-width:none!important;
+  max-height:none!important;
+  padding:0!important;
+  object-fit:contain!important;
+  object-position:center!important;
+  border:0!important;
+  border-radius:12px!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.radio-section .jon-radio-art-fallback{
+  display:grid!important;
+  place-items:center!important;
+}
+.radio-section .jon-radio-art-ring{display:none!important}
+.radio-section .jon-radio-title{
+  font-size:clamp(19px,3.4vw,27px)!important;
+  letter-spacing:-.25px!important;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport{
+  gap:clamp(18px,5vw,34px)!important;
+  margin:17px auto 12px!important;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport .jon-radio-play-toggle{
+  width:88px!important;
+  height:88px!important;
+  border:1.5px solid rgba(255,89,111,.78)!important;
+  background:
+    radial-gradient(circle at 28% 18%,rgba(255,255,255,.48),transparent 27%),
+    radial-gradient(circle at 72% 85%,rgba(0,178,255,.23),transparent 48%),
+    linear-gradient(145deg,rgba(31,75,112,.78),rgba(8,20,39,.88) 55%,rgba(49,20,43,.82))!important;
+  box-shadow:inset 0 1px 3px rgba(255,255,255,.48),inset 0 -10px 20px rgba(0,0,0,.28),0 0 16px rgba(0,145,255,.42),0 0 28px rgba(227,27,35,.3),0 0 46px rgba(0,145,255,.14)!important;
+  animation:jonRadioGlassGlow 3.4s ease-in-out infinite!important;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport .jon-radio-skip-btn{
+  width:62px!important;height:62px!important;
+}
+@media(max-width:600px){
+  .radio-section .player.jon-radio-player-premium{padding:13px!important}
+  .radio-section .player.jon-radio-player-premium .jon-radio-station-hero{gap:12px!important;padding:12px!important}
+  .radio-section .jon-radio-art-wrap{flex:0 0 112px!important;width:112px!important;height:112px!important}
+  .radio-section .jon-radio-title{font-size:clamp(18px,4.5vw,23px)!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .radio-section .player.jon-radio-player-premium .jon-radio-transport .jon-radio-play-toggle{animation:none!important}
+}
+</style>
+
 </style>
 
 </head>
