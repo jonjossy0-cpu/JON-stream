@@ -1298,6 +1298,19 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null) setIntent(intent);
+        // Media notification taps must return to the existing WebView instead of
+        // creating/reloading a second JON Stream screen.
+        if (webView != null && !isFinishing() && !isDestroyed()) {
+            webView.post(() -> webView.evaluateJavascript(
+                    "if(typeof window.__jonNativeRadioResume==='function'){window.__jonNativeRadioResume();}else if(typeof window.__jonNativeRadioSync==='function'){window.__jonNativeRadioSync();}",
+                    null));
+        }
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         Bundle webState = new Bundle();
         if (webView != null) webView.saveState(webState);
