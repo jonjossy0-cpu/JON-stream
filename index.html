@@ -4537,15 +4537,13 @@ function renderTV(list){
 
    <span class="tv-stream-health testing" data-tv-health="${escapeHTML(channel.url)}" title="Checking TV stream…">●</span>
 
-   <button class="tv-play">▶</button>
+   <button class="tv-play" type="button" title="Play channel" aria-label="Play channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.8v12.4a1 1 0 0 0 1.5.86l10-6.2a1 1 0 0 0 0-1.72l-10-6.2A1 1 0 0 0 8 5.8Z" fill="currentColor"/></svg></button>
 
-   <button class="tv-channel-lock" type="button" title="${isJonChannelLocked(channel)?"Unlock channel":"Lock channel"}" aria-label="${isJonChannelLocked(channel)?"Unlock channel":"Lock channel"}">${isJonChannelLocked(channel)?"🔒":"🔓"}</button>
+   <button class="tv-channel-lock" type="button" title="${isJonChannelLocked(channel)?"Unlock channel":"Lock channel"}" aria-label="${isJonChannelLocked(channel)?"Unlock channel":"Lock channel"}"><svg viewBox="0 0 24 24" aria-hidden="true">${isJonChannelLocked(channel)?'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/>':'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/><path d="M12 14v3"/>'}</svg></button>
 
-   <button class="tv-move" type="button" title="Move channel by number" aria-label="Move channel by number">↕ MOVE</button>
+   <button class="tv-move" type="button" title="Move channel by number" aria-label="Move channel by number"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg><span>MOVE</span></button>
 
-   <button class="tv-favorite ${fav?"active":""}">
-    ${fav?"★":"☆"}
-   </button>
+   <button class="tv-favorite ${fav?"active":""}" type="button" title="${fav?"Remove favorite":"Add favorite"}" aria-label="${fav?"Remove favorite":"Add favorite"}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 20-1.45-1.32C5.4 14.02 2 10.94 2 7.15 2 4.07 4.42 1.7 7.45 1.7c1.71 0 3.35.8 4.55 2.08a6.18 6.18 0 0 1 4.55-2.08C19.58 1.7 22 4.07 22 7.15c0 3.79-3.4 6.87-8.55 11.54L12 20Z" /></svg></button>
   `;
 
   card.querySelector(".tv-play").onclick=async()=>{
@@ -8583,4 +8581,99 @@ document.addEventListener("keydown",function(event){if(event.key==="Escape")hide
 @media(max-width:600px){
  .radio-section .player.jon-radio-player-premium .jon-radio-station-hero .jon-radio-equalizer{display:flex!important}
 }
+</style>
+
+
+<style id="jonTvChannelPremiumCards20261220">
+/* Scoped TV channel-card visual refresh only. Keeps the existing vertical list,
+   channel order, event handlers, stream health checks and playback untouched. */
+#tvChannels .tv-card{
+ position:relative;isolation:isolate;overflow:hidden;
+ display:flex;align-items:center;gap:10px;
+ min-height:82px;padding:11px 12px;margin:0 0 10px;
+ border:1px solid rgba(91,157,205,.28);border-radius:18px;
+ background:radial-gradient(ellipse at 0% 0%,rgba(0,190,255,.12),transparent 48%),
+ linear-gradient(135deg,rgba(12,31,52,.98),rgba(10,20,36,.98) 66%,rgba(34,16,31,.96));
+ box-shadow:0 9px 24px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.055);
+ transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease;
+}
+#tvChannels .tv-card::before{
+ content:"";position:absolute;inset:0 0 auto;height:1px;pointer-events:none;
+ background:linear-gradient(90deg,transparent,rgba(65,213,255,.72),rgba(255,65,82,.5),transparent);
+ opacity:.8;
+}
+#tvChannels .tv-card:focus-within{
+ border-color:rgba(63,204,255,.72);
+ box-shadow:0 0 0 2px rgba(0,190,255,.1),0 12px 28px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.08);
+}
+#tvChannels .tv-number{
+ width:32px;height:32px;flex:0 0 32px;border-radius:10px;
+ color:#bcefff;font-size:12px;font-weight:900;
+ background:linear-gradient(145deg,rgba(0,165,220,.22),rgba(13,42,67,.9));
+ border:1px solid rgba(75,198,245,.34);
+ box-shadow:inset 0 1px rgba(255,255,255,.08);
+}
+#tvChannels .tv-logo{
+ width:60px;height:60px;flex:0 0 60px;padding:5px;
+ object-fit:contain;border-radius:50%;
+ background:linear-gradient(145deg,#fff,#dce8f2);
+ border:2px solid rgba(112,218,255,.58);
+ box-shadow:0 5px 16px rgba(0,0,0,.28),0 0 15px rgba(0,190,255,.2),inset 0 1px rgba(255,255,255,.9);
+}
+#tvChannels .tv-info{flex:1 1 auto;min-width:0}
+#tvChannels .tv-name{color:#f5fbff;font-size:14px;font-weight:900;line-height:1.25;letter-spacing:.1px;margin:0 0 4px}
+#tvChannels .tv-country{color:#9eb5ca;font-size:10px;font-weight:700;line-height:1.25}
+#tvChannels .jon-access-tier{font-size:9px;padding:3px 6px;border-radius:6px;letter-spacing:.45px}
+#tvChannels .tv-stream-health{margin:0 2px;flex:0 0 16px}
+#tvChannels .tv-card button{
+ display:grid;place-items:center;flex:0 0 38px;
+ width:38px;height:38px;min-width:38px;padding:0;border-radius:12px;
+ border:1px solid rgba(255,255,255,.1);
+ transition:transform .18s ease,filter .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+#tvChannels .tv-card button:active{transform:scale(.94)}
+#tvChannels .tv-card button svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#tvChannels .tv-card .tv-play{
+ color:#fff;background:linear-gradient(145deg,#ff5360,#d91627 68%,#a80d1a);
+ border-color:rgba(255,120,130,.58);
+ box-shadow:0 5px 14px rgba(227,27,35,.28),inset 0 1px rgba(255,255,255,.24);
+}
+#tvChannels .tv-card .tv-play svg{width:20px;height:20px;stroke:none}
+#tvChannels .tv-card .tv-channel-lock{
+ color:#b8edff;background:linear-gradient(150deg,rgba(37,83,112,.98),rgba(13,35,57,.99));
+ border-color:rgba(91,199,242,.4);
+ box-shadow:0 4px 12px rgba(0,115,175,.13),inset 0 1px rgba(255,255,255,.12);
+}
+#tvChannels .tv-card .tv-channel-lock svg{filter:drop-shadow(0 0 4px rgba(67,196,255,.28))}
+#tvChannels .tv-card .tv-move{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+ flex:0 0 43px;width:43px;height:42px;min-width:43px;padding:3px 2px;
+ color:#d7efff;background:linear-gradient(150deg,rgba(37,86,119,.98),rgba(15,39,63,.99));
+ border-color:rgba(91,199,242,.42);
+ box-shadow:0 4px 12px rgba(0,115,175,.14),inset 0 1px rgba(255,255,255,.1);
+}
+#tvChannels .tv-card .tv-move svg{width:17px;height:17px}
+#tvChannels .tv-card .tv-move span{font-size:7px;font-weight:950;line-height:1;letter-spacing:.65px}
+#tvChannels .tv-card .tv-favorite{
+ color:#c5d3e2;background:linear-gradient(145deg,rgba(37,54,76,.96),rgba(19,32,51,.98));
+ border-color:rgba(151,187,220,.2);
+}
+#tvChannels .tv-card .tv-favorite svg{width:18px;height:18px;fill:transparent;stroke:currentColor;stroke-width:1.8}
+#tvChannels .tv-card .tv-favorite.active{
+ color:#fff;background:linear-gradient(145deg,#ff5360,#c91425);
+ border-color:rgba(255,120,130,.58);box-shadow:0 4px 13px rgba(227,27,35,.22);
+}
+#tvChannels .tv-card .tv-favorite.active svg{fill:rgba(255,255,255,.95);stroke:#fff}
+@media(max-width:520px){
+ #tvChannels .tv-card{gap:6px;min-height:70px;padding:8px 7px;border-radius:15px}
+ #tvChannels .tv-number{width:25px;height:28px;flex-basis:25px;font-size:10px;border-radius:8px}
+ #tvChannels .tv-logo{width:48px;height:48px;flex-basis:48px;padding:4px;border-radius:50%}
+ #tvChannels .tv-name{font-size:11px;line-height:1.2}
+ #tvChannels .tv-country{font-size:9px}
+ #tvChannels .jon-access-tier{font-size:8px;padding:2px 5px}
+ #tvChannels .tv-stream-health{width:13px;height:13px;min-width:13px;flex-basis:13px;margin:0}
+ #tvChannels .tv-card button{width:30px;height:31px;min-width:30px;flex-basis:30px;border-radius:9px}
+ #tvChannels .tv-card button svg{width:16px;height:16px}\n #tvChannels .tv-card .tv-move{flex-basis:35px;width:35px;min-width:35px;height:34px;gap:0;padding:2px 1px}\n #tvChannels .tv-card .tv-move svg{width:14px;height:14px}\n #tvChannels .tv-card .tv-move span{font-size:6px;letter-spacing:.35px}
+}
+@media(prefers-reduced-motion:reduce){#tvChannels .tv-card,#tvChannels .tv-card button{transition:none}}
 </style>
