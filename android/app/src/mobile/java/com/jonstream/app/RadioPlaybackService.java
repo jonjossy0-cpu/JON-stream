@@ -268,7 +268,10 @@ public final class RadioPlaybackService extends MediaSessionService {
     private void startSleepTimer(int minutes) {
         if (player == null || player.getMediaItemCount() == 0 || minutes < 1 || minutes > 720) return;
         long endAt = System.currentTimeMillis() + minutes * 60_000L;
-        getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit().putLong("timerEndAt", endAt).apply();
+        getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit()
+                .putLong("timerStartAt", System.currentTimeMillis())
+                .putLong("timerEndAt", endAt)
+                .apply();
         scheduleSleepTimer(endAt);
         sendEvent("timer_started", null);
     }
