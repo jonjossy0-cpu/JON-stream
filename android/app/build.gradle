@@ -211,7 +211,7 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         } else if (!html.contains('if(subscriptionStatusInFlightUid===user.uid)return;')) {
             throw new GradleException("Mobile subscription request guard could not be inserted safely.")
         }
-        def subscriptionEnd = '     $("jonAccountMessage").textContent="Subscription could not be verified";\n     $("jonProfileRemaining").textContent="—";\n     $("jonAccountMessage").textContent="Premium playback is paused until your subscription can be verified. Check your connection and retry.";\n   }\n }'
+        def subscriptionEnd = '     $("jonProfilePlan").textContent="Subscription could not be verified";\n     $("jonProfileRemaining").textContent="—";\n     $("jonAccountMessage").textContent="Premium playback is paused until your subscription can be verified. Check your connection and retry.";\n   }\n }'
         def subscriptionEndMobile = '     $("jonAccountMessage").textContent="Subscription could not be verified";\n     $("jonProfileRemaining").textContent="—";\n     $("jonAccountMessage").textContent="Premium playback is paused until your subscription can be verified. Check your connection and retry.";\n   } finally {\n     if(subscriptionStatusInFlightUid===user.uid)subscriptionStatusInFlightUid="";\n   }\n }'
         if (html.count(subscriptionEnd) == 1) {
             html = html.replace(subscriptionEnd, subscriptionEndMobile)
