@@ -2181,7 +2181,7 @@ img.jon-ad-media{
 .radio-section #stations .station-name{color:#f5f9ff!important;font-weight:900!important}
 .radio-section #stations .station-status{color:#a7c0dc!important}
 .radio-section #stations .live-dot{display:none!important}
-.radio-section #stations .station-play{grid-area:play;border-radius:50%!important;color:#fff!important;background:linear-gradient(145deg,#ff5368 0%,#ed173f 58%,#b90932 100%)!important;border:1px solid rgba(255,116,137,.78)!important;box-shadow:inset 0 1px 2px rgba(255,255,255,.35),0 0 10px rgba(0,160,255,.42),0 0 19px rgba(0,145,255,.32),0 0 25px rgba(230,20,65,.20)!important}
+.radio-section #stations .station-play{grid-area:play;border-radius:50%!important;background:linear-gradient(145deg,#27dfff,#087cff)!important;box-shadow:0 0 15px rgba(0,153,255,.35)!important}
 .radio-section #stations .favorite-btn{grid-area:fav;border-radius:50%!important;background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.13)!important}
 .radio-section #stations .favorite-btn.active{color:#fff!important;background:linear-gradient(145deg,#ff3c56,#c50e37)!important}
 .radio-section .timer-display{border-radius:13px!important;background:rgba(0,9,24,.58)!important}
@@ -2203,8 +2203,191 @@ img.jon-ad-media{
  .radio-section #stations .station{transition:none!important}
  .radio-section .jon-radio-art-ring{animation:none!important}
 }
+
+<style id="jonRadioPreviewFeedbackRefinement20261220">
+/* PREVIEW refinement from user feedback — restore familiar player controls,
+   give station artwork more room, and match the standard section surfaces. */
+.radio-section{
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.radio-section .player.jon-radio-player-premium{
+  padding:clamp(15px,2.5vw,22px)!important;
+  border:1px solid var(--border)!important;
+  border-radius:18px!important;
+  background:var(--card)!important;
+  box-shadow:0 10px 26px rgba(0,0,0,.18)!important;
+  animation:none!important;
+}
+.radio-section .player.jon-radio-player-premium::before,
+.radio-section .player.jon-radio-player-premium::after{
+  content:none!important;
+  display:none!important;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-station-hero{
+  min-height:0!important;
+  margin:14px 0!important;
+  padding:14px!important;
+  border:1px solid var(--border)!important;
+  border-radius:16px!important;
+  background:var(--card2)!important;
+  box-shadow:none!important;
+}
+.radio-section .jon-radio-art-wrap{
+  flex:0 0 clamp(112px,20vw,148px)!important;
+  width:clamp(112px,20vw,148px)!important;
+  height:clamp(112px,20vw,148px)!important;
+  overflow:visible!important;
+  border:0!important;
+  border-radius:16px!important;
+  background:transparent!important;
+}
+.radio-section .jon-radio-art,
+.radio-section .jon-radio-art-fallback{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  max-width:none!important;
+  max-height:none!important;
+  padding:0!important;
+  object-fit:contain!important;
+  object-position:center!important;
+  border:0!important;
+  border-radius:12px!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.radio-section .jon-radio-art-fallback{
+  display:grid!important;
+  place-items:center!important;
+}
+.radio-section .jon-radio-art-ring{display:none!important}
+.radio-section .jon-radio-title{
+  font-size:clamp(19px,3.4vw,27px)!important;
+  letter-spacing:-.25px!important;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport{
+  gap:clamp(18px,5vw,34px)!important;
+  margin:17px auto 12px!important;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport .jon-radio-play-toggle{
+  width:88px!important;
+  height:88px!important;
+  border:1.5px solid rgba(255,89,111,.78)!important;
+  background:
+    radial-gradient(circle at 28% 18%,rgba(255,255,255,.48),transparent 27%),
+    radial-gradient(circle at 72% 85%,rgba(0,178,255,.23),transparent 48%),
+    linear-gradient(145deg,rgba(31,75,112,.78),rgba(8,20,39,.88) 55%,rgba(49,20,43,.82))!important;
+  box-shadow:inset 0 1px 3px rgba(255,255,255,.48),inset 0 -10px 20px rgba(0,0,0,.28),0 0 16px rgba(0,145,255,.42),0 0 28px rgba(227,27,35,.3),0 0 46px rgba(0,145,255,.14)!important;
+  animation:jonRadioGlassGlow 3.4s ease-in-out infinite!important;
+}
+.radio-section .player.jon-radio-player-premium .jon-radio-transport .jon-radio-skip-btn{
+  width:62px!important;height:62px!important;
+}
+@media(max-width:600px){
+  .radio-section .player.jon-radio-player-premium{padding:13px!important}
+  .radio-section .player.jon-radio-player-premium .jon-radio-station-hero{gap:12px!important;padding:12px!important}
+  .radio-section .jon-radio-art-wrap{flex:0 0 112px!important;width:112px!important;height:112px!important}
+  .radio-section .jon-radio-title{font-size:clamp(18px,4.5vw,23px)!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .radio-section .player.jon-radio-player-premium .jon-radio-transport .jon-radio-play-toggle{animation:none!important}
+}
 </style>
 
+</style>
+
+
+<style id="jonRadioRequestedRefinement20261220">
+/* Restore the page's original section backdrop. Keep the approved player design. */
+.radio-section{
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+/* Large circular station-logo frame with a clean cyan-blue halo. */
+.radio-section .jon-radio-art-wrap{
+  position:relative!important;
+  display:grid!important;place-items:center!important;
+  flex:0 0 clamp(112px,22vw,142px)!important;
+  width:clamp(112px,22vw,142px)!important;
+  height:clamp(112px,22vw,142px)!important;
+  min-width:clamp(112px,22vw,142px)!important;
+  border-radius:50%!important;
+  overflow:hidden!important;
+  border:2px solid rgba(52,190,255,.9)!important;
+  background:radial-gradient(circle,#132b48 0%,#07172b 72%)!important;
+  box-shadow:0 0 0 4px rgba(0,145,255,.10),0 0 18px rgba(0,155,255,.42),0 0 30px rgba(0,120,255,.20)!important;
+  transform:none!important;
+}
+.radio-section .jon-radio-art-wrap .jon-radio-art,
+.radio-section .jon-radio-art-wrap .jon-radio-art-fallback{
+  display:grid!important;place-items:center!important;
+  width:100%!important;height:100%!important;
+  max-width:none!important;max-height:none!important;
+  padding:8px!important;margin:0!important;
+  border:0!important;border-radius:50%!important;
+  object-fit:contain!important;object-position:center!important;
+  background:#fff!important;
+  box-shadow:none!important;transform:none!important;
+}
+.radio-section .jon-radio-art-wrap .jon-radio-art[hidden],
+.radio-section .jon-radio-art-wrap .jon-radio-art-fallback[hidden]{display:none!important}
+.radio-section .jon-radio-art-wrap .jon-radio-art-fallback{
+  font-size:48px!important;color:#e31b23!important;
+  background:radial-gradient(circle at 30% 25%,#fff,#e5edf7 78%)!important;
+}
+.radio-section .jon-radio-art-ring{
+  inset:0!important;border:1px solid rgba(60,190,255,.75)!important;
+  border-radius:50%!important;transform:none!important;
+  animation:none!important;pointer-events:none!important;
+  box-shadow:inset 0 0 15px rgba(0,145,255,.12)!important;
+}
+/* Larger static sound-wave bars beside the station identity. */
+.radio-section .jon-radio-equalizer{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 42px!important;width:42px!important;height:52px!important;
+  gap:4px!important;margin-left:auto!important;
+}
+.radio-section .jon-radio-equalizer i{
+  display:block!important;width:5px!important;flex:0 0 5px!important;
+  border-radius:5px!important;opacity:.95!important;
+  background:linear-gradient(180deg,#55e5ff 0%,#168cff 58%,#e52d58 100%)!important;
+  box-shadow:0 0 9px rgba(0,160,255,.42)!important;
+  animation:none!important;transform:none!important;
+}
+.radio-section .jon-radio-equalizer i:nth-child(1){height:20px!important}
+.radio-section .jon-radio-equalizer i:nth-child(2){height:34px!important}
+.radio-section .jon-radio-equalizer i:nth-child(3){height:48px!important}
+.radio-section .jon-radio-equalizer i:nth-child(4){height:30px!important}
+.radio-section .jon-radio-equalizer i:nth-child(5){height:40px!important}
+.radio-section .jon-radio-player-premium .jon-radio-equalizer i{animation:none!important;transform:none!important;opacity:.95!important}
+@media(max-width:600px){
+  .radio-section .jon-radio-art-wrap{
+    flex-basis:104px!important;width:104px!important;height:104px!important;min-width:104px!important;
+  }
+  .radio-section .jon-radio-art-wrap .jon-radio-art,
+  .radio-section .jon-radio-art-wrap .jon-radio-art-fallback{padding:7px!important}
+  .radio-section .jon-radio-art-wrap .jon-radio-art-fallback{font-size:40px!important}
+  .radio-section .jon-radio-equalizer{
+    display:flex!important;flex:0 0 34px!important;width:34px!important;height:44px!important;gap:3px!important;
+  }
+  .radio-section .jon-radio-equalizer i{width:4px!important;flex-basis:4px!important}
+  .radio-section .jon-radio-equalizer i:nth-child(1){height:17px!important}
+  .radio-section .jon-radio-equalizer i:nth-child(2){height:29px!important}
+  .radio-section .jon-radio-equalizer i:nth-child(3){height:40px!important}
+  .radio-section .jon-radio-equalizer i:nth-child(4){height:26px!important}
+  .radio-section .jon-radio-equalizer i:nth-child(5){height:34px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .radio-section .jon-radio-art-ring,.radio-section .jon-radio-equalizer i{animation:none!important}
+}
+</style>
 </head>
 
 <body>
@@ -2905,8 +3088,8 @@ function renderRadioStationIdentity(station){
  subtitle.textContent=station?"Live radio • Ready to play":"Select a station below to start listening";
  mode.textContent="";
  logo.onload=()=>{logo.hidden=false;fallback.hidden=true};
- logo.onerror=()=>{logo.hidden=true;fallback.hidden=false};
- if(station&&station.logo){logo.src=station.logo}else{logo.removeAttribute("src");logo.hidden=true;fallback.hidden=false}
+ logo.onerror=()=>{logo.hidden=true;fallback.hidden=!!station};
+ if(station&&station.logo){fallback.hidden=true;logo.hidden=true;logo.src=station.logo}else{logo.removeAttribute("src");logo.hidden=true;fallback.hidden=false}
  if(player)player.classList.remove("jon-radio-playing");
 }
 async function selectStation(index){
