@@ -84,6 +84,7 @@ public final class RadioPlaybackService extends MediaSessionService {
         player.setHandleAudioBecomingNoisy(true);
 
         Intent launchIntent = new Intent(this, MainActivity.class);
+        launchIntent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         int pendingIntentFlags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             pendingIntentFlags |= PendingIntent.FLAG_IMMUTABLE;
@@ -267,7 +268,10 @@ public final class RadioPlaybackService extends MediaSessionService {
     private void startSleepTimer(int minutes) {
         if (player == null || player.getMediaItemCount() == 0 || minutes < 1 || minutes > 720) return;
         long endAt = System.currentTimeMillis() + minutes * 60_000L;
-        getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit().putLong("timerEndAt", endAt).apply();
+        getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit()
+                .putLong("timerStartAt", System.currentTimeMillis())
+                .putLong("timerEndAt", endAt)
+                .apply();
         scheduleSleepTimer(endAt);
         sendEvent("timer_started", null);
     }
@@ -286,7 +290,10 @@ public final class RadioPlaybackService extends MediaSessionService {
 
     private void cancelSleepTimer() {
         timerHandler.removeCallbacks(sleepTimerRunnable);
-        getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit().remove("timerEndAt").apply();
+        getSharedPreferences(RADIO_PREFS, MODE_PRIVATE).edit()
+                .remove("timerStartAt")
+                .remove("timerEndAt")
+                .apply();
     }
 
     private void finishSleepTimer() {

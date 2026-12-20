@@ -7,7 +7,8 @@
     <application>
         <activity
             android:name=".MainActivity"
-            android:supportsPictureInPicture="true" />
+            android:supportsPictureInPicture="true"
+            android:launchMode="singleTop" />
         <!-- Isolated native UI migration shell; deliberately not the launcher. -->
         <activity
             android:name=".NativeAppShellActivity"

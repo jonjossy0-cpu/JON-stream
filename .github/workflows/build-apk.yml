@@ -10,6 +10,7 @@ on:
       - preview/mobile-7.4-native-jon-ui
       - preview/mobile-full-native-rebuild
       - preview/mobile-dual-player-fullscreen
+      - fix/mobile-apk-radio-lifecycle-timer-subscription-2026-12-20
   pull_request:
     branches:
       - mainv
@@ -37,7 +38,7 @@ jobs:
 
   build-debug:
     name: Build Mobile 7.4 debug APK (Preview only)
-    if: github.event_name == 'pull_request' || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/preview/mobile-7.4-native-jon-ui' || github.ref == 'refs/heads/preview/mobile-full-native-rebuild' || github.ref == 'refs/heads/preview/mobile-dual-player-fullscreen' || github.ref == 'refs/heads/preview/mobile-7.4-premium-radio-ticket-native'))
+    if: github.event_name == 'pull_request' || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/preview/mobile-7.4-native-jon-ui' || github.ref == 'refs/heads/preview/mobile-full-native-rebuild' || github.ref == 'refs/heads/preview/mobile-dual-player-fullscreen' || github.ref == 'refs/heads/preview/mobile-7.4-premium-radio-ticket-native' || github.ref == 'refs/heads/fix/mobile-apk-radio-lifecycle-timer-subscription-2026-12-20'))
     needs: security-check
     runs-on: ubuntu-latest
     timeout-minutes: 30

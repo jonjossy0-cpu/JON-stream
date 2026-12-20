@@ -942,6 +942,7 @@ public class MainActivity extends Activity {
                 state.put("title", prefs.getString("stationTitle", ""));
                 state.put("url", prefs.getString("stationUrl", ""));
                 state.put("stationIndex", prefs.getInt("stationIndex", 0));
+                state.put("timerStartAt", running ? prefs.getLong("timerStartAt", 0L) : 0L);
                 state.put("timerEndAt", running ? prefs.getLong("timerEndAt", 0L) : 0L);
             } catch (Exception ignored) {}
             return state.toString();
@@ -1295,6 +1296,19 @@ public class MainActivity extends Activity {
                 if (webView.canGoBack()) webView.goBack();
                 else super.onBackPressed();
             });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null) setIntent(intent);
+        // Media notification taps must return to the existing WebView instead of
+        // creating/reloading a second JON Stream screen.
+        if (webView != null && !isFinishing() && !isDestroyed()) {
+            webView.post(() -> webView.evaluateJavascript(
+                    "if(typeof window.__jonNativeRadioResume==='function'){window.__jonNativeRadioResume();}else if(typeof window.__jonNativeRadioSync==='function'){window.__jonNativeRadioSync();}",
+                    null));
+        }
     }
 
     @Override

@@ -5,6 +5,7 @@
 
   let nativeRadio = false;
   let nativeTimerInterval = null;
+  let nativeTimerStartAt = 0;
   let nativeTimerEndAt = 0;
   let syncing = false;
   let nativeReconnectTimer = null;
@@ -114,10 +115,14 @@
 
   function setTimerDisplay() {
     const display = document.getElementById("timerDisplay");
-    if (!display) return;
+    const playerTimer = document.getElementById("radioPlayerTimer");
+    const playerTimerValue = document.getElementById("radioPlayerTimerValue");
+    const progress = document.getElementById("radioTimerProgress");
     const remaining = Math.max(0, nativeTimerEndAt - Date.now());
     if (!remaining) {
-      display.textContent = "Timer OFF";
+      if (display) display.textContent = "Timer OFF";
+      if (playerTimer) playerTimer.hidden = true;
+      if (progress) progress.style.strokeDashoffset = "169.65";
       if (nativeTimerInterval !== null) clearInterval(nativeTimerInterval);
       nativeTimerInterval = null;
       return;
@@ -126,11 +131,19 @@
     const h = Math.floor(total / 3600);
     const m = Math.floor((total % 3600) / 60);
     const s = total % 60;
-    display.textContent = "⏱️ " + String(h).padStart(2, "0") + ":" +
+    const formatted = String(h).padStart(2, "0") + ":" +
       String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+    if (display) display.textContent = "⏱️ " + formatted;
+    if (playerTimerValue) playerTimerValue.textContent = formatted;
+    if (playerTimer) playerTimer.hidden = false;
+    if (progress && nativeTimerEndAt > nativeTimerStartAt) {
+      const ratio = Math.max(0, Math.min(1, remaining / (nativeTimerEndAt - nativeTimerStartAt)));
+      progress.style.strokeDashoffset = String((1 - ratio) * 169.65);
+    }
   }
 
-  function applyTimer(endAt) {
+  function applyTimer(startAt, endAt) {
+    nativeTimerStartAt = Number(startAt) || 0;
     nativeTimerEndAt = Number(endAt) > Date.now() ? Number(endAt) : 0;
     if (nativeTimerInterval !== null) clearInterval(nativeTimerInterval);
     nativeTimerInterval = null;
@@ -183,7 +196,7 @@
       nativeRadio = !!state.serviceRunning && !!state.url;
       window.__jonNativeRadioActive = nativeRadio;
       window.__jonNativeRadioPlaying = nativeRadio && !!state.isPlaying;
-      applyTimer(state.serviceRunning ? state.timerEndAt : 0);
+      applyTimer(state.serviceRunning ? state.timerStartAt : 0, state.serviceRunning ? state.timerEndAt : 0);
       if (nativeRadio) setRadioTransportButton(!!state.isPlaying);
 
       if (!nativeRadio) {
@@ -414,7 +427,7 @@
       clearNativeReconnect(true);
       bridge.stopRadio();
       nativeRadio = false;
-      applyTimer(0);
+      applyTimer(0, 0);
       clearBrowserMediaSession();
     }
     return originalStopRadio && originalStopRadio.apply(this, arguments);
@@ -431,7 +444,7 @@
       if (bridge.startRadioTimer(Number(minutes))) {
         try {
           const state = JSON.parse(bridge.getRadioState() || "{}");
-          applyTimer(state.timerEndAt);
+          applyTimer(state.timerStartAt, state.timerEndAt);
         } catch (_) {}
       }
       return;
@@ -449,6 +462,10 @@
   };
 
   window.__jonNativeRadioEvent = function (event, message) {
+    if (event === "timer_started" || event === "timer_cancelled") {
+      syncFromNative();
+      return;
+    }
     if (event === "error" && nativeRadio) {
       scheduleNativeReconnect();
       return;
@@ -481,6 +498,11 @@
     try { bridge.setPremiumAccessAllowed(access.ready === true && access.allowed === true); } catch (_) {}
   });
   try { bridge.setPremiumAccessAllowed(premiumAccessAllowed()); } catch (_) {}
+  window.__jonNativeRadioSync = syncFromNative;
+  window.__jonNativeRadioResume = function () {
+    syncFromNative();
+    if (typeof window.updateRadioTransportButton === "function") window.updateRadioTransportButton();
+  };
   window.addEventListener("pageshow", syncFromNative);
   window.addEventListener("focus", syncFromNative);
   document.addEventListener("visibilitychange", function () {
