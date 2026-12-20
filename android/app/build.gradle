@@ -197,6 +197,27 @@ def prepareMobileFullscreenControls = tasks.register("prepareMobileFullscreenCon
         def tierCss = '\n<style id="jonMobileAccessTier">.jon-access-tier{display:inline-block;margin-top:4px;padding:3px 7px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.25px;line-height:1.2}.jon-access-tier.free{color:#86efac;background:#14532d;border:1px solid #166534}.jon-access-tier.premium{color:#fde68a;background:#78350f;border:1px solid #92400e}</style>\n'
         if (!html.contains('id="jonMobileAccessTier"')) html = html.replace("</head>", tierCss + "</head>")
 
+        /* Mobile-only account-status request de-duplication. Keep server verification
+         * authoritative, but avoid launching overlapping status requests on app resume. */
+        def subscriptionCounter = 'let subscriptionStatusRequest=0;'
+        def subscriptionCounterMobile = subscriptionCounter + '\n let subscriptionStatusInFlightUid="";'
+        if (html.count(subscriptionCounter) == 1 && !html.contains('subscriptionStatusInFlightUid')) {
+            html = html.replace(subscriptionCounter, subscriptionCounterMobile)
+        }
+        def subscriptionStart = ' async function showSubscription(user){\n   const requestId=++subscriptionStatusRequest;'
+        def subscriptionStartMobile = ' async function showSubscription(user){\n   if(subscriptionStatusInFlightUid===user.uid)return;\n   subscriptionStatusInFlightUid=user.uid;\n   const requestId=++subscriptionStatusRequest;'
+        if (html.count(subscriptionStart) == 1 && html.contains('subscriptionStatusInFlightUid')) {
+            html = html.replace(subscriptionStart, subscriptionStartMobile)
+        } else if (!html.contains('if(subscriptionStatusInFlightUid===user.uid)return;')) {
+            throw new GradleException("Mobile subscription request guard could not be inserted safely.")
+        }
+        def subscriptionEnd = '     $("jonAccountMessage").textContent="Subscription could not be verified";\n     $("jonProfileRemaining").textContent="—";\n     $("jonAccountMessage").textContent="Premium playback is paused until your subscription can be verified. Check your connection and retry.";\n   }\n }'
+        def subscriptionEndMobile = '     $("jonAccountMessage").textContent="Subscription could not be verified";\n     $("jonProfileRemaining").textContent="—";\n     $("jonAccountMessage").textContent="Premium playback is paused until your subscription can be verified. Check your connection and retry.";\n   } finally {\n     if(subscriptionStatusInFlightUid===user.uid)subscriptionStatusInFlightUid="";\n   }\n }'
+        if (html.count(subscriptionEnd) == 1) {
+            html = html.replace(subscriptionEnd, subscriptionEndMobile)
+        } else if (!html.contains('if(subscriptionStatusInFlightUid===user.uid)subscriptionStatusInFlightUid="";')) {
+            throw new GradleException("Mobile subscription request cleanup could not be inserted safely.")
+        }
 
         /* Premium Radio authorization stays on the shared Production flow in index.html.
          * The native bridge receives the original station URL only after jonPremiumAccess allows it.
