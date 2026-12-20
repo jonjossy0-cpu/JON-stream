@@ -2446,16 +2446,17 @@ img.jon-ad-media{
  background:transparent!important;
 }
 .radio-section .jon-radio-equalizer i{
- animation:jonRadioWavePulse 900ms ease-in-out infinite alternate!important;
+ animation:jonRadioWavePulse 1.6s cubic-bezier(.4,0,.2,1) infinite alternate!important;
  transform-origin:center!important;
+ will-change:transform,opacity;
 }
-.radio-section .jon-radio-equalizer i:nth-child(2){animation-delay:120ms!important}
-.radio-section .jon-radio-equalizer i:nth-child(3){animation-delay:240ms!important}
-.radio-section .jon-radio-equalizer i:nth-child(4){animation-delay:360ms!important}
-.radio-section .jon-radio-equalizer i:nth-child(5){animation-delay:480ms!important}
+.radio-section .jon-radio-equalizer i:nth-child(2){animation-delay:160ms!important}
+.radio-section .jon-radio-equalizer i:nth-child(3){animation-delay:320ms!important}
+.radio-section .jon-radio-equalizer i:nth-child(4){animation-delay:480ms!important}
+.radio-section .jon-radio-equalizer i:nth-child(5){animation-delay:640ms!important}
 @keyframes jonRadioWavePulse{
- from{transform:scaleY(.48);opacity:.65}
- to{transform:scaleY(1);opacity:1}
+ from{transform:scaleY(.62);opacity:.76}
+ to{transform:scaleY(.94);opacity:1}
 }
 @media(max-width:600px){
  .radio-section #stations .station{grid-template-columns:56px minmax(0,1fr) 36px 36px!important}
