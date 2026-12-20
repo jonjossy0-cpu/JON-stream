@@ -942,6 +942,7 @@ public class MainActivity extends Activity {
                 state.put("title", prefs.getString("stationTitle", ""));
                 state.put("url", prefs.getString("stationUrl", ""));
                 state.put("stationIndex", prefs.getInt("stationIndex", 0));
+                state.put("timerStartAt", running ? prefs.getLong("timerStartAt", 0L) : 0L);
                 state.put("timerEndAt", running ? prefs.getLong("timerEndAt", 0L) : 0L);
             } catch (Exception ignored) {}
             return state.toString();
