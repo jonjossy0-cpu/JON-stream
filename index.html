@@ -3298,8 +3298,13 @@ function jonWorldHoliday(date){
  const p=jonCalendarParts(date,"Africa/Addis_Ababa","gregory","en");
  const events=[];
  const add=(name,icon,note)=>{if(!events.some(event=>event.name===name))events.push({name,icon,note});};
- // Official UN observances and recognized days of UN specialized agencies.
+ // Official UN observances and recognized days of UN specialized agencies, plus major global celebrations.
  const international=[
+  [1,1,"NEW YEAR’S DAY","🎆"],[1,4,"WORLD BRAILLE DAY","👁️"],[1,24,"INTERNATIONAL DAY OF EDUCATION","📚"],[1,26,"INTERNATIONAL DAY OF CLEAN ENERGY","⚡"],
+  [2,14,"VALENTINE’S DAY","❤️"],
+  [5,1,"INTERNATIONAL WORKERS’ DAY","✊"],
+  [10,31,"HALLOWEEN","🎃"],
+  [12,24,"CHRISTMAS EVE","🎄"],[12,31,"NEW YEAR’S EVE","🥂"]
   [1,4,"WORLD BRAILLE DAY","👁️"],[1,24,"INTERNATIONAL DAY OF EDUCATION","📚"],[1,26,"INTERNATIONAL DAY OF CLEAN ENERGY","⚡"],
   [2,2,"WORLD WETLANDS DAY","🌿"],[2,11,"INTERNATIONAL DAY OF WOMEN AND GIRLS IN SCIENCE","🔬"],[2,13,"WORLD RADIO DAY","📻"],[2,20,"WORLD DAY OF SOCIAL JUSTICE","⚖️"],[2,21,"INTERNATIONAL MOTHER LANGUAGE DAY","🗣️"],
   [3,3,"WORLD WILDLIFE DAY","🦁"],[3,8,"INTERNATIONAL WOMEN’S DAY","💜"],[3,20,"INTERNATIONAL DAY OF HAPPINESS","😊"],[3,21,"WORLD DOWN SYNDROME DAY","🧦"],[3,21,"INTERNATIONAL DAY FOR THE ELIMINATION OF RACIAL DISCRIMINATION","🤝"],[3,22,"WORLD WATER DAY","💧"],[3,24,"WORLD TUBERCULOSIS DAY","🩺"],[3,30,"INTERNATIONAL DAY OF ZERO WASTE","♻️"],
@@ -3314,6 +3319,10 @@ function jonWorldHoliday(date){
   [12,1,"WORLD AIDS DAY","❤️"],[12,3,"INTERNATIONAL DAY OF PERSONS WITH DISABILITIES","♿"],[12,5,"INTERNATIONAL VOLUNTEER DAY","🙌"],[12,9,"INTERNATIONAL ANTI-CORRUPTION DAY","⚖️"],[12,10,"HUMAN RIGHTS DAY","🤝"],[12,11,"INTERNATIONAL MOUNTAIN DAY","🏔️"],[12,18,"INTERNATIONAL MIGRANTS DAY","🌍"],[12,20,"INTERNATIONAL HUMAN SOLIDARITY DAY","🤝"]
  ];
  international.forEach(item=>{if(item[0]===p.month&&item[1]===p.day)add(item[2],item[3],"Official international observance");});
+ // Lunar New Year follows the Chinese lunisolar calendar and changes Gregorian date each year.
+ try{const lunar=jonCalendarParts(date,"Africa/Addis_Ababa","chinese","en");if(lunar.month===1&&lunar.day===1)add("LUNAR NEW YEAR • CHINESE NEW YEAR","🧧","Traditional lunar new year celebration");}catch(error){}
+ // Major Islamic celebrations use the Umm al-Qura calendar; local moon sighting may shift dates.
+ try{const islamic=jonCalendarParts(date,"Africa/Addis_Ababa","islamic-umalqura","en");const key=islamic.month+"-"+islamic.day;const islamicEvents={"10-1":["EID AL-FITR","☪️"],"12-10":["EID AL-ADHA","☪️"],"3-12":["MAWLID AL-NABI","☪️"]};if(islamicEvents[key])add(islamicEvents[key][0],islamicEvents[key][1],"Islamic date estimated by Umm al-Qura; local moon sighting may vary");}catch(error){}
  // Selected widely recognized official national days.
  const countries=[
   [1,26,"AUSTRALIA DAY","🇦🇺"],[2,6,"WAITANGI DAY • NEW ZEALAND","🇳🇿"],[2,11,"NATIONAL FOUNDATION DAY • JAPAN","🇯🇵"],
