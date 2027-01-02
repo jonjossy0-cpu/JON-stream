@@ -8518,7 +8518,7 @@ document.addEventListener("keydown",function(event){if(event.key==="Escape")hide
 
 <style id="jon-settings-bottom-nav-css">
 /* JON Stream Settings dock — Preview only; existing app features remain intact. */
-#jonAdvancedBar{display:none!important}
+/* Keep existing Advanced Search, My List, Recently Watched and More features available. The new Settings button is the only bottom-dock item. */
 #jonSettingsDock{position:fixed;left:0;right:0;bottom:0;z-index:9997;display:flex;justify-content:center;padding:8px 14px calc(8px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(180deg,transparent,rgba(3,10,22,.78) 24%,rgba(3,10,22,.96));}
 #jonSettingsOpen{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:9px;min-width:132px;min-height:48px;padding:10px 24px;border:1px solid rgba(77,190,255,.55);border-radius:16px;color:#fff;background:linear-gradient(135deg,#102b4b,#075b91 58%,#9b1c37);box-shadow:0 8px 30px rgba(0,128,220,.24),inset 0 1px rgba(255,255,255,.18);font-weight:900;letter-spacing:.3px;cursor:pointer}
 #jonSettingsOpen .jon-settings-gear{font-size:20px;line-height:1}
@@ -8555,7 +8555,7 @@ body.jon-native-fullscreen #jonSettingsDock,body.jon-native-fullscreen #jonSetti
    <button id="jonSettingsClose" type="button" aria-label="Close settings">✕</button>
   </div>
   <div class="jon-settings-language" style="margin:0 0 12px;padding:12px;border:1px solid rgba(88,190,255,.25);border-radius:14px;background:rgba(6,18,32,.55)">
-   <label for="jonSettingsLanguage" id="jonSettingsLanguageLabel" style="display:block;margin-bottom:7px;font-size:12px;font-weight:800;color:#d9edff">🌐 App Language</label>
+   <label for="jonSettingsLanguage" id="jonSettingsLanguageLabel" style="display:block;margin-bottom:7px;font-size:12px;font-weight:800;color:#d9edff">🌐 Settings Language</label>
    <select id="jonSettingsLanguage" style="width:100%;padding:11px;border-radius:10px;border:1px solid rgba(100,190,240,.35);background:#102b45;color:#fff;font-weight:800">
     <option value="am">🇪🇹 አማርኛ</option><option value="en">🇬🇧 English</option><option value="ar">🇸🇦 العربية</option>
    </select>
@@ -8578,9 +8578,9 @@ body.jon-native-fullscreen #jonSettingsDock,body.jon-native-fullscreen #jonSetti
  const open=document.getElementById('jonSettingsOpen'),shade=document.getElementById('jonSettingsShade'),close=document.getElementById('jonSettingsClose'),picker=document.getElementById('jonSettingsLanguage');
  if(!open||!shade||!close||!picker)return;
  const dict={
-  en:{nav:'SETTINGS',title:'JON Stream Settings',sub:'CONTROL • PERSONALIZE • PROTECT',language:'🌐 App Language',hint:'Language selection is saved on this device.',account:'Account Settings',accountDesc:'Profile, email, sign-in and sign-out.',appearance:'Appearance',appearanceDesc:'Theme and app language preferences.',playback:'Playback Settings',playbackDesc:'Player tools, audio, subtitles and network saver.',notifications:'Notifications',notificationsDesc:'Notification preferences for JON services.',security:'Privacy & Security',securityDesc:'TV parental lock and available account security controls.',premium:'Premium',premiumDesc:'Subscription, membership and payment details.',help:'Help & About',helpDesc:'Support and information about JON Stream',note:'JON MEDIA SERVICE • For Advanced Growth'},
-  am:{nav:'ቅንብሮች',title:'JON Stream ቅንብሮች',sub:'ቁጥጥር • ማስተካከያ • ደህንነት',language:'🌐 የመተግበሪያ ቋንቋ',hint:'የቋንቋ ምርጫዎ በዚህ መሣሪያ ይቀመጣል።',account:'የመለያ ቅንብሮች',accountDesc:'መገለጫ፣ ኢሜይል፣ መግቢያ እና መውጫ።',appearance:'ገጽታ',appearanceDesc:'የገጽታ እና የቋንቋ ምርጫዎች።',playback:'የማጫወቻ ቅንብሮች',playbackDesc:'የማጫወቻ መሣሪያዎች፣ ድምፅ፣ ንዑስ ጽሑፎች እና የዳታ ቁጠባ።',notifications:'ማሳወቂያዎች',notificationsDesc:'ለJON አገልግሎቶች የማሳወቂያ ምርጫዎች።',security:'ግላዊነት እና ደህንነት',securityDesc:'የTV የወላጅ መቆጣጠሪያ እና ያሉ የመለያ ደህንነት ቁጥጥሮች።',premium:'ፕሪሚየም',premiumDesc:'የደንበኝነት ሁኔታ፣ አባልነት እና የክፍያ ዝርዝሮች።',help:'እገዛ እና ስለ መተግበሪያው',helpDesc:'ድጋፍ እና ስለ JON Stream መረጃ።',note:'JON MEDIA SERVICE • ለዕድገት የላቀ መፍትሄ'},
-  ar:{nav:'الإعدادات',title:'إعدادات JON Stream',sub:'تحكم • تخصيص • حماية',language:'🌐 لغة التطبيق',hint:'يتم حفظ اختيار اللغة على هذا الجهاز.',account:'إعدادات الحساب',accountDesc:'الملف الشخصي والبريد الإلكتروني وتسجيل الدخول والخروج.',appearance:'المظهر',appearanceDesc:'تفضيلات المظهر ولغة التطبيق.',playback:'إعدادات التشغيل',playbackDesc:'أدوات المشغل والصوت والترجمة وتوفير البيانات.',notifications:'الإشعارات',notificationsDesc:'تفضيلات إشعارات خدمات JON.',security:'الخصوصية والأمان',securityDesc:'قفل الرقابة الأبوية للتلفاز وضوابط أمان الحساب المتاحة.',premium:'بريميوم',premiumDesc:'الاشتراك والعضوية وتفاصيل الدفع.',help:'المساعدة وحول التطبيق',helpDesc:'الدعم ومعلومات حول JON Stream',note:'JON MEDIA SERVICE • من أجل نمو متقدم'}
+  en:{nav:'SETTINGS',title:'JON Stream Settings',sub:'CONTROL • PERSONALIZE • PROTECT',language:'🌐 Settings Language',hint:'Language selection is saved on this device.',account:'Account Settings',accountDesc:'Profile, email, sign-in and sign-out.',appearance:'Appearance',appearanceDesc:'Theme and app language preferences.',playback:'Playback Settings',playbackDesc:'Player tools, audio, subtitles and network saver.',notifications:'Notifications',notificationsDesc:'Notification preferences for JON services.',security:'Privacy & Security',securityDesc:'TV parental lock and available account security controls.',premium:'Premium',premiumDesc:'Subscription, membership and payment details.',help:'Help & About',helpDesc:'Support and information about JON Stream',note:'JON MEDIA SERVICE • For Advanced Growth'},
+  am:{nav:'ቅንብሮች',title:'JON Stream ቅንብሮች',sub:'ቁጥጥር • ማስተካከያ • ደህንነት',language:'🌐 የቅንብሮች ቋንቋ',hint:'የቋንቋ ምርጫዎ በዚህ መሣሪያ ይቀመጣል።',account:'የመለያ ቅንብሮች',accountDesc:'መገለጫ፣ ኢሜይል፣ መግቢያ እና መውጫ።',appearance:'ገጽታ',appearanceDesc:'የገጽታ እና የቋንቋ ምርጫዎች።',playback:'የማጫወቻ ቅንብሮች',playbackDesc:'የማጫወቻ መሣሪያዎች፣ ድምፅ፣ ንዑስ ጽሑፎች እና የዳታ ቁጠባ።',notifications:'ማሳወቂያዎች',notificationsDesc:'ለJON አገልግሎቶች የማሳወቂያ ምርጫዎች።',security:'ግላዊነት እና ደህንነት',securityDesc:'የTV የወላጅ መቆጣጠሪያ እና ያሉ የመለያ ደህንነት ቁጥጥሮች።',premium:'ፕሪሚየም',premiumDesc:'የደንበኝነት ሁኔታ፣ አባልነት እና የክፍያ ዝርዝሮች።',help:'እገዛ እና ስለ መተግበሪያው',helpDesc:'ድጋፍ እና ስለ JON Stream መረጃ።',note:'JON MEDIA SERVICE • ለዕድገት የላቀ መፍትሄ'},
+  ar:{nav:'الإعدادات',title:'إعدادات JON Stream',sub:'تحكم • تخصيص • حماية',language:'🌐 لغة الإعدادات',hint:'يتم حفظ اختيار اللغة على هذا الجهاز.',account:'إعدادات الحساب',accountDesc:'الملف الشخصي والبريد الإلكتروني وتسجيل الدخول والخروج.',appearance:'المظهر',appearanceDesc:'تفضيلات المظهر ولغة التطبيق.',playback:'إعدادات التشغيل',playbackDesc:'أدوات المشغل والصوت والترجمة وتوفير البيانات.',notifications:'الإشعارات',notificationsDesc:'تفضيلات إشعارات خدمات JON.',security:'الخصوصية والأمان',securityDesc:'قفل الرقابة الأبوية للتلفاز وضوابط أمان الحساب المتاحة.',premium:'بريميوم',premiumDesc:'الاشتراك والعضوية وتفاصيل الدفع.',help:'المساعدة وحول التطبيق',helpDesc:'الدعم ومعلومات حول JON Stream',note:'JON MEDIA SERVICE • من أجل نمو متقدم'}
  };
  const getLang=()=>['am','en','ar'].includes(localStorage.getItem('jonStreamLang'))?localStorage.getItem('jonStreamLang'):'en';
  function applyLang(lang){const d=dict[lang]||dict.en;picker.value=lang;
@@ -8599,12 +8599,13 @@ body.jon-native-fullscreen #jonSettingsDock,body.jon-native-fullscreen #jonSetti
  const info=(title,message)=>{if(typeof window.jonAdvancedInfoDialog==='function')window.jonAdvancedInfoDialog({title,eyebrow:'JON STREAM • SETTINGS',message});else window.alert(title+'\\n\\n'+message)};
  document.querySelectorAll('[data-jon-setting]').forEach(card=>card.addEventListener('click',()=>{
   const key=card.dataset.jonSetting;
-  if(key==='account'||key==='premium'){hide();document.getElementById('profileToggleBtn')?.click();return}
+  if(key==='account'){hide();const profile=document.getElementById('profileToggleBtn');if(profile){profile.click()}else{info('ACCOUNT','The account panel is not available on this page.');}return}
+  if(key==='premium'){hide();const profile=document.getElementById('profileToggleBtn');if(profile){profile.click()}else{info('PREMIUM','The Premium account panel is not available on this page.');}return}
   if(key==='appearance'){document.getElementById('themeBtn')?.click();return}
-  if(key==='playback'){hide();document.getElementById('jonFeaturePanel')?.classList.add('open');return}
+  if(key==='playback'){hide();document.getElementById('jonFeaturesBtn')?.click();return}
   if(key==='security'){hide();document.getElementById('jonParental')?.click();return}
-  if(key==='notifications'){info('NOTIFICATIONS','Notification controls are not implemented in the current app yet. No inactive switches are presented as working.');return}
-  if(key==='help'){info('HELP & ABOUT','JON Stream is a JON MEDIA SERVICE product. Use the official JON MEDIA SERVICE contact channels for support.');return}
+  if(key==='notifications'){hide();const bell=document.getElementById('jonNotificationBell');if(bell){bell.click()}else{info('NOTIFICATIONS','Notifications are not available on this page.');}return}
+  if(key==='help'){hide();if(typeof window.showJonInboxContact==='function'){window.showJonInboxContact()}else{info('HELP & ABOUT','JON MEDIA SERVICE • Jonmediaservice@gmail.com');}return}
  }));
 })();
 </script>
