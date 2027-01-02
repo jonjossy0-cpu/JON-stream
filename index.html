@@ -6086,12 +6086,7 @@ body.jon-ad-visible{padding-bottom:85px}
 .more-control-grid label{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:800}
 @media(max-width:520px){.more-control-grid{grid-template-columns:1fr 1fr}.more-control-grid label{flex-direction:column;align-items:stretch}}
 </style>
-<div id="jonAdvancedBar" aria-label="Advanced JON Stream controls">
-<input id="jonAdvancedSearch" type="search" placeholder="🔍 Search TV & Radio…" autocomplete="off">
-<button type="button" id="jonMyListBtn">❤️ My List</button>
-<button type="button" id="jonRecentBtn">🕘 Recently Watched</button>
-<button type="button" id="jonFeaturesBtn">⚙️ More</button>
-</div>
+<div id="jonSettingsPlacement" aria-label="JON Stream settings"></div>
 <div id="jonParentalModal" class="jon-parental-modal" role="dialog" aria-modal="true" hidden>
 <div class="jon-parental-card">
 <button type="button" class="jon-parental-close" id="jonParentalClose" aria-label="Close">✕</button>
@@ -6144,7 +6139,7 @@ function renderParentalPanel(){
    parentalStatus.textContent='Enter your current password to manage the TV lock.';
    parentalForm.innerHTML='<div class="jon-parental-lock-state">'+(locked?'🔒 TV Parental Lock: ON':'🔓 TV Parental Lock: OFF')+'</div><input id="jonPinInput" class="jon-parental-input" inputmode="numeric" maxlength="4" type="password" placeholder="Enter current password"><div class="jon-parental-actions"><button type="button" id="jonToggleLock">'+(locked?'Unlock TV':'Lock TV')+'</button><button type="button" class="jon-parental-danger" id="jonResetPin">Change Password</button></div>';
    q('#jonToggleLock')?.addEventListener('click',()=>{const v=q('#jonPinInput')?.value||'';if(v!==pin){parentalStatus.textContent='Incorrect password.';return}localStorage.setItem(parentalLockKey,locked?'0':'1');renderParentalPanel()});
-   q('#jonResetPin')?.addEventListener('click',()=>{const v=q('#jonPinInput')?.value||'';if(v!==pin){parentalStatus.textContent='Enter the current password first.';return}localStorage.removeItem(pinKey);localStorage.removeItem(parentalLockKey);renderParentalPanel()});
+   q('#jonResetPin')?.addEventListener('click',async()=>{const v=q('#jonPinInput')?.value||'';if(v!==pin){parentalStatus.textContent='Enter the current password first.';return}const values=await window.jonAdvancedDialog({title:"CHANGE PARENTAL PASSWORD",eyebrow:"JON STREAM • FAMILY SAFETY",message:"Enter and confirm your new 4-digit password.",fields:[{label:"NEW PASSWORD",name:"pin",type:"password",placeholder:"Enter 4 digits",maxLength:4,inputMode:"numeric"},{label:"CONFIRM PASSWORD",name:"confirm",type:"password",placeholder:"Re-enter 4 digits",maxLength:4,inputMode:"numeric"}],confirmText:"UPDATE PASSWORD",validate:x=>!/^[0-9]{4}$/.test(x.pin||"")?"Password must contain exactly 4 digits.":x.pin!==x.confirm?"The passwords do not match.":""});if(values){localStorage.setItem(pinKey,values.pin);parentalStatus.textContent="Parental password updated.";renderParentalPanel()}});
   }
   parentalModal.hidden=false;setTimeout(()=>q('#jonPinInput')?.focus()||q('#jonCreateAdvancedPin')?.focus(),50);
  }
@@ -8562,13 +8557,13 @@ body.jon-native-fullscreen #jonSettingsDock,body.jon-native-fullscreen #jonSetti
    <p id="jonSettingsLanguageHint" style="margin:7px 0 0;color:#9cb9d4;font-size:10px">Language selection is saved on this device.</p>
   </div>
   <div class="jon-settings-grid">
-   <button class="jon-settings-card" type="button" data-jon-setting="account"><span class="jon-settings-card-top"><span class="jon-settings-icon">👤</span><strong>Account Settings</strong></span><p>Profile, email, sign-in and sign-out.</p></button>
-   <button class="jon-settings-card" type="button" data-jon-setting="appearance"><span class="jon-settings-card-top"><span class="jon-settings-icon">🎨</span><strong>Appearance</strong></span><p>Dark or light theme and language preferences.</p></button>
-   <button class="jon-settings-card" type="button" data-jon-setting="playback"><span class="jon-settings-card-top"><span class="jon-settings-icon">▶️</span><strong>Playback Settings</strong></span><p>Player tools, audio, subtitles and network saver.</p></button>
-   <button class="jon-settings-card" type="button" data-jon-setting="notifications"><span class="jon-settings-card-top"><span class="jon-settings-icon">🔔</span><strong>Notifications</strong></span><p>Notification preferences for JON services.</p></button>
-   <button class="jon-settings-card" type="button" data-jon-setting="security"><span class="jon-settings-card-top"><span class="jon-settings-icon">🛡️</span><strong>Privacy &amp; Security</strong></span><p>TV parental lock and available account security controls.</p></button>
-   <button class="jon-settings-card" type="button" data-jon-setting="premium"><span class="jon-settings-card-top"><span class="jon-settings-icon">👑</span><strong>Premium</strong></span><p>Subscription, membership and payment details.</p></button>
-   <button class="jon-settings-card" type="button" data-jon-setting="help"><span class="jon-settings-card-top"><span class="jon-settings-icon">ⓘ</span><strong>Help &amp; About</strong></span><p>Support and information about JON Stream.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="account"><span class="jon-settings-card-top"><span class="jon-settings-icon">👤</span><strong>Account Settings</strong></span><p>Profile, email and sign-in controls.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="security"><span class="jon-settings-card-top"><span class="jon-settings-icon">🔐</span><strong>Parental Lock &amp; Password</strong></span><p>Create, lock, unlock or change your TV PIN.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="rotation"><span class="jon-settings-card-top"><span class="jon-settings-icon">📱</span><strong>Home Screen Rotation</strong></span><p>Lock the current screen orientation or unlock rotation.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="data"><span class="jon-settings-card-top"><span class="jon-settings-icon">📶</span><strong>Data Saver</strong></span><p>Enable or disable the saved data-saver preference.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="playback"><span class="jon-settings-card-top"><span class="jon-settings-icon">▶️</span><strong>Playback Settings</strong></span><p>Open available player tools, audio and subtitles.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="premium"><span class="jon-settings-card-top"><span class="jon-settings-icon">👑</span><strong>Premium</strong></span><p>Subscription and membership information.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="about"><span class="jon-settings-card-top"><span class="jon-settings-icon">ⓘ</span><strong>About JON Stream</strong></span><p>System requirements, app information and 2026 copyright.</p></button>
   </div>
   <p class="jon-settings-note">JON MEDIA SERVICE • For Advanced Growth</p>
  </section>
@@ -8610,6 +8605,41 @@ body.jon-native-fullscreen #jonSettingsDock,body.jon-native-fullscreen #jonSetti
 })();
 </script>
 
+
+<style id="jon-settings-inline-placement-preview">
+/* Put Settings exactly where the removed Search / My List / Recently Watched / More bar lived. */
+#jonSettingsDock{position:relative!important;left:auto!important;right:auto!important;bottom:auto!important;z-index:20!important;display:flex!important;justify-content:center!important;margin:14px auto 18px!important;padding:10px!important;background:rgba(20,24,32,.78)!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:16px!important;backdrop-filter:blur(10px)!important;pointer-events:auto!important}
+#jonSettingsOpen{min-width:190px;min-height:54px}
+#jonSettingsShade{z-index:9998}
+#jonSettingsPanel{scrollbar-width:thin}
+</style>
+<script id="jon-settings-professional-preview">
+(()=>{'use strict';
+ const dock=document.getElementById('jonSettingsDock'),slot=document.getElementById('jonSettingsPlacement');
+ if(dock&&slot){slot.replaceWith(dock);}
+ const langSelect=document.getElementById('jonSettingsLanguage');
+ const panel=document.getElementById('jonSettingsPanel');
+ const cards=[...document.querySelectorAll('[data-jon-setting]')];
+ const copy={
+  am:{account:['የመለያ ቅንብሮች','መገለጫ፣ ኢሜይል እና የመግቢያ ቁጥጥሮች።'],security:['የወላጅ ቁልፍ እና የይለፍ ቃል','የTV ባለ4 አሃዝ ሚስጥር ቁጥር መፍጠር፣ መቆለፍ፣ መክፈት ወይም መቀየር።'],rotation:['የመነሻ ገጽ ማዞሪያ','የአሁኑን የስክሪን አቅጣጫ ቆልፍ ወይም መቆለፊያውን ክፈት።'],data:['የዳታ ቁጠባ','የዳታ ቁጠባ ምርጫን አብራ ወይም አጥፋ።'],playback:['የማጫወቻ ቅንብሮች','ያሉትን የማጫወቻ፣ የድምፅ እና የንዑስ ጽሑፍ መሣሪያዎች ክፈት።'],premium:['ፕሪሚየም','የደንበኝነት እና የአባልነት መረጃ።'],about:['ስለ JON Stream','የስርዓት መስፈርቶች፣ የመተግበሪያ መረጃ እና የ2026 የቅጂ መብት።'],title:'የJON Stream ቅንብሮች',language:'🌐 የቋንቋ ምርጫ',hint:'የቋንቋ ምርጫው በዚህ መሣሪያ ይቀመጣል።'},
+  en:{account:['Account Settings','Profile, email and sign-in controls.'],security:['Parental Lock & Password','Create, lock, unlock or change your 4-digit TV PIN.'],rotation:['Home Screen Rotation','Lock the current screen orientation or unlock rotation.'],data:['Data Saver','Enable or disable the data-saver preference.'],playback:['Playback Settings','Open available player, audio and subtitle tools.'],premium:['Premium','Subscription and membership information.'],about:['About JON Stream','System requirements, app information and 2026 copyright.'],title:'JON Stream Settings',language:'🌐 Language',hint:'Your language choice is saved on this device.'},
+  ar:{account:['إعدادات الحساب','الملف الشخصي والبريد الإلكتروني وعناصر تسجيل الدخول.'],security:['قفل الوالدين وكلمة المرور','إنشاء رقم PIN للتلفاز أو قفله أو فتحه أو تغييره.'],rotation:['تدوير الشاشة الرئيسية','قفل اتجاه الشاشة الحالي أو إلغاء قفل التدوير.'],data:['توفير البيانات','تفعيل أو تعطيل تفضيل توفير البيانات.'],playback:['إعدادات التشغيل','فتح أدوات المشغل والصوت والترجمة المتاحة.'],premium:['بريميوم','معلومات الاشتراك والعضوية.'],about:['حول JON Stream','متطلبات النظام ومعلومات التطبيق وحقوق النشر لعام 2026.'],title:'إعدادات JON Stream',language:'🌐 اللغة',hint:'يتم حفظ اختيار اللغة على هذا الجهاز.'}
+ };
+ function applySettingsLanguage(l){const d=copy[l]||copy.en;const t=document.getElementById('jonSettingsTitle');if(t)t.textContent=d.title;const lab=document.getElementById('jonSettingsLanguageLabel');if(lab)lab.textContent=d.language;const hint=document.getElementById('jonSettingsLanguageHint');if(hint)hint.textContent=d.hint;cards.forEach(c=>{const v=d[c.dataset.jonSetting];if(!v)return;const h=c.querySelector('strong'),p=c.querySelector('p');if(h)h.textContent=v[0];if(p)p.textContent=v[1]});if(panel)panel.dir=l==='ar'?'rtl':'ltr';document.documentElement.lang=l;}
+ if(langSelect){applySettingsLanguage(langSelect.value||'am');langSelect.addEventListener('change',()=>applySettingsLanguage(langSelect.value));}
+ document.addEventListener('click',async e=>{
+  const card=e.target.closest?.('[data-jon-setting]');if(!card)return;
+  e.preventDefault();e.stopImmediatePropagation();const k=card.dataset.jonSetting;
+  if(k==='account'){document.getElementById('jonSettingsShade')?.classList.remove('open');document.getElementById('profileToggleBtn')?.click();return}
+  if(k==='security'){document.getElementById('jonSettingsShade')?.classList.remove('open');document.getElementById('jonParental')?.click();return}
+  if(k==='playback'){document.getElementById('jonSettingsShade')?.classList.remove('open');document.getElementById('jonFeaturesBtn')?.click();return}
+  if(k==='premium'){document.getElementById('jonSettingsShade')?.classList.remove('open');document.getElementById('profileToggleBtn')?.click();return}
+  if(k==='data'){const on=localStorage.getItem('jonDataSaver')!=='1';localStorage.setItem('jonDataSaver',on?'1':'0');const msg=on?'የዳታ ቁጠባ ምርጫ በርቷል።':'የዳታ ቁጠባ ምርጫ ጠፍቷል።';if(window.jonAdvancedInfoDialog)window.jonAdvancedInfoDialog({title:'DATA SAVER',eyebrow:'JON STREAM • DATA CONTROL',message:msg});return}
+  if(k==='rotation'){const so=screen.orientation;try{if(localStorage.getItem('jonHomeRotationLocked')==='1'){so?.unlock?.();localStorage.setItem('jonHomeRotationLocked','0');window.jonAdvancedInfoDialog?.({title:'HOME SCREEN ROTATION',message:'Rotation lock released. The device controls screen rotation.'});}else{if(!so?.lock)throw new Error('unsupported');await so.lock(so.type?.startsWith('landscape')?'landscape':'portrait');localStorage.setItem('jonHomeRotationLocked','1');window.jonAdvancedInfoDialog?.({title:'HOME SCREEN ROTATION',message:'The current screen orientation is locked while the browser permits orientation locking.'});}}catch(err){window.jonAdvancedInfoDialog?.({title:'ROTATION LOCK NOT AVAILABLE',message:'This browser or device does not allow screen-orientation locking here. On some devices it is available only in fullscreen mode.'});}return}
+  if(k==='about'){const ua=navigator.userAgent||'';const checks=[['JavaScript',typeof window!=='undefined'?'Supported':'Unavailable'],['HTML5 Video',!!document.createElement('video').canPlayType?'Supported':'Unavailable'],['HLS Playback',window.Hls?'HLS.js loaded':'Native HLS / browser dependent'],['Screen Orientation API',screen.orientation?.lock?'Available (device permission required)':'Browser dependent'],['Browser',ua.slice(0,110)||'Unknown']];window.jonAdvancedInfoDialog?.({title:'ABOUT JON STREAM',eyebrow:'JON MEDIA SERVICE • 2026',message:'JON Stream — TV, Radio and digital media experience. Minimum requirements depend on the device and stream format. A stable internet connection and a modern browser with HTML5 video support are recommended.',items:checks});return}
+ },true);
+})();
+</script>
 </body>
 </html>
 
