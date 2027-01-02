@@ -8583,9 +8583,9 @@ body.jon-native-fullscreen #jonSettingsDock,body.jon-native-fullscreen #jonSetti
   ar:{nav:'الإعدادات',title:'إعدادات JON Stream',sub:'تحكم • تخصيص • حماية',language:'🌐 لغة التطبيق',hint:'يتم حفظ اختيار اللغة على هذا الجهاز.',account:'إعدادات الحساب',accountDesc:'الملف الشخصي والبريد الإلكتروني وتسجيل الدخول والخروج.',appearance:'المظهر',appearanceDesc:'تفضيلات المظهر ولغة التطبيق.',playback:'إعدادات التشغيل',playbackDesc:'أدوات المشغل والصوت والترجمة وتوفير البيانات.',notifications:'الإشعارات',notificationsDesc:'تفضيلات إشعارات خدمات JON.',security:'الخصوصية والأمان',securityDesc:'قفل الرقابة الأبوية للتلفاز وضوابط أمان الحساب المتاحة.',premium:'بريميوم',premiumDesc:'الاشتراك والعضوية وتفاصيل الدفع.',help:'المساعدة وحول التطبيق',helpDesc:'الدعم ومعلومات حول JON Stream',note:'JON MEDIA SERVICE • من أجل نمو متقدم'}
  };
  const getLang=()=>['am','en','ar'].includes(localStorage.getItem('jonStreamLang'))?localStorage.getItem('jonStreamLang'):'en';
- function applyLang(lang){const d=dict[lang]||dict.en;document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';picker.value=lang;
+ function applyLang(lang){const d=dict[lang]||dict.en;picker.value=lang;
   const set=(id,val)=>{const el=document.getElementById(id);if(el)el.textContent=val};
-  set('jonSettingsOpen',d.nav);set('jonSettingsTitle',d.title);set('jonSettingsLanguageLabel',d.language);set('jonSettingsLanguageHint',d.hint);
+  const navLabel=document.querySelector('#jonSettingsOpen span:last-child');if(navLabel)navLabel.textContent=d.nav;set('jonSettingsTitle',d.title);set('jonSettingsLanguageLabel',d.language);set('jonSettingsLanguageHint',d.hint);
   const sub=document.querySelector('.jon-settings-subtitle');if(sub)sub.textContent=d.sub;
   document.querySelectorAll('[data-jon-setting]').forEach(card=>{const k=card.dataset.jonSetting;const strong=card.querySelector('strong'),p=card.querySelector('p');if(strong)strong.textContent=d[k];if(p)p.textContent=d[k+'Desc']});
   const note=document.querySelector('.jon-settings-note');if(note)note.textContent=d.note;
