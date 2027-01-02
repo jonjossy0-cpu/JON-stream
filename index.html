@@ -8896,3 +8896,88 @@ body.jon-native-fullscreen #jonSettingsDock,body.jon-native-fullscreen #jonSetti
 }
 @media(prefers-reduced-motion:reduce){#tvChannels .tv-card,#tvChannels .tv-card button{transition:none}}
 </style>
+
+<!-- JON SETTINGS ADDITIONS: language popup, graphics and practical device controls -->
+<style id="jon-settings-additions-css">
+#jonSettingsLanguage{display:none!important}
+#jonSettingsLanguagePopupButton{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid rgba(100,190,240,.35);border-radius:12px;background:linear-gradient(135deg,#102b45,#0b1c31);color:#fff;font-weight:900;text-align:start}
+#jonSettingsLanguagePopup{position:fixed;inset:0;z-index:10020;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,5,14,.72);backdrop-filter:blur(9px)}
+#jonSettingsLanguagePopup.open{display:flex}
+#jonSettingsLanguagePopup .inner{width:min(360px,100%);padding:18px;border:1px solid rgba(88,190,255,.45);border-radius:20px;background:linear-gradient(150deg,#102b4b,#071321 70%,#210e20);box-shadow:0 22px 70px rgba(0,0,0,.55);color:#fff}
+#jonSettingsLanguagePopup h3{margin:0 0 14px;font-size:17px}
+#jonSettingsLanguagePopup .choices{display:grid;gap:9px}
+#jonSettingsLanguagePopup button{width:100%;min-height:46px;border:1px solid rgba(110,190,240,.25);border-radius:12px;background:rgba(255,255,255,.07);color:#fff;text-align:start;padding:11px 14px;font-weight:850}
+#jonSettingsLanguagePopup button[aria-pressed=true]{border-color:#45c8ff;background:rgba(0,155,225,.2);box-shadow:inset 0 0 0 1px rgba(69,200,255,.2)}
+#jonSettingsLanguagePopup .close{margin-top:12px;text-align:center;background:#263750}
+.jon-settings-extra{grid-column:1/-1}
+body.jon-graphics-low .brand::before,body.jon-graphics-low .brand::after,body.jon-graphics-low .logo,body.jon-graphics-low .brand h1,body.jon-graphics-low .jon-social-premium:before{animation:none!important;filter:none!important}
+body.jon-graphics-low .brand,body.jon-graphics-low .jon-social-premium,body.jon-graphics-low .jon-settings-card{box-shadow:none!important}
+body.jon-graphics-standard .brand::before,body.jon-graphics-standard .brand::after,body.jon-graphics-standard .logo{animation-duration:7s!important}
+body.jon-graphics-high .brand::before,body.jon-graphics-high .brand::after,body.jon-graphics-high .logo,body.jon-graphics-high .brand h1{animation-duration:2.5s!important}
+body.jon-large-text{font-size:112%}
+body.jon-large-text .station-name,body.jon-large-text .tv-name,body.jon-large-text .jon-settings-card p{font-size:115%}
+</style>
+<div id="jonSettingsLanguagePopup" aria-hidden="true">
+ <div class="inner" role="dialog" aria-modal="true" aria-labelledby="jonSettingsLanguagePopupTitle">
+  <h3 id="jonSettingsLanguagePopupTitle">Choose language</h3>
+  <div class="choices">
+   <button type="button" data-lang-choice="am">🇪🇹 አማርኛ</button>
+   <button type="button" data-lang-choice="en">🇬🇧 English</button>
+   <button type="button" data-lang-choice="ar">🇸🇦 العربية</button>
+  </div>
+  <button class="close" type="button" id="jonSettingsLanguagePopupClose">Close</button>
+ </div>
+</div>
+<script id="jon-settings-additions-js">
+(()=>{'use strict';
+ const grid=document.querySelector('#jonSettingsPanel .jon-settings-grid');
+ const picker=document.getElementById('jonSettingsLanguage');
+ const langWrap=picker?.closest('.jon-settings-language');
+ if(!grid||!picker||!langWrap)return;
+ const languageButton=document.createElement('button');
+ languageButton.type='button';languageButton.id='jonSettingsLanguagePopupButton';
+ languageButton.innerHTML='<span>🌐 Choose language</span><span aria-hidden="true">⌄</span>';
+ picker.insertAdjacentElement('afterend',languageButton);
+ const popup=document.getElementById('jonSettingsLanguagePopup');
+ const popupTitle=document.getElementById('jonSettingsLanguagePopupTitle');
+ const popupClose=document.getElementById('jonSettingsLanguagePopupClose');
+ const langs={am:{title:'ቋንቋ ይምረጡ',close:'ዝጋ',button:'🌐 ቋንቋ ይቀይሩ'},en:{title:'Choose language',close:'Close',button:'🌐 Change language'},ar:{title:'اختر اللغة',close:'إغلاق',button:'🌐 تغيير اللغة'}};
+ function current(){return localStorage.getItem('jonStreamLang')||picker.value||'en'}
+ function refresh(){const l=current(),d=langs[l]||langs.en;languageButton.firstElementChild.textContent=d.button;popupTitle.textContent=d.title;popupClose.textContent=d.close;popup.querySelectorAll('[data-lang-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.langChoice===l)));popup.dir=l==='ar'?'rtl':'ltr'}
+ function openPopup(){refresh();popup.classList.add('open');popup.setAttribute('aria-hidden','false')}
+ function closePopup(){popup.classList.remove('open');popup.setAttribute('aria-hidden','true')}
+ languageButton.addEventListener('click',openPopup);popupClose.addEventListener('click',closePopup);popup.addEventListener('click',e=>{if(e.target===popup)closePopup()});
+ popup.querySelectorAll('[data-lang-choice]').forEach(b=>b.addEventListener('click',()=>{picker.value=b.dataset.langChoice;picker.dispatchEvent(new Event('change',{bubbles:true}));refresh();closePopup()}));
+ const labels={
+  en:{graphics:['Advanced Graphics','Choose visual-effects intensity for this device.'],quality:['Playback Quality','Use the player’s available quality controls; stream sources may limit options.'],autoplay:['Autoplay','Remember whether playback should attempt to start automatically.'],storage:['Storage & Cache','Clear browser-managed cached files without deleting account or app settings.'],accessibility:['Accessibility','Increase text size for easier reading.'],diagnostics:['Playback Diagnostics','View live connection and current-player information.'],audio:['Audio & Subtitles','Open audio and subtitle tracks when the current stream provides them.']},
+  am:{graphics:['የላቁ ግራፊክስ ቅንብሮች','የዚህን መሣሪያ የእይታ ተፅዕኖ ደረጃ ይምረጡ።'],quality:['የማጫወቻ ጥራት','የማጫወቻውን የሚደገፉ የጥራት ቁጥጥሮች ይጠቀሙ፤ የስርጭት ምንጩ አማራጮችን ሊገድብ ይችላል።'],autoplay:['ራስ-ሰር ማጫወት','ቪዲዮ በራስ-ሰር እንዲጀምር የሚደረገውን ምርጫ ያስቀምጡ።'],storage:['ማከማቻ እና Cache','የመለያ ወይም የመተግበሪያ ቅንብሮችን ሳይሰርዙ የbrowser cache ያጽዱ።'],accessibility:['ተደራሽነት','ለቀላል ንባብ የጽሑፍ መጠንን ያሳድጉ።'],diagnostics:['የማጫወቻ ምርመራ','የቀጥታ የኢንተርኔት ግንኙነትና የአሁኑን ማጫወቻ መረጃ ይመልከቱ።'],audio:['ድምፅ እና ንዑስ ጽሑፍ','አሁኑ ስርጭት ሲያቀርባቸው የድምፅና የንዑስ ጽሑፍ ትራኮችን ይክፈቱ።']},
+  ar:{graphics:['الرسومات المتقدمة','اختر مستوى المؤثرات المرئية لهذا الجهاز.'],quality:['جودة التشغيل','استخدم خيارات الجودة المتاحة في المشغل؛ قد يحد مصدر البث من الخيارات.'],autoplay:['التشغيل التلقائي','احفظ ما إذا كان ينبغي محاولة بدء التشغيل تلقائياً.'],storage:['التخزين وذاكرة التخزين المؤقت','امسح الملفات المؤقتة للمتصفح دون حذف إعدادات الحساب أو التطبيق.'],accessibility:['إمكانية الوصول','زيادة حجم النص لتسهيل القراءة.'],diagnostics:['تشخيص التشغيل','عرض معلومات الاتصال المباشرة ومعلومات المشغل الحالي.'],audio:['الصوت والترجمة','افتح مسارات الصوت والترجمة عندما يوفرها البث الحالي.']}
+ };
+ const specs=[['graphics','✨'],['quality','🎞️'],['autoplay','▶️'],['storage','🧹'],['accessibility','🔎'],['diagnostics','📊'],['audio','🔊']];
+ const lang=current();
+ specs.forEach(([key,emoji])=>{if(grid.querySelector('[data-jon-setting="'+key+'"]'))return;const d=labels[lang]||labels.en;const card=document.createElement('button');card.type='button';card.className='jon-settings-card';card.dataset.jonSetting=key;card.innerHTML='<span class="jon-settings-card-top"><span class="jon-settings-icon"></span><strong></strong></span><p></p>';card.querySelector('.jon-settings-icon').textContent=emoji;card.querySelector('strong').textContent=d[key][0];card.querySelector('p').textContent=d[key][1];grid.appendChild(card);
+  card.addEventListener('click',()=>handle(key));
+ });
+ function dialog(title,message,items){window.jonAdvancedInfoDialog?.({title,eyebrow:'JON STREAM • SETTINGS',message,items})}
+ function handle(key){
+  const lang=current();
+  if(key==='graphics'){
+   const old=localStorage.getItem('jonGraphicsPreset')||'standard';
+   const options=[['low','Low • Battery friendly'],['standard','Standard • Recommended'],['high','High • More visual effects']];
+   const titles={en:'Advanced Graphics',am:'የላቁ ግራፊክስ',ar:'الرسومات المتقدمة'};
+   const msg={en:'Choose the visual-effects preset. This changes interface animations and shadows only; it does not change video resolution or the stream decoder.',am:'የእይታ ተፅዕኖ ደረጃን ይምረጡ። ይህ የመተግበሪያ እንቅስቃሴና ጥላዎችን ብቻ ይቀይራል፤ የቪዲዮ ጥራትን ወይም stream decoder አይቀይርም።',ar:'اختر مستوى المؤثرات المرئية. يغيّر هذا الرسوم المتحركة والظلال في الواجهة فقط، ولا يغيّر دقة الفيديو أو وحدة فك ترميز البث.'};
+   const chosen=prompt((titles[lang]||titles.en)+'\n'+(msg[lang]||msg.en)+'\n\n1 Low\n2 Standard\n3 High',old==='low'?'1':old==='high'?'3':'2');
+   const map={'1':'low','2':'standard','3':'high','low':'low','standard':'standard','high':'high'};
+   if(chosen&&map[chosen.trim().toLowerCase()]){const v=map[chosen.trim().toLowerCase()];localStorage.setItem('jonGraphicsPreset',v);document.body.classList.remove('jon-graphics-low','jon-graphics-standard','jon-graphics-high');document.body.classList.add('jon-graphics-'+v)}
+   return;
+  }
+  if(key==='autoplay'){const on=localStorage.getItem('jonAutoplay')==='1';localStorage.setItem('jonAutoplay',on?'0':'1');document.querySelectorAll('video').forEach(v=>{v.autoplay=!on});dialog('AUTOPLAY',on?'Autoplay preference is off.':'Autoplay preference is on. Browsers may still require a user gesture before playback.');return}
+  if(key==='storage'){if(!('caches'in window)){dialog('STORAGE & CACHE','This browser does not expose Cache Storage. No data was deleted.');return}caches.keys().then(keys=>Promise.all(keys.map(k=>caches.delete(k)))).then(()=>dialog('STORAGE & CACHE','Browser-managed cached files were cleared. Account data, saved preferences and Firebase records were not changed.')).catch(()=>dialog('STORAGE & CACHE','The browser did not allow cached files to be cleared.'));return}
+  if(key==='accessibility'){const on=!document.body.classList.contains('jon-large-text');document.body.classList.toggle('jon-large-text',on);localStorage.setItem('jonLargeText',on?'1':'0');dialog('ACCESSIBILITY',on?'Larger text is enabled.':'Larger text is disabled.');return}
+  if(key==='diagnostics'){const v=document.querySelector('video'),c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;const items=[['Network type',c?.effectiveType||'Not reported'],['Estimated downlink',c?.downlink?c.downlink+' Mbps':'Not reported'],['Video state',v?String(v.readyState):'No video element'],['Playback time',v&&Number.isFinite(v.currentTime)?v.currentTime.toFixed(1)+' s':'Not available'],['Video size',v?.videoWidth? v.videoWidth+' × '+v.videoHeight:'Not available'],['Connection',navigator.onLine?'Online':'Offline']];dialog('PLAYBACK DIAGNOSTICS','Live browser and player values. Some devices do not expose network speed.',items);return}
+  if(key==='audio'){const v=document.querySelector('video');if(!v){dialog('AUDIO & SUBTITLES','No active video player is available.');return}const a=v.audioTracks,s=v.textTracks;const items=[];if(a)for(let i=0;i<a.length;i++)items.push(['Audio '+(i+1),a[i].label||a[i].language||'Available']);if(s)for(let i=0;i<s.length;i++)items.push(['Subtitle '+(i+1),s[i].label||s[i].language||'Available']);dialog('AUDIO & SUBTITLES',items.length?'Tracks exposed by the current stream.':'The current stream does not expose alternate audio or subtitle tracks.',items);return}
+  if(key==='quality'){document.getElementById('jonFeaturesBtn')?.click();dialog('PLAYBACK QUALITY','Use the quality controls in the player when the current channel provides multiple quality levels.');}
+ }
+ const preset=localStorage.getItem('jonGraphicsPreset')||'standard';document.body.classList.add('jon-graphics-'+preset);if(localStorage.getItem('jonLargeText')==='1')document.body.classList.add('jon-large-text');
+})();
+</script>
