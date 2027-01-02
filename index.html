@@ -8673,7 +8673,7 @@ body.jon-native-fullscreen #jonSettingsDock,body.jon-native-fullscreen #jonSetti
   if(root.querySelectorAll)root.querySelectorAll('input,textarea,button,a,[title],[aria-label],option').forEach(el=>{for(const a of ['placeholder','title','aria-label'])if(el.hasAttribute(a)){const v=el.getAttribute(a),t=translate(v,l);if(t!==v)el.setAttribute(a,t)}if(el.tagName==='OPTION'){const t=translate(el.textContent,l);if(t!==el.textContent)el.textContent=t}});
  }
  let active='en',busy=false;
- function apply(l){if(busy)return;busy=true;const previous=active;active=previous;document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';document.body.dir=l==='ar'?'rtl':'ltr';walk(document.body,l);active=l;busy=false}
+ function apply(l){if(busy)return;busy=true;document.documentElement.lang=l;document.documentElement.dir='ltr';document.body.dir='ltr';walk(document.body,l);const rtl=l==='ar';document.querySelectorAll('body *').forEach(el=>{if(el.childElementCount===0&&!['SVG','IMG','VIDEO','CANVAS','IFRAME','AUDIO'].includes(el.tagName)){el.dir=rtl?'rtl':'ltr';el.style.unicodeBidi='isolate';}});active=l;busy=false}
  window.jonApplyLocale=apply;
  function init(){apply(lang());const picker=document.getElementById('jonSettingsLanguage');if(picker){picker.value=lang();picker.addEventListener('change',()=>{localStorage.setItem(KEY,picker.value);apply(picker.value)})}
   const observer=new MutationObserver(records=>{if(busy)return;const l=lang();if(l==='en')return;busy=true;for(const r of records){if(r.type==='characterData'){const t=translate(r.target.nodeValue,l);if(t!==r.target.nodeValue)r.target.nodeValue=t}else r.addedNodes.forEach(n=>{if(n.nodeType===1||n.nodeType===3)walk(n,l)})}busy=false});
