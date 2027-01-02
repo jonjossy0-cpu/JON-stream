@@ -8629,7 +8629,11 @@ body.jon-native-fullscreen #jonSettingsDock,body.jon-native-fullscreen #jonSetti
  if(langSelect){applySettingsLanguage(langSelect.value||'am');langSelect.addEventListener('change',()=>applySettingsLanguage(langSelect.value));}
  document.addEventListener('click',async e=>{
   const card=e.target.closest?.('[data-jon-setting]');if(!card)return;
-  e.preventDefault();e.stopImmediatePropagation();const k=card.dataset.jonSetting;
+  const k=card.dataset.jonSetting;
+  // Leave the new functional settings cards to the dedicated handler below.
+  // This legacy handler must not stop their click events during capture.
+  if(!['account','security','playback','premium','rotation','about'].includes(k))return;
+  e.preventDefault();e.stopImmediatePropagation();
   if(k==='account'){document.getElementById('jonSettingsShade')?.classList.remove('open');document.getElementById('profileToggleBtn')?.click();return}
   if(k==='security'){document.getElementById('jonSettingsShade')?.classList.remove('open');document.getElementById('jonParental')?.click();return}
   if(k==='playback'){document.getElementById('jonSettingsShade')?.classList.remove('open');document.getElementById('jonFeaturesBtn')?.click();return}
