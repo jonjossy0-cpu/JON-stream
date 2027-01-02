@@ -831,6 +831,21 @@ public class MainActivity extends Activity {
     }
 
     private final class NativePlayerBridge {
+        @JavascriptInterface
+        public boolean setScreenRotationLocked(boolean locked) {
+            try {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    setRequestedOrientation(locked
+                            ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED
+                            : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+                });
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
         private boolean isSafeRadioUrl(String rawUrl) {
             if (rawUrl == null || rawUrl.length() > 8192) return false;
             Uri uri = Uri.parse(rawUrl.trim());

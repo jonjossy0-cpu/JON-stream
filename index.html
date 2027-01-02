@@ -6086,12 +6086,7 @@ body.jon-ad-visible{padding-bottom:85px}
 .more-control-grid label{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:800}
 @media(max-width:520px){.more-control-grid{grid-template-columns:1fr 1fr}.more-control-grid label{flex-direction:column;align-items:stretch}}
 </style>
-<div id="jonAdvancedBar" aria-label="Advanced JON Stream controls">
-<input id="jonAdvancedSearch" type="search" placeholder="🔍 Search TV & Radio…" autocomplete="off">
-<button type="button" id="jonMyListBtn">❤️ My List</button>
-<button type="button" id="jonRecentBtn">🕘 Recently Watched</button>
-<button type="button" id="jonFeaturesBtn">⚙️ More</button>
-</div>
+<div id="jonSettingsPlacement" aria-label="JON Stream settings"></div>
 <div id="jonParentalModal" class="jon-parental-modal" role="dialog" aria-modal="true" hidden>
 <div class="jon-parental-card">
 <button type="button" class="jon-parental-close" id="jonParentalClose" aria-label="Close">✕</button>
@@ -6144,7 +6139,7 @@ function renderParentalPanel(){
    parentalStatus.textContent='Enter your current password to manage the TV lock.';
    parentalForm.innerHTML='<div class="jon-parental-lock-state">'+(locked?'🔒 TV Parental Lock: ON':'🔓 TV Parental Lock: OFF')+'</div><input id="jonPinInput" class="jon-parental-input" inputmode="numeric" maxlength="4" type="password" placeholder="Enter current password"><div class="jon-parental-actions"><button type="button" id="jonToggleLock">'+(locked?'Unlock TV':'Lock TV')+'</button><button type="button" class="jon-parental-danger" id="jonResetPin">Change Password</button></div>';
    q('#jonToggleLock')?.addEventListener('click',()=>{const v=q('#jonPinInput')?.value||'';if(v!==pin){parentalStatus.textContent='Incorrect password.';return}localStorage.setItem(parentalLockKey,locked?'0':'1');renderParentalPanel()});
-   q('#jonResetPin')?.addEventListener('click',()=>{const v=q('#jonPinInput')?.value||'';if(v!==pin){parentalStatus.textContent='Enter the current password first.';return}localStorage.removeItem(pinKey);localStorage.removeItem(parentalLockKey);renderParentalPanel()});
+   q('#jonResetPin')?.addEventListener('click',async()=>{const v=q('#jonPinInput')?.value||'';if(v!==pin){parentalStatus.textContent='Enter the current password first.';return}const values=await window.jonAdvancedDialog({title:"CHANGE PARENTAL PASSWORD",eyebrow:"JON STREAM • FAMILY SAFETY",message:"Enter and confirm your new 4-digit password.",fields:[{label:"NEW PASSWORD",name:"pin",type:"password",placeholder:"Enter 4 digits",maxLength:4,inputMode:"numeric"},{label:"CONFIRM PASSWORD",name:"confirm",type:"password",placeholder:"Re-enter 4 digits",maxLength:4,inputMode:"numeric"}],confirmText:"UPDATE PASSWORD",validate:x=>!/^[0-9]{4}$/.test(x.pin||"")?"Password must contain exactly 4 digits.":x.pin!==x.confirm?"The passwords do not match.":""});if(values){localStorage.setItem(pinKey,values.pin);parentalStatus.textContent="Parental password updated.";renderParentalPanel()}});
   }
   parentalModal.hidden=false;setTimeout(()=>q('#jonPinInput')?.focus()||q('#jonCreateAdvancedPin')?.focus(),50);
  }
@@ -8515,6 +8510,216 @@ function hideJonInboxContact(){
 }
 document.addEventListener("keydown",function(event){if(event.key==="Escape")hideJonInboxContact();});
 </script>
+
+<style id="jon-settings-bottom-nav-css">
+/* JON Stream Settings dock — Preview only; existing app features remain intact. */
+/* Keep existing Advanced Search, My List, Recently Watched and More features available. The new Settings button is the only bottom-dock item. */
+#jonSettingsDock{position:fixed;left:0;right:0;bottom:0;z-index:9997;display:flex;justify-content:center;padding:8px 14px calc(8px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(180deg,transparent,rgba(3,10,22,.78) 24%,rgba(3,10,22,.96));}
+#jonSettingsOpen{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:9px;min-width:132px;min-height:48px;padding:10px 24px;border:1px solid rgba(77,190,255,.55);border-radius:16px;color:#fff;background:linear-gradient(135deg,#102b4b,#075b91 58%,#9b1c37);box-shadow:0 8px 30px rgba(0,128,220,.24),inset 0 1px rgba(255,255,255,.18);font-weight:900;letter-spacing:.3px;cursor:pointer}
+#jonSettingsOpen .jon-settings-gear{font-size:20px;line-height:1}
+#jonSettingsOpen[aria-expanded="true"]{box-shadow:0 0 0 3px rgba(65,183,255,.18),0 8px 30px rgba(0,128,220,.3)}
+#jonSettingsShade{position:fixed;inset:0;z-index:9998;display:none;align-items:flex-end;justify-content:center;padding:16px 12px calc(72px + env(safe-area-inset-bottom));background:rgba(0,5,14,.62);backdrop-filter:blur(8px)}
+#jonSettingsShade.open{display:flex}
+#jonSettingsPanel{width:min(680px,100%);max-height:min(82vh,760px);overflow:auto;color:#f5f9ff;background:linear-gradient(155deg,#102641 0%,#071321 56%,#190d1a 100%);border:1px solid rgba(88,190,255,.38);border-radius:24px;padding:18px;box-shadow:0 24px 90px rgba(0,0,0,.58),0 0 34px rgba(0,143,255,.12)}
+.jon-settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.jon-settings-brand{display:flex;align-items:center;gap:11px}
+.jon-settings-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#0d8bd2,#142b50 65%,#c21e3a);box-shadow:0 5px 18px rgba(0,132,220,.25);font-size:21px}
+.jon-settings-title{font-size:19px;font-weight:950;letter-spacing:.2px}
+.jon-settings-subtitle{font-size:11px;color:#9cb9d4;margin-top:2px;letter-spacing:1.1px}
+#jonSettingsClose{width:38px;height:38px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(255,255,255,.08);color:#fff;font-size:19px;cursor:pointer}
+.jon-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.jon-settings-card{min-width:0;text-align:left;padding:14px;border:1px solid rgba(133,193,232,.18);border-radius:16px;background:linear-gradient(145deg,rgba(27,57,87,.84),rgba(10,23,40,.9));color:#f6fbff;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}
+.jon-settings-card:active{transform:scale(.985)}
+.jon-settings-card:hover{border-color:rgba(72,190,255,.55);box-shadow:0 5px 20px rgba(0,116,190,.12)}
+.jon-settings-card-top{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+.jon-settings-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:rgba(36,151,220,.18);font-size:18px}
+.jon-settings-card strong{font-size:13px;font-weight:900}
+.jon-settings-card p{margin:0;color:#a9c0d6;font-size:11px;line-height:1.5}
+.jon-settings-note{margin:13px 2px 1px;color:#89a8c4;font-size:10px;line-height:1.5;text-align:center}
+body.jon-native-fullscreen #jonSettingsDock,body.jon-native-fullscreen #jonSettingsShade{display:none!important}
+@media(max-width:520px){#jonSettingsPanel{padding:14px;border-radius:20px}.jon-settings-grid{gap:8px}.jon-settings-card{padding:11px}.jon-settings-card p{font-size:10px}.jon-settings-title{font-size:17px}}
+@media(prefers-reduced-motion:reduce){.jon-settings-card{transition:none}}
+</style>
+<div id="jonSettingsDock" aria-label="Bottom navigation">
+ <button id="jonSettingsOpen" type="button" aria-expanded="false" aria-controls="jonSettingsShade"><span class="jon-settings-gear" aria-hidden="true">⚙</span><span>SETTINGS</span></button>
+</div>
+<div id="jonSettingsShade" aria-hidden="true">
+ <section id="jonSettingsPanel" role="dialog" aria-modal="true" aria-labelledby="jonSettingsTitle">
+  <div class="jon-settings-head">
+   <div class="jon-settings-brand"><div class="jon-settings-mark" aria-hidden="true">⚙</div><div><div class="jon-settings-title" id="jonSettingsTitle">JON Stream Settings</div><div class="jon-settings-subtitle">CONTROL • PERSONALIZE • PROTECT</div></div></div>
+   <button id="jonSettingsClose" type="button" aria-label="Close settings">✕</button>
+  </div>
+  <div class="jon-settings-language" style="margin:0 0 12px;padding:12px;border:1px solid rgba(88,190,255,.25);border-radius:14px;background:rgba(6,18,32,.55)">
+   <label for="jonSettingsLanguage" id="jonSettingsLanguageLabel" style="display:block;margin-bottom:7px;font-size:12px;font-weight:800;color:#d9edff">🌐 Settings Language</label>
+   <select id="jonSettingsLanguage" style="width:100%;padding:11px;border-radius:10px;border:1px solid rgba(100,190,240,.35);background:#102b45;color:#fff;font-weight:800">
+    <option value="am">🇪🇹 አማርኛ</option><option value="en">🇬🇧 English</option><option value="ar">🇸🇦 العربية</option>
+   </select>
+   <p id="jonSettingsLanguageHint" style="margin:7px 0 0;color:#9cb9d4;font-size:10px">Language selection is saved on this device.</p>
+  </div>
+  <div class="jon-settings-grid">
+   <button class="jon-settings-card" type="button" data-jon-setting="account"><span class="jon-settings-card-top"><span class="jon-settings-icon">👤</span><strong>Account Settings</strong></span><p>Profile, email and sign-in controls.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="security"><span class="jon-settings-card-top"><span class="jon-settings-icon">🔐</span><strong>Parental Lock &amp; Password</strong></span><p>Create, lock, unlock or change your TV PIN.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="rotation"><span class="jon-settings-card-top"><span class="jon-settings-icon">📱</span><strong>Home Screen Rotation</strong></span><p>Lock the current screen orientation or unlock rotation.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="data"><span class="jon-settings-card-top"><span class="jon-settings-icon">📶</span><strong>Data Saver</strong></span><p>Enable or disable the saved data-saver preference.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="playback"><span class="jon-settings-card-top"><span class="jon-settings-icon">▶️</span><strong>Playback Settings</strong></span><p>Open available player tools, audio and subtitles.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="premium"><span class="jon-settings-card-top"><span class="jon-settings-icon">👑</span><strong>Premium</strong></span><p>Subscription and membership information.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="about"><span class="jon-settings-card-top"><span class="jon-settings-icon">ⓘ</span><strong>About JON Stream</strong></span><p>System requirements, app information and 2026 copyright.</p></button>
+  </div>
+  <p class="jon-settings-note">JON MEDIA SERVICE • For Advanced Growth</p>
+ </section>
+</div>
+<script id="jon-settings-bottom-nav-js">
+(()=>{'use strict';
+ const open=document.getElementById('jonSettingsOpen'),shade=document.getElementById('jonSettingsShade'),close=document.getElementById('jonSettingsClose'),picker=document.getElementById('jonSettingsLanguage');
+ if(!open||!shade||!close||!picker)return;
+ const dict={
+  en:{nav:'SETTINGS',title:'JON Stream Settings',sub:'CONTROL • PERSONALIZE • PROTECT',language:'🌐 Settings Language',hint:'Language selection is saved on this device.',account:'Account Settings',accountDesc:'Profile, email, sign-in and sign-out.',appearance:'Appearance',appearanceDesc:'Theme and app language preferences.',playback:'Playback Settings',playbackDesc:'Player tools, audio, subtitles and network saver.',notifications:'Notifications',notificationsDesc:'Notification preferences for JON services.',security:'Privacy & Security',securityDesc:'TV parental lock and available account security controls.',premium:'Premium',premiumDesc:'Subscription, membership and payment details.',help:'Help & About',helpDesc:'Support and information about JON Stream',note:'JON MEDIA SERVICE • For Advanced Growth'},
+  am:{nav:'ቅንብሮች',title:'JON Stream ቅንብሮች',sub:'ቁጥጥር • ማስተካከያ • ደህንነት',language:'🌐 የቅንብሮች ቋንቋ',hint:'የቋንቋ ምርጫዎ በዚህ መሣሪያ ይቀመጣል።',account:'የመለያ ቅንብሮች',accountDesc:'መገለጫ፣ ኢሜይል፣ መግቢያ እና መውጫ።',appearance:'ገጽታ',appearanceDesc:'የገጽታ እና የቋንቋ ምርጫዎች።',playback:'የማጫወቻ ቅንብሮች',playbackDesc:'የማጫወቻ መሣሪያዎች፣ ድምፅ፣ ንዑስ ጽሑፎች እና የዳታ ቁጠባ።',notifications:'ማሳወቂያዎች',notificationsDesc:'ለJON አገልግሎቶች የማሳወቂያ ምርጫዎች።',security:'ግላዊነት እና ደህንነት',securityDesc:'የTV የወላጅ መቆጣጠሪያ እና ያሉ የመለያ ደህንነት ቁጥጥሮች።',premium:'ፕሪሚየም',premiumDesc:'የደንበኝነት ሁኔታ፣ አባልነት እና የክፍያ ዝርዝሮች።',help:'እገዛ እና ስለ መተግበሪያው',helpDesc:'ድጋፍ እና ስለ JON Stream መረጃ።',note:'JON MEDIA SERVICE • ለዕድገት የላቀ መፍትሄ'},
+  ar:{nav:'الإعدادات',title:'إعدادات JON Stream',sub:'تحكم • تخصيص • حماية',language:'🌐 لغة الإعدادات',hint:'يتم حفظ اختيار اللغة على هذا الجهاز.',account:'إعدادات الحساب',accountDesc:'الملف الشخصي والبريد الإلكتروني وتسجيل الدخول والخروج.',appearance:'المظهر',appearanceDesc:'تفضيلات المظهر ولغة التطبيق.',playback:'إعدادات التشغيل',playbackDesc:'أدوات المشغل والصوت والترجمة وتوفير البيانات.',notifications:'الإشعارات',notificationsDesc:'تفضيلات إشعارات خدمات JON.',security:'الخصوصية والأمان',securityDesc:'قفل الرقابة الأبوية للتلفاز وضوابط أمان الحساب المتاحة.',premium:'بريميوم',premiumDesc:'الاشتراك والعضوية وتفاصيل الدفع.',help:'المساعدة وحول التطبيق',helpDesc:'الدعم ومعلومات حول JON Stream',note:'JON MEDIA SERVICE • من أجل نمو متقدم'}
+ };
+ const getLang=()=>['am','en','ar'].includes(localStorage.getItem('jonStreamLang'))?localStorage.getItem('jonStreamLang'):'en';
+ function applyLang(lang){const d=dict[lang]||dict.en;picker.value=lang;
+  const set=(id,val)=>{const el=document.getElementById(id);if(el)el.textContent=val};
+  const navLabel=document.querySelector('#jonSettingsOpen span:last-child');if(navLabel)navLabel.textContent=d.nav;set('jonSettingsTitle',d.title);set('jonSettingsLanguageLabel',d.language);set('jonSettingsLanguageHint',d.hint);
+  const sub=document.querySelector('.jon-settings-subtitle');if(sub)sub.textContent=d.sub;
+  document.querySelectorAll('[data-jon-setting]').forEach(card=>{const k=card.dataset.jonSetting;const strong=card.querySelector('strong'),p=card.querySelector('p');if(strong)strong.textContent=d[k];if(p)p.textContent=d[k+'Desc']});
+  const note=document.querySelector('.jon-settings-note');if(note)note.textContent=d.note;
+  document.getElementById('jonSettingsPanel').style.direction=lang==='ar'?'rtl':'ltr';
+ }
+ const show=()=>{shade.classList.add('open');shade.setAttribute('aria-hidden','false');open.setAttribute('aria-expanded','true');close.focus()};
+ const hide=()=>{shade.classList.remove('open');shade.setAttribute('aria-hidden','true');open.setAttribute('aria-expanded','false');open.focus()};
+ open.addEventListener('click',()=>shade.classList.contains('open')?hide():show());close.addEventListener('click',hide);
+ shade.addEventListener('click',e=>{if(e.target===shade)hide()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&shade.classList.contains('open'))hide()});
+ picker.value=getLang();applyLang(getLang());picker.addEventListener('change',()=>{localStorage.setItem('jonStreamLang',picker.value);applyLang(picker.value)});
+ const info=(title,message)=>{if(typeof window.jonAdvancedInfoDialog==='function')window.jonAdvancedInfoDialog({title,eyebrow:'JON STREAM • SETTINGS',message});else window.alert(title+'\\n\\n'+message)};
+ document.querySelectorAll('[data-jon-setting]').forEach(card=>card.addEventListener('click',()=>{
+  const key=card.dataset.jonSetting;
+  if(key==='account'){hide();const profile=document.getElementById('profileToggleBtn');if(profile){profile.click()}else{info('ACCOUNT','The account panel is not available on this page.');}return}
+  if(key==='premium'){hide();const profile=document.getElementById('profileToggleBtn');if(profile){profile.click()}else{info('PREMIUM','The Premium account panel is not available on this page.');}return}
+  if(key==='appearance'){document.getElementById('themeBtn')?.click();return}
+  if(key==='playback'){hide();document.getElementById('jonFeaturesBtn')?.click();return}
+  if(key==='security'){hide();document.getElementById('jonParental')?.click();return}
+  if(key==='notifications'){hide();const bell=document.getElementById('jonNotificationBell');if(bell){bell.click()}else{info('NOTIFICATIONS','Notifications are not available on this page.');}return}
+  if(key==='help'){hide();if(typeof window.showJonInboxContact==='function'){window.showJonInboxContact()}else{info('HELP & ABOUT','JON MEDIA SERVICE • Jonmediaservice@gmail.com');}return}
+ }));
+})();
+</script>
+
+
+<style id="jon-settings-inline-placement-preview">
+/* Put Settings exactly where the removed Search / My List / Recently Watched / More bar lived. */
+#jonSettingsDock{position:relative!important;left:auto!important;right:auto!important;bottom:auto!important;z-index:20!important;display:flex!important;justify-content:center!important;margin:14px auto 18px!important;padding:10px!important;background:rgba(20,24,32,.78)!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:16px!important;backdrop-filter:blur(10px)!important;pointer-events:auto!important}
+#jonSettingsOpen{min-width:190px;min-height:54px}
+#jonSettingsShade{z-index:9998}
+#jonSettingsPanel{scrollbar-width:thin}
+</style>
+<script id="jon-settings-professional-preview">
+(()=>{'use strict';
+ const dock=document.getElementById('jonSettingsDock'),slot=document.getElementById('jonSettingsPlacement');
+ if(dock&&slot){slot.replaceWith(dock);}
+ const langSelect=document.getElementById('jonSettingsLanguage');
+ const panel=document.getElementById('jonSettingsPanel');
+ const cards=[...document.querySelectorAll('[data-jon-setting]')];
+ const copy={
+  am:{account:['የመለያ ቅንብሮች','መገለጫ፣ ኢሜይል እና የመግቢያ ቁጥጥሮች።'],security:['የወላጅ ቁልፍ እና የይለፍ ቃል','የTV ባለ4 አሃዝ ሚስጥር ቁጥር መፍጠር፣ መቆለፍ፣ መክፈት ወይም መቀየር።'],rotation:['የመነሻ ገጽ ማዞሪያ','የአሁኑን የስክሪን አቅጣጫ ቆልፍ ወይም መቆለፊያውን ክፈት።'],data:['የዳታ ቁጠባ','የዳታ ቁጠባ ምርጫን አብራ ወይም አጥፋ።'],playback:['የማጫወቻ ቅንብሮች','ያሉትን የማጫወቻ፣ የድምፅ እና የንዑስ ጽሑፍ መሣሪያዎች ክፈት።'],premium:['ፕሪሚየም','የደንበኝነት እና የአባልነት መረጃ።'],about:['ስለ JON Stream','የስርዓት መስፈርቶች፣ የመተግበሪያ መረጃ እና የ2026 የቅጂ መብት።'],title:'የJON Stream ቅንብሮች',language:'🌐 የቋንቋ ምርጫ',hint:'የቋንቋ ምርጫው በዚህ መሣሪያ ይቀመጣል።'},
+  en:{account:['Account Settings','Profile, email and sign-in controls.'],security:['Parental Lock & Password','Create, lock, unlock or change your 4-digit TV PIN.'],rotation:['Home Screen Rotation','Lock the current screen orientation or unlock rotation.'],data:['Data Saver','Enable or disable the data-saver preference.'],playback:['Playback Settings','Open available player, audio and subtitle tools.'],premium:['Premium','Subscription and membership information.'],about:['About JON Stream','System requirements, app information and 2026 copyright.'],title:'JON Stream Settings',language:'🌐 Language',hint:'Your language choice is saved on this device.'},
+  ar:{account:['إعدادات الحساب','الملف الشخصي والبريد الإلكتروني وعناصر تسجيل الدخول.'],security:['قفل الوالدين وكلمة المرور','إنشاء رقم PIN للتلفاز أو قفله أو فتحه أو تغييره.'],rotation:['تدوير الشاشة الرئيسية','قفل اتجاه الشاشة الحالي أو إلغاء قفل التدوير.'],data:['توفير البيانات','تفعيل أو تعطيل تفضيل توفير البيانات.'],playback:['إعدادات التشغيل','فتح أدوات المشغل والصوت والترجمة المتاحة.'],premium:['بريميوم','معلومات الاشتراك والعضوية.'],about:['حول JON Stream','متطلبات النظام ومعلومات التطبيق وحقوق النشر لعام 2026.'],title:'إعدادات JON Stream',language:'🌐 اللغة',hint:'يتم حفظ اختيار اللغة على هذا الجهاز.'}
+ };
+ function applySettingsLanguage(l){const d=copy[l]||copy.en;const t=document.getElementById('jonSettingsTitle');if(t)t.textContent=d.title;const lab=document.getElementById('jonSettingsLanguageLabel');if(lab)lab.textContent=d.language;const hint=document.getElementById('jonSettingsLanguageHint');if(hint)hint.textContent=d.hint;cards.forEach(c=>{const v=d[c.dataset.jonSetting];if(!v)return;const h=c.querySelector('strong'),p=c.querySelector('p');if(h)h.textContent=v[0];if(p)p.textContent=v[1]});if(panel)panel.dir=l==='ar'?'rtl':'ltr';document.documentElement.lang=l;}
+ if(langSelect){applySettingsLanguage(langSelect.value||'am');langSelect.addEventListener('change',()=>applySettingsLanguage(langSelect.value));}
+ document.addEventListener('click',async e=>{
+  const card=e.target.closest?.('[data-jon-setting]');if(!card)return;
+  const k=card.dataset.jonSetting;
+  // Leave the new functional settings cards to the dedicated handler below.
+  // This legacy handler must not stop their click events during capture.
+  if(!['account','security','playback','premium','rotation','about'].includes(k))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(k==='account'){document.getElementById('jonSettingsShade')?.classList.remove('open');document.getElementById('profileToggleBtn')?.click();return}
+  if(k==='security'){document.getElementById('jonSettingsShade')?.classList.remove('open');document.getElementById('jonParental')?.click();return}
+  if(k==='playback'){document.getElementById('jonSettingsShade')?.classList.remove('open');document.getElementById('jonFeaturesBtn')?.click();return}
+  if(k==='premium'){document.getElementById('jonSettingsShade')?.classList.remove('open');document.getElementById('profileToggleBtn')?.click();return}
+  if(k==='data'){const on=localStorage.getItem('jonDataSaver')!=='1';localStorage.setItem('jonDataSaver',on?'1':'0');const msg=on?'የዳታ ቁጠባ ምርጫ በርቷል።':'የዳታ ቁጠባ ምርጫ ጠፍቷል።';if(window.jonAdvancedInfoDialog)window.jonAdvancedInfoDialog({title:'DATA SAVER',eyebrow:'JON STREAM • DATA CONTROL',message:msg});return}
+  if(k==='rotation'){
+   const locked=localStorage.getItem('jonHomeRotationLocked')==='1';
+   const native=window.JONNativePlayer;
+   const lang=localStorage.getItem('jonStreamLang')||'en';
+   try{
+    if(native&&typeof native.setScreenRotationLocked==='function'){
+     if(!native.setScreenRotationLocked(!locked))throw new Error('native rotation request failed');
+     localStorage.setItem('jonHomeRotationLocked',locked?'0':'1');
+     const messages={
+      en:locked?'Screen rotation is unlocked. Your Android device can rotate the app again.':'Screen rotation is locked to the current position on this Android device.',
+      am:locked?'የስክሪን ማዞሪያ ተከፍቷል። የAndroid መሣሪያዎ መተግበሪያውን እንደገና ማዞር ይችላል።':'የስክሪን አቅጣጫ በአሁኑ ቦታ ተቆልፏል።',
+      ar:locked?'تم إلغاء قفل تدوير الشاشة. يمكن لجهاز Android تدوير التطبيق مجدداً.':'تم قفل اتجاه الشاشة الحالي على جهاز Android.'
+     };
+     window.jonAdvancedInfoDialog?.({title:lang==='am'?'የስክሪን ማዞሪያ':lang==='ar'?'تدوير الشاشة':'SCREEN ROTATION',eyebrow:'JON STREAM • DEVICE CONTROL',message:messages[lang]||messages.en});
+     return;
+    }
+    const so=screen.orientation;
+    if(locked){so?.unlock?.();localStorage.setItem('jonHomeRotationLocked','0');}
+    else{if(!so?.lock)throw new Error('unsupported');await so.lock(so.type?.startsWith('landscape')?'landscape':'portrait');localStorage.setItem('jonHomeRotationLocked','1');}
+    const message=locked?'Rotation unlocked. The device controls screen rotation.':'The current screen orientation is locked.';
+    window.jonAdvancedInfoDialog?.({title:'HOME SCREEN ROTATION',eyebrow:'JON STREAM • DEVICE CONTROL',message});
+   }catch(err){
+    const messages={en:'This browser does not provide screen-orientation control. On the Android JON Stream app, this setting uses native Android orientation control.',am:'ይህ browser የስክሪን ማዞሪያ ቁጥጥርን አይደግፍም። በAndroid JON Stream APK ውስጥ ግን የAndroid ቤተኛ ቁጥጥር ይጠቀማል።',ar:'هذا المتصفح لا يوفر التحكم في اتجاه الشاشة. يستخدم تطبيق JON Stream على Android التحكم الأصلي في اتجاه Android.'};
+    window.jonAdvancedInfoDialog?.({title:lang==='am'?'ማዞሪያ ቁጥጥር':lang==='ar'?'التحكم في تدوير الشاشة':'ROTATION CONTROL',eyebrow:'JON STREAM • DEVICE CONTROL',message:messages[lang]||messages.en});
+   }return
+  }
+  if(k==='about'){
+   const lang=localStorage.getItem('jonStreamLang')||'en';
+   const content={
+    en:{title:'ABOUT JON STREAM',message:'JON Stream brings TV, Radio and digital media together. These are practical minimum device requirements; actual playback also depends on the channel source and internet quality.',items:[['ANDROID PHONE / TABLET','Android 6.0 or newer to install (Android 8.0+ recommended) • 2 GB RAM minimum (3 GB recommended) • Quad-core 1.5 GHz CPU or better • hardware H.264 video decoding • 720p display minimum.'],['ANDROID TV','Android 6.0 or newer to install (Android 8.0+ recommended) • 2 GB RAM minimum (4 GB recommended) • Quad-core processor • hardware video decoding • remote-control navigation.'],['IPHONE / IPAD (WEB)','iOS / iPadOS 15 or newer • Safari with HTML5 video support • 2 GB available memory recommended.'],['WINDOWS / MAC (WEB)','Windows 10 or newer / macOS 12 or newer • current Chrome, Edge or Safari • 4 GB RAM recommended.'],['INTERNET SPEED','Stable 5 Mbps or more for 720p • 8–10 Mbps or more for 1080p. More speed may be needed on shared Wi-Fi.'],['ADVANCED GRAPHICS EXAMPLE','For smooth 1080p playback: 3–4 GB RAM, hardware H.264 decoding, a modern GPU (OpenGL ES 3.0+ on Android), and a stable 10 Mbps connection.'],['IMPORTANT','These are guidance levels, not a guarantee for every stream. Older devices may play audio or lower resolutions but can struggle with high-quality video.']]},
+    am:{title:'ስለ JON STREAM',message:'JON Stream ቴሌቪዥን፣ ሬዲዮ እና ዲጂታል ሚዲያን በአንድ ላይ ያቀርባል። እነዚህ የመሣሪያ ዝቅተኛ መስፈርቶች ናቸው፤ የቪዲዮ ጥራት በቻናሉ ስርጭትና በኢንተርኔት ፍጥነትም ይወሰናል።',items:[['ANDROID PHONE / TABLET','ለመጫን Android 6.0 ወይም ከዚያ በላይ (Android 8.0+ ይመከራል) • ቢያንስ 2 GB RAM (3 GB ይመከራል) • Quad-core 1.5 GHz ወይም የተሻለ CPU • H.264 hardware video decoding • ቢያንስ 720p ስክሪን።'],['ANDROID TV','ለመጫን Android 6.0 ወይም ከዚያ በላይ (Android 8.0+ ይመከራል) • ቢያንስ 2 GB RAM (4 GB ይመከራል) • Quad-core processor • hardware video decoding • remote control ድጋፍ።'],['IPHONE / IPAD (WEB)','iOS / iPadOS 15 ወይም ከዚያ በላይ • HTML5 video የሚደግፍ Safari • 2 GB የሚገኝ memory ይመከራል።'],['WINDOWS / MAC (WEB)','Windows 10 ወይም ከዚያ በላይ / macOS 12 ወይም ከዚያ በላይ • ዘመናዊ Chrome፣ Edge ወይም Safari • 4 GB RAM ይመከራል።'],['የኢንተርኔት ፍጥነት','ለ720p ቢያንስ 5 Mbps የተረጋጋ ፍጥነት • ለ1080p 8–10 Mbps ወይም ከዚያ በላይ። Wi-Fi ከተጋራ ተጨማሪ ፍጥነት ሊያስፈልግ ይችላል።'],['ADVANCED GRAPHICS ምሳሌ','1080p በለስላሳ ሁኔታ ለማጫወት፦ 3–4 GB RAM፣ H.264 hardware decoding፣ ዘመናዊ GPU (በAndroid OpenGL ES 3.0+) እና 10 Mbps የተረጋጋ ኢንተርኔት።'],['ማስታወሻ','እነዚህ መመሪያዎች ናቸው፤ ሁሉም ስርጭቶች በሁሉም መሣሪያ ይሰራሉ ማለት አይደለም። ያረጁ መሣሪያዎች ድምፅን ወይም ዝቅተኛ ጥራትን ሊያጫውቱ ይችላሉ።']]},
+    ar:{title:'حول JON STREAM',message:'يجمع JON Stream بين التلفزيون والراديو والوسائط الرقمية. هذه متطلبات دنيا عملية للأجهزة؛ وتعتمد جودة التشغيل أيضاً على مصدر القناة وجودة الإنترنت.',items:[['هاتف / جهاز لوحي ANDROID','Android 6.0 أو أحدث للتثبيت (يوصى بـAndroid 8.0 أو أحدث) • ذاكرة RAM لا تقل عن 2 GB (يوصى بـ3 GB) • معالج رباعي النواة بسرعة 1.5 GHz أو أفضل • فك ترميز H.264 عتادياً • شاشة 720p على الأقل.'],['ANDROID TV','Android 6.0 أو أحدث للتثبيت (يوصى بـAndroid 8.0 أو أحدث) • RAM لا تقل عن 2 GB (يوصى بـ4 GB) • معالج رباعي النواة • فك ترميز فيديو عتادي • دعم جهاز التحكم.'],['IPHONE / IPAD (WEB)','iOS / iPadOS 15 أو أحدث • متصفح Safari يدعم HTML5 Video • يوصى بذاكرة متاحة 2 GB.'],['WINDOWS / MAC (WEB)','Windows 10 أو أحدث / macOS 12 أو أحدث • أحدث Chrome أو Edge أو Safari • يوصى بـ4 GB RAM.'],['سرعة الإنترنت','اتصال ثابت بسرعة 5 Mbps أو أكثر لـ720p • و8–10 Mbps أو أكثر لـ1080p. قد تحتاج إلى سرعة إضافية عند مشاركة Wi-Fi.'],['مثال الرسومات المتقدمة','لتشغيل 1080p بسلاسة: ذاكرة RAM بسعة 3–4 GB، وفك H.264 عتادياً، ومعالج رسوميات حديث (OpenGL ES 3.0+ على Android)، واتصال ثابت بسرعة 10 Mbps.'],['ملاحظة مهمة','هذه إرشادات وليست ضماناً لكل بث. قد تشغل الأجهزة القديمة الصوت أو الدقة المنخفضة لكنها قد تواجه صعوبة مع الفيديو عالي الجودة.']]}
+   };
+   const d=content[lang]||content.en;
+   window.jonAdvancedInfoDialog?.({title:d.title,eyebrow:'JON MEDIA SERVICE • 2026',icon:'✦',message:d.message,items:d.items});return
+  }
+ },true);
+})();
+</script>
+
+<script id="jon-stream-full-localization-preview">
+(()=>{'use strict';
+ const KEY='jonStreamLang', supported=['en','am','ar'];
+ const am={
+ 'INBOX':'የመልዕክት ሳጥን','ETHIOPIA • ADDIS ABABA':'ኢትዮጵያ • አዲስ አበባ','ETHIOPIAN SPECIAL DAYS':'የኢትዮጵያ ልዩ ቀናት','Ethiopian calendar & celebrations':'የኢትዮጵያ ቀን መቁጠሪያ እና በዓላት','WORLD SPECIAL DAYS':'የዓለም ልዩ ቀናት','International observances & seasons':'ዓለም አቀፍ የመታሰቢያ ቀናት እና ወቅቶች',
+ 'Not signed in':'ገና አልገቡም','Sign in to view your account':'መለያዎን ለማየት ይግቡ','Sign up or sign in with your email to manage your Premium subscription.':'የፕሪሚየም አባልነትዎን ለማስተዳደር በኢሜይልዎ ይመዝገቡ ወይም ይግቡ።','Email address':'የኢሜይል አድራሻ','Password':'የይለፍ ቃል','Show':'አሳይ','Hide':'ደብቅ','Forgot password?':'የይለፍ ቃልዎን ረሱ?','Create account':'መለያ ይፍጠሩ','Sign in':'ይግቡ','Continue with Google':'በGoogle ይቀጥሉ','Resend verification':'የማረጋገጫ መልዕክት እንደገና ይላኩ','Sign out':'ይውጡ',
+ 'JON STREAM PRIVATE MESSAGING':'የJON STREAM የግል መልዕክት መላላኪያ','Sign in to JON Stream':'ወደ JON Stream ይግቡ','SIGN IN TO JON STREAM':'ወደ JON STREAM ይግቡ','NOT NOW':'አሁን አይደለም','World Digital IP TV & Radio':'የዓለም ዲጂታል IP ቴሌቪዥን እና ሬዲዮ','FEATURED':'ተመራጭ','Live Ethiopian Digital Radio':'በቀጥታ የኢትዮጵያ ዲጂታል ሬዲዮ','LISTEN LIVE':'በቀጥታ ያዳምጡ',
+ 'Crop':'ቁረጥ','Zoom':'አጉላ','Stretch':'ዘርጋ','Fit':'አስማማ','Auto':'ራስ-ሰር','Quick Fade':'ፈጣን መደብዘዝ','Smooth Fade':'ለስላሳ መደብዘዝ','Crossfade':'ተሻጋሪ መደብዘዝ','Gentle Fade':'ቀስ ያለ መደብዘዝ','Soft Fade':'ለስላሳ መደብዘዝ',
+ 'ON AIR':'በአየር ላይ','NOW STREAMING':'አሁን በቀጥታ እየተላለፈ ነው','Choose a station':'ጣቢያ ይምረጡ','Select a station below to start listening':'ለማዳመጥ ከታች ያለውን ጣቢያ ይምረጡ','LIVE AUDIO':'በቀጥታ ድምፅ','LIVE STREAM':'በቀጥታ ስርጭት','Select a radio station':'የሬዲዮ ጣቢያ ይምረጡ','STOP':'አቁም','MORE':'ተጨማሪ','Radio More Controls':'ተጨማሪ የሬዲዮ ቁጥጥሮች','MUTE':'ድምፅ አጥፋ','SLEEP 30 MIN':'ከ30 ደቂቃ በኋላ አቁም','CANCEL TIMER':'ሰዓት ቆጣሪውን ሰርዝ','DIAGNOSTICS':'የስርዓት ምርመራ','Ready':'ዝግጁ','Balanced':'መካከለኛ','Low-Latency':'ዝቅተኛ መዘግየት','Low-Data':'ዝቅተኛ ዳታ','Hide Live Diagnostics':'የቀጥታ ምርመራ መረጃን ደብቅ','Live Radio Diagnostics':'የሬዲዮ ቀጥታ ምርመራ','Favorite Radio':'ተወዳጅ ሬዲዮ','Sleep Timer':'የእንቅልፍ ሰዓት ቆጣሪ','CANCEL':'ሰርዝ','Timer OFF':'ሰዓት ቆጣሪው ጠፍቷል',
+ 'ALL':'ሁሉም','ETHIOPIA':'ኢትዮጵያ','All Countries':'ሁሉም አገሮች','Play':'አጫውት','Sound':'ድምፅ','Exit':'ውጣ','Quality: Auto':'ጥራት፦ ራስ-ሰር','RELOAD':'እንደገና ጫን','READY':'ዝግጁ','FULLSCREEN':'ሙሉ ማያ','TV More Controls':'ተጨማሪ የTV ቁጥጥሮች','10 SEC':'10 ሰከንድ','Default':'ነባሪ','Off':'ጠፍቷል','MODE':'ሁኔታ','QUALITY':'ጥራት','Live Diagnostics':'የቀጥታ ምርመራ','Not measured':'አልተለካም','profiles saved':'የተቀመጡ መገለጫዎች','Primary':'ዋና','Loading TV playlist...':'የTV ዝርዝር በመጫን ላይ...',
+ 'CONNECT WITH US':'ያግኙን','JON SOCIAL MEDIA':'የJON ማህበራዊ ሚዲያ','Follow JON MEDIA SERVICE across our official platforms.':'JON MEDIA SERVICEን በይፋዊ የማህበራዊ ሚዲያ መድረኮቻችን ይከተሉ።','TikTok':'TikTok','Facebook':'Facebook','Instagram':'Instagram','LinkedIn':'LinkedIn','YouTube':'YouTube','Telegram':'Telegram','Email':'ኢሜይል','JON Inbox':'JON Inbox','No favorite radio stations yet.':'ገና ተወዳጅ የሬዲዮ ጣቢያዎች የሉም።','Favorite':'ተወዳጅ','No radio station found.':'ምንም የሬዲዮ ጣቢያ አልተገኘም።','No TV channel found.':'ምንም የTV ቻናል አልተገኘም።','Read More':'ተጨማሪ ያንብቡ','More':'ተጨማሪ','Notification':'ማሳወቂያ','NEW':'አዲስ',
+ 'Parental Lock':'የወላጅ ቁልፍ','Protect TV playback with a 4-digit PIN.':'የTV ማጫወቻን በ4 አሃዝ ሚስጥር ቁጥር ይጠብቁ።','10 sec Back':'10 ሰከንድ ወደ ኋላ','10 sec Forward':'10 ሰከንድ ወደ ፊት','Picture-in-Picture':'በትንሽ መስኮት ማጫወት','Cast / Share Screen':'ወደ ሌላ ማያ ላክ / ማያ አጋራ','Subtitles (SRT/WebVTT)':'ንዑስ ጽሑፎች (SRT/WebVTT)','Audio Tracks':'የድምፅ ትራኮች','Amharic / English':'አማርኛ / እንግሊዝኛ','Parental Control / PIN':'የወላጅ ቁጥጥር / ሚስጥር ቁጥር','Network Saver':'የዳታ ቁጠባ','TV Remote / Keyboard':'የTV መቆጣጠሪያ / የቁልፍ ሰሌዳ','No password has been created yet.':'እስካሁን ሚስጥር ቁጥር አልተፈጠረም።','CREATE PASSWORD':'ሚስጥር ቁጥር ፍጠር','TV Parental Lock: ON':'የTV ወላጅ ቁልፍ፦ በርቷል','TV Parental Lock: OFF':'የTV ወላጅ ቁልፍ፦ ጠፍቷል','Unlock TV':'የTV ቁልፍ ክፈት','Lock TV':'TV ቆልፍ','Change Password':'ሚስጥር ቁጥር ቀይር','No favorite TV channels.':'ገና ተወዳጅ የTV ቻናሎች የሉም።','DISPLAY':'ማሳያ','Sponsored: ON':'ማስታወቂያ፦ በርቷል','News: ON':'ዜና፦ በርቷል','This Channel Is Restricted':'ይህ ቻናል የተገደበ ነው','Enter your Parental Control password to unlock and watch this channel.':'ይህን ቻናል ለመክፈትና ለማየት የወላጅ ቁጥጥር ሚስጥር ቁጥርዎን ያስገቡ።','UNLOCK & PLAY':'ክፈት እና አጫውት','Unlock the Full Experience':'ሙሉ አገልግሎቱን ይክፈቱ','Become a Premium member to enjoy exclusive entertainment and an uninterrupted viewing experience.':'ልዩ መዝናኛዎችንና ያልተቋረጠ የማየት ተሞክሮን ለማግኘት የፕሪሚየም አባል ይሁኑ።','Exclusive Premium TV channels':'ለፕሪሚየም አባላት ብቻ የሚገኙ የTV ቻናሎች','Ad-free viewing experience':'ያለ ማስታወቂያ የማየት ተሞክሮ','Exclusive entertainment and services':'ልዩ መዝናኛዎች እና አገልግሎቶች','Enhanced Premium experience':'የተሻሻለ የፕሪሚየም ተሞክሮ','USER NAME':'የተጠቃሚ ስም','SETTINGS':'ቅንብሮች','JON Stream Settings':'የJON Stream ቅንብሮች','CONTROL • PERSONALIZE • PROTECT':'ተቆጣጠር • አብጅ • ጠብቅ'
+ };
+ const ar={
+ 'INBOX':'صندوق الرسائل','ETHIOPIA • ADDIS ABABA':'إثيوبيا • أديس أبابا','ETHIOPIAN SPECIAL DAYS':'المناسبات الإثيوبية','Ethiopian calendar & celebrations':'التقويم الإثيوبي والاحتفالات','WORLD SPECIAL DAYS':'المناسبات العالمية','International observances & seasons':'المناسبات والمواسم الدولية',
+ 'Not signed in':'لم يتم تسجيل الدخول','Sign in to view your account':'سجّل الدخول لعرض حسابك','Sign up or sign in with your email to manage your Premium subscription.':'أنشئ حساباً أو سجّل الدخول ببريدك الإلكتروني لإدارة اشتراكك المميز.','Email address':'عنوان البريد الإلكتروني','Password':'كلمة المرور','Show':'إظهار','Hide':'إخفاء','Forgot password?':'هل نسيت كلمة المرور؟','Create account':'إنشاء حساب','Sign in':'تسجيل الدخول','Continue with Google':'المتابعة باستخدام Google','Resend verification':'إعادة إرسال رسالة التحقق','Sign out':'تسجيل الخروج',
+ 'JON STREAM PRIVATE MESSAGING':'مراسلة JON STREAM الخاصة','Sign in to JON Stream':'سجّل الدخول إلى JON Stream','SIGN IN TO JON STREAM':'تسجيل الدخول إلى JON STREAM','NOT NOW':'ليس الآن','World Digital IP TV & Radio':'تلفزيون وراديو رقمي عالمي عبر الإنترنت','FEATURED':'مميز','Live Ethiopian Digital Radio':'راديو إثيوبي رقمي مباشر','LISTEN LIVE':'استمع الآن',
+ 'Crop':'اقتصاص','Zoom':'تكبير','Stretch':'تمديد','Fit':'ملاءمة','Auto':'تلقائي','Quick Fade':'تلاشي سريع','Smooth Fade':'تلاشي سلس','Crossfade':'تداخل تدريجي','Gentle Fade':'تلاشي لطيف','Soft Fade':'تلاشي ناعم',
+ 'ON AIR':'على الهواء','NOW STREAMING':'البث مباشر الآن','Choose a station':'اختر محطة','Select a station below to start listening':'اختر محطة أدناه لبدء الاستماع','LIVE AUDIO':'صوت مباشر','LIVE STREAM':'بث مباشر','Select a radio station':'اختر محطة إذاعية','STOP':'إيقاف','MORE':'المزيد','Radio More Controls':'المزيد من أدوات التحكم بالراديو','MUTE':'كتم الصوت','SLEEP 30 MIN':'إيقاف بعد 30 دقيقة','CANCEL TIMER':'إلغاء المؤقت','DIAGNOSTICS':'التشخيص','Ready':'جاهز','Balanced':'متوازن','Low-Latency':'زمن استجابة منخفض','Low-Data':'استهلاك بيانات منخفض','Hide Live Diagnostics':'إخفاء تشخيص البث المباشر','Live Radio Diagnostics':'تشخيص الراديو المباشر','Favorite Radio':'الراديو المفضل','Sleep Timer':'مؤقت النوم','CANCEL':'إلغاء','Timer OFF':'المؤقت متوقف',
+ 'ALL':'الكل','ETHIOPIA':'إثيوبيا','All Countries':'كل البلدان','Play':'تشغيل','Sound':'الصوت','Exit':'خروج','Quality: Auto':'الجودة: تلقائي','RELOAD':'إعادة تحميل','READY':'جاهز','FULLSCREEN':'ملء الشاشة','TV More Controls':'المزيد من أدوات التحكم بالتلفاز','10 SEC':'10 ثوانٍ','Default':'افتراضي','Off':'إيقاف','MODE':'الوضع','QUALITY':'الجودة','Live Diagnostics':'التشخيص المباشر','Not measured':'لم يتم القياس','profiles saved':'ملفات تعريف محفوظة','Primary':'أساسي','Loading TV playlist...':'جارٍ تحميل قائمة قنوات التلفاز...',
+ 'CONNECT WITH US':'تواصل معنا','JON SOCIAL MEDIA':'وسائل التواصل الاجتماعي لـ JON','Follow JON MEDIA SERVICE across our official platforms.':'تابع JON MEDIA SERVICE عبر منصاتنا الرسمية.','TikTok':'TikTok','Facebook':'Facebook','Instagram':'Instagram','LinkedIn':'LinkedIn','YouTube':'YouTube','Telegram':'Telegram','Email':'البريد الإلكتروني','JON Inbox':'JON Inbox','No favorite radio stations yet.':'لا توجد محطات إذاعية مفضلة حتى الآن.','Favorite':'المفضلة','No radio station found.':'لم يتم العثور على محطة إذاعية.','No TV channel found.':'لم يتم العثور على قناة تلفزيونية.','Read More':'اقرأ المزيد','More':'المزيد','Notification':'إشعار','NEW':'جديد',
+ 'Parental Lock':'قفل الوالدين','Protect TV playback with a 4-digit PIN.':'احمِ تشغيل التلفاز برمز PIN مكوّن من 4 أرقام.','10 sec Back':'رجوع 10 ثوانٍ','10 sec Forward':'تقديم 10 ثوانٍ','Picture-in-Picture':'صورة داخل صورة','Cast / Share Screen':'البث / مشاركة الشاشة','Subtitles (SRT/WebVTT)':'الترجمة النصية (SRT/WebVTT)','Audio Tracks':'المسارات الصوتية','Amharic / English':'الأمهرية / الإنجليزية','Parental Control / PIN':'التحكم الأبوي / رمز PIN','Network Saver':'توفير البيانات','TV Remote / Keyboard':'جهاز تحكم التلفاز / لوحة المفاتيح','No password has been created yet.':'لم يتم إنشاء كلمة مرور بعد.','CREATE PASSWORD':'إنشاء كلمة مرور','TV Parental Lock: ON':'قفل الوالدين للتلفاز: مفعّل','TV Parental Lock: OFF':'قفل الوالدين للتلفاز: معطّل','Unlock TV':'فتح قفل التلفاز','Lock TV':'قفل التلفاز','Change Password':'تغيير كلمة المرور','No favorite TV channels.':'لا توجد قنوات تلفزيونية مفضلة بعد.','DISPLAY':'العرض','Sponsored: ON':'الإعلانات: مفعّلة','News: ON':'الأخبار: مفعّلة','This Channel Is Restricted':'هذه القناة مقيّدة','Enter your Parental Control password to unlock and watch this channel.':'أدخل كلمة مرور التحكم الأبوي لفتح هذه القناة ومشاهدتها.','UNLOCK & PLAY':'فتح وتشغيل','Unlock the Full Experience':'افتح التجربة الكاملة','Become a Premium member to enjoy exclusive entertainment and an uninterrupted viewing experience.':'اشترك في العضوية المميزة للاستمتاع بترفيه حصري وتجربة مشاهدة متواصلة.','Exclusive Premium TV channels':'قنوات تلفزيونية حصرية للأعضاء المميزين','Ad-free viewing experience':'مشاهدة دون إعلانات','Exclusive entertainment and services':'ترفيه وخدمات حصرية','Enhanced Premium experience':'تجربة مميزة محسّنة','USER NAME':'اسم المستخدم','SETTINGS':'الإعدادات','JON Stream Settings':'إعدادات JON Stream','CONTROL • PERSONALIZE • PROTECT':'تحكّم • خصّص • احمِ'
+ };
+ const dict={am:am,en:{},ar:ar};
+ function lang(){const x=localStorage.getItem(KEY)||'en';return supported.includes(x)?x:'en'}
+ const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+ function translate(s,l){const d=dict[l];if(!d)return s;const raw=norm(s);if(d[raw])return d[raw];if(l==='am'||l==='ar'){const noEmoji=raw.replace(/^[^A-Za-z\u1200-\u12FF\u0600-\u06FF]+\s*/,'');if(d[noEmoji])return raw.replace(noEmoji,d[noEmoji]);}return s}
+ const originals=new WeakMap();
+ function walk(root,l){if(!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const nodes=[];while(w.nextNode())nodes.push(w.currentNode);for(const n of nodes){let src=originals.get(n);const v=n.nodeValue;if(!v||!norm(v))continue;if(src===undefined){src=v;originals.set(n,src)}else if(v!==translate(src,active)&&v!==src){src=v;originals.set(n,src)}const t=translate(src,l);if(t!==v)n.nodeValue=t}
+  if(root.querySelectorAll)root.querySelectorAll('input,textarea,button,a,[title],[aria-label],option').forEach(el=>{for(const a of ['placeholder','title','aria-label'])if(el.hasAttribute(a)){const v=el.getAttribute(a),t=translate(v,l);if(t!==v)el.setAttribute(a,t)}if(el.tagName==='OPTION'){const t=translate(el.textContent,l);if(t!==el.textContent)el.textContent=t}});
+ }
+ let active='en',busy=false;
+ function apply(l){if(busy)return;busy=true;document.documentElement.lang=l;document.documentElement.dir='ltr';document.body.dir='ltr';walk(document.body,l);const rtl=l==='ar';document.querySelectorAll('body *').forEach(el=>{if(el.childElementCount===0&&!['SVG','IMG','VIDEO','CANVAS','IFRAME','AUDIO'].includes(el.tagName)){el.dir=rtl?'rtl':'ltr';el.style.unicodeBidi='isolate';}});active=l;busy=false}
+ window.jonApplyLocale=apply;
+ function init(){apply(lang());const picker=document.getElementById('jonSettingsLanguage');if(picker){picker.value=lang();picker.addEventListener('change',()=>{localStorage.setItem(KEY,picker.value);apply(picker.value)})}
+  const observer=new MutationObserver(records=>{if(busy)return;const l=lang();if(l==='en')return;busy=true;for(const r of records){if(r.type==='characterData'){const t=translate(r.target.nodeValue,l);if(t!==r.target.nodeValue)r.target.nodeValue=t}else r.addedNodes.forEach(n=>{if(n.nodeType===1||n.nodeType===3)walk(n,l)})}busy=false});
+  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
 </body>
 </html>
 
@@ -8695,3 +8900,72 @@ document.addEventListener("keydown",function(event){if(event.key==="Escape")hide
 }
 @media(prefers-reduced-motion:reduce){#tvChannels .tv-card,#tvChannels .tv-card button{transition:none}}
 </style>
+
+
+<!-- JON SETTINGS: functional controls, language popup -->
+<style id="jon-settings-functional-fix">
+#jonSettingsLanguage{display:none!important}
+#jonSettingsLanguagePopupButton{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid rgba(100,190,240,.35);border-radius:12px;background:linear-gradient(135deg,#102b45,#0b1c31);color:#fff;font-weight:900;text-align:start}
+#jonSettingsLanguagePopup{position:fixed;inset:0;z-index:10020;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,5,14,.72);backdrop-filter:blur(9px)}
+#jonSettingsLanguagePopup.open{display:flex}
+#jonSettingsLanguagePopup .inner{width:min(360px,100%);padding:18px;border:1px solid rgba(88,190,255,.45);border-radius:20px;background:linear-gradient(150deg,#102b4b,#071321 70%,#210e20);box-shadow:0 22px 70px rgba(0,0,0,.55);color:#fff}
+#jonSettingsLanguagePopup h3{margin:0 0 14px;font-size:17px}
+#jonSettingsLanguagePopup .choices{display:grid;gap:9px}
+#jonSettingsLanguagePopup button{width:100%;min-height:46px;border:1px solid rgba(110,190,240,.25);border-radius:12px;background:rgba(255,255,255,.07);color:#fff;text-align:start;padding:11px 14px;font-weight:850}
+#jonSettingsLanguagePopup button[aria-pressed=true]{border-color:#45c8ff;background:rgba(0,155,225,.2)}
+#jonSettingsLanguagePopup .close{margin-top:12px;text-align:center;background:#263750}
+#jonSettingsPanel .jon-settings-card.jon-settings-added{grid-column:auto}
+body.jon-large-text{font-size:112%}
+body.jon-large-text .station-name,body.jon-large-text .tv-name,body.jon-large-text .jon-settings-card p{font-size:115%}
+</style>
+<div id="jonSettingsLanguagePopup" aria-hidden="true">
+ <div class="inner" role="dialog" aria-modal="true" aria-labelledby="jonSettingsLanguagePopupTitle">
+  <h3 id="jonSettingsLanguagePopupTitle">Choose language</h3>
+  <div class="choices">
+   <button type="button" data-lang-choice="am">🇪🇹 አማርኛ</button>
+   <button type="button" data-lang-choice="en">🇬🇧 English</button>
+   <button type="button" data-lang-choice="ar">🇸🇦 العربية</button>
+  </div>
+  <button class="close" type="button" id="jonSettingsLanguagePopupClose">Close</button>
+ </div>
+</div>
+<script id="jon-settings-functional-fix-js">
+(()=>{'use strict';
+ const panel=document.getElementById('jonSettingsPanel'),grid=panel?.querySelector('.jon-settings-grid'),picker=document.getElementById('jonSettingsLanguage');
+ if(!grid||!picker)return;
+ const oldButton=document.getElementById('jonSettingsLanguagePopupButton');
+ const languageButton=oldButton||document.createElement('button');
+ languageButton.type='button';languageButton.id='jonSettingsLanguagePopupButton';languageButton.innerHTML='<span>🌐 Change language</span><span aria-hidden="true">⌄</span>';
+ if(!oldButton)picker.insertAdjacentElement('afterend',languageButton);
+ const popup=document.getElementById('jonSettingsLanguagePopup'),popupTitle=document.getElementById('jonSettingsLanguagePopupTitle'),popupClose=document.getElementById('jonSettingsLanguagePopupClose');
+ const langNames={en:{title:'Choose language',close:'Close',button:'🌐 Change language'},am:{title:'ቋንቋ ይምረጡ',close:'ዝጋ',button:'🌐 ቋንቋ ይቀይሩ'},ar:{title:'اختر اللغة',close:'إغلاق',button:'🌐 تغيير اللغة'}};
+ const texts={
+ en:{quality:['Playback Quality','Choose the available TV stream quality.'],data:['Data Saver','Switch the TV player to its low-data mode.'],access:['Accessibility','Increase or restore text size.'],diag:['Playback Diagnostics','Open live TV playback diagnostics.'],tracks:['Audio & Subtitles','Choose audio and subtitle tracks for the current TV stream.'],cache:['Clear Cache','Clear browser cache files only; account data is kept.']},
+ am:{quality:['የማጫወቻ ጥራት','የTV ስርጭት የሚደግፈውን የጥራት ደረጃ ይምረጡ።'],data:['የዳታ ቁጠባ','የTV ማጫወቻውን ዝቅተኛ የዳታ አጠቃቀም ሁኔታ ያብሩ ወይም ያጥፉ።'],access:['ተደራሽነት','የጽሑፍ መጠንን ያሳድጉ ወይም ወደ መደበኛው ይመልሱ።'],diag:['የማጫወቻ ምርመራ','የTV ቀጥታ የማጫወቻ ምርመራን ይክፈቱ።'],tracks:['ድምፅ እና ንዑስ ጽሑፍ','ለአሁኑ የTV ስርጭት የድምፅና የንዑስ ጽሑፍ ትራኮችን ይምረጡ።'],cache:['Cache አጽዳ','የbrowser cache ፋይሎችን ብቻ ያጽዱ፤ የመለያ መረጃ አይሰረዝም።']},
+ ar:{quality:['جودة التشغيل','اختر جودة بث التلفاز المتاحة.'],data:['توفير البيانات','حوّل مشغل التلفاز إلى وضع استهلاك البيانات المنخفض.'],access:['إمكانية الوصول','زيادة حجم النص أو إعادته إلى حجمه الطبيعي.'],diag:['تشخيص التشغيل','افتح تشخيص التشغيل المباشر للتلفاز.'],tracks:['الصوت والترجمة','اختر مسارات الصوت والترجمة للبث الحالي.'],cache:['مسح ذاكرة التخزين','امسح ملفات ذاكرة المتصفح فقط؛ لن تُحذف بيانات الحساب.']}
+ };
+ const specs=[['data','📶'],['access','🔎'],['cache','🧹']];
+ ['quality','diag','tracks'].forEach(key=>grid.querySelectorAll('[data-jon-setting="'+key+'"]').forEach(card=>card.remove()));
+ const getLang=()=>['am','en','ar'].includes(localStorage.getItem('jonStreamLang'))?localStorage.getItem('jonStreamLang'):'en';
+ function refreshLanguage(){const l=getLang(),d=langNames[l]||langNames.en;languageButton.firstElementChild.textContent=d.button;popupTitle.textContent=d.title;popupClose.textContent=d.close;popup.dir=l==='ar'?'rtl':'ltr';popup.querySelectorAll('[data-lang-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.langChoice===l)));specs.forEach(([k])=>{const c=grid.querySelector('[data-jon-setting="'+k+'"]');if(c){const v=(texts[l]||texts.en)[k];c.querySelector('strong').textContent=v[0];c.querySelector('p').textContent=v[1]}})}
+ function showPopup(){refreshLanguage();popup.classList.add('open');popup.setAttribute('aria-hidden','false')}
+ function hidePopup(){popup.classList.remove('open');popup.setAttribute('aria-hidden','true')}
+ languageButton.addEventListener('click',showPopup);popupClose.addEventListener('click',hidePopup);popup.addEventListener('click',e=>{if(e.target===popup)hidePopup()});
+ popup.querySelectorAll('[data-lang-choice]').forEach(b=>b.addEventListener('click',()=>{picker.value=b.dataset.langChoice;picker.dispatchEvent(new Event('change',{bubbles:true}));refreshLanguage();hidePopup()}));
+ picker.addEventListener('change',()=>setTimeout(refreshLanguage,0));
+ specs.forEach(([key,emoji])=>{let c=grid.querySelector('[data-jon-setting="'+key+'"]');if(!c){c=document.createElement('button');c.type='button';c.className='jon-settings-card jon-settings-added';c.dataset.jonSetting=key;c.innerHTML='<span class="jon-settings-card-top"><span class="jon-settings-icon"></span><strong></strong></span><p></p>';grid.appendChild(c)}c.querySelector('.jon-settings-icon').textContent=emoji});
+ function addInfo(title,message,items){closeSettings();const show=()=>{if(typeof window.jonAdvancedInfoDialog==='function')window.jonAdvancedInfoDialog({title,eyebrow:'JON STREAM • SETTINGS',message,items});else window.alert(title+'\n\n'+message)};setTimeout(show,90)}
+ function findSelect(ids){for(const id of ids){const el=document.getElementById(id);if(el)return el}return null}
+ function closeSettings(){document.getElementById('jonSettingsClose')?.click()}
+ function run(key){
+  if(key==='quality'){const sel=findSelect(['tvQualitySelect','tvFullscreenQuality']);if(!sel){addInfo('PLAYBACK QUALITY','Start a TV channel first. Quality options are provided by that channel.');return}closeSettings();setTimeout(()=>{sel.focus();sel.scrollIntoView({behavior:'smooth',block:'center'});},120);return}
+  if(key==='data'){const on=localStorage.getItem('jonDataSaver')!=='1';localStorage.setItem('jonDataSaver',on?'1':'0');const sel=document.getElementById('tvLatencyMode');if(sel){const next=on?'data':'balanced';if(typeof window.setTVLatencyMode==='function')window.setTVLatencyMode(next);else{sel.value=next;sel.dispatchEvent(new Event('change',{bubbles:true}))}}const lang=getLang();const msg=on?(lang==='am'?'የዳታ ቁጠባ ተከፍቷል። የTV ማጫወቻ ቁጥጥር ካለ ዝቅተኛ የዳታ ሁኔታን ይጠቀማል።':lang==='ar'?'تم تفعيل توفير البيانات. سيتم استخدام وضع البيانات المنخفضة عند توفر تحكم مشغل التلفاز.':'Data Saver is on. The TV player uses Low-Data mode when its control is available.'):(lang==='am'?'የዳታ ቁጠባ ጠፍቷል።':lang==='ar'?'تم إيقاف توفير البيانات.':'Data Saver is off.');addInfo('DATA SAVER',msg);return}
+  if(key==='access'){const on=!document.body.classList.contains('jon-large-text');document.body.classList.toggle('jon-large-text',on);localStorage.setItem('jonLargeText',on?'1':'0');addInfo('ACCESSIBILITY',on?'Larger text is enabled.':'Text size is back to normal.');return}
+  if(key==='diag'){const b=document.getElementById('tvDiagnosticsToggle');if(b){closeSettings();b.click();setTimeout(()=>document.getElementById('tvDiagnostics')?.scrollIntoView({behavior:'smooth',block:'center'}),120);}else addInfo('PLAYBACK DIAGNOSTICS','Open the TV player first to access live diagnostics.');return}
+  if(key==='tracks'){const a=document.getElementById('tvAudioTrackSelect'),t=document.getElementById('tvSubtitleSelect');if(!a&&!t){addInfo('AUDIO & SUBTITLES','Open a TV channel first.');return}const controls=[a,t].filter(Boolean);closeSettings();document.getElementById('tvMoreBtn')?.click();setTimeout(()=>controls.forEach(x=>x.scrollIntoView({behavior:'smooth',block:'center'})),120);return}
+  if(key==='cache'){if(!('caches'in window)){addInfo('CLEAR CACHE','This browser does not expose Cache Storage. No data was changed.');return}caches.keys().then(keys=>Promise.all(keys.map(k=>caches.delete(k)))).then(()=>addInfo('CLEAR CACHE','Browser cache files were cleared. Account information and saved settings were not deleted.')).catch(()=>addInfo('CLEAR CACHE','The browser did not allow cache clearing.'));return}
+ }
+ document.addEventListener('click',e=>{const c=e.target.closest?.('#jonSettingsPanel [data-jon-setting]');if(!c)return;const k=c.dataset.jonSetting;if(!specs.some(x=>x[0]===k))return;e.preventDefault();e.stopImmediatePropagation();run(k)},true);
+ const saved=localStorage.getItem('jonLargeText')==='1';document.body.classList.toggle('jon-large-text',saved);refreshLanguage();
+})();
+</script>
