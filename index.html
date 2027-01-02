@@ -3722,12 +3722,83 @@ function renderStations(list){
     <div class="station-status">🔴 Live Stream</div>
     <span class="jon-access-tier ${String(station.accessTier||"free").toLowerCase()==="premium"?"premium":"free"}">${String(station.accessTier||"free").toLowerCase()==="premium"?"PREMIUM / PAID":"FREE"}</span>
    </div>
+   <span class="radio-stream-health testing" data-radio-health="${escapeHTML(station.url)}" title="Checking radio stream…">●</span>
    <button class="station-play" onclick="selectStation(${index})">▶</button>
    <button class="favorite-btn ${fav?"active":""}" onclick="toggleFavorite(${index})">${fav?"★":"☆"}</button>
   `;
 
   box.appendChild(div);
+  scheduleRadioHealthCheck(station);
  });
+}
+
+/* RADIO STREAM HEALTH INDICATOR — mirrors the TV stream check */
+const radioHealthCache = new Map();
+const RADIO_HEALTH_CACHE_MS = 60000;
+const RADIO_HEALTH_TIMEOUT_MS = 8000;
+let radioHealthQueue = [];
+let radioHealthActive = 0;
+const RADIO_HEALTH_CONCURRENCY = 4;
+
+function setRadioHealthIcon(url,state,title){
+ document.querySelectorAll(".radio-stream-health").forEach(el=>{
+  if(el.getAttribute("data-radio-health")===url){
+   el.classList.remove("testing","good","bad","unknown");
+   el.classList.add(state);
+   el.title=title;
+  }
+ });
+}
+function scheduleRadioHealthCheck(station){
+ if(!station||!station.url)return;
+ const cached=radioHealthCache.get(station.url);
+ if(cached&&(Date.now()-cached.time)<RADIO_HEALTH_CACHE_MS){
+  setRadioHealthIcon(station.url,cached.state,cached.title);
+  return;
+ }
+ setRadioHealthIcon(station.url,"testing","Checking radio stream…");
+ if(!radioHealthQueue.some(x=>x.url===station.url)){
+  radioHealthQueue.push({url:station.url,name:station.name||"Radio"});
+  runNextRadioHealthChecks();
+ }
+}
+function runNextRadioHealthChecks(){
+ while(radioHealthActive<RADIO_HEALTH_CONCURRENCY&&radioHealthQueue.length){
+  const job=radioHealthQueue.shift();
+  radioHealthActive++;
+  checkRadioStreamHealth(job.url,job.name).finally(()=>{
+   radioHealthActive--;
+   runNextRadioHealthChecks();
+  });
+ }
+}
+async function checkRadioStreamHealth(url,name){
+ let state="unknown",title="Radio stream status uncertain",response=null;
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),RADIO_HEALTH_TIMEOUT_MS);
+ try{
+  response=await fetch(url,{
+   method:"GET",mode:"cors",cache:"no-store",
+   headers:{"Range":"bytes=0-1023"},signal:controller.signal
+  });
+  if(response.ok||response.status===206){
+   state="good";title="🟢 Working radio stream";
+  }else{
+   state="bad";title="🔴 Radio stream unavailable (HTTP "+response.status+")";
+  }
+ }catch(error){
+  if(error&&error.name==="AbortError"){
+   state="unknown";title="🟡 Radio stream check timed out / uncertain";
+  }else{
+   state="unknown";title="🟡 Could not verify radio stream in this browser (possibly CORS/network)";
+  }
+ }finally{
+  clearTimeout(timer);
+  try{controller.abort()}catch(_){}
+  try{if(response&&response.body)response.body.cancel().catch(()=>{})}catch(_){}
+ }
+ radioHealthCache.set(url,{state,title,time:Date.now()});
+ setRadioHealthIcon(url,state,title);
 }
 
 function searchStations(){
@@ -6159,7 +6230,7 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
 
 
 /* TV STREAM HEALTH INDICATOR - ADDITIVE ONLY */
-.tv-stream-health{
+.tv-stream-health,.radio-stream-health{
   width:18px;  height:18px;
   min-width:18px;
   border-radius:50%;
@@ -6179,7 +6250,7 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
   background:#aaa;
   box-shadow:0 0 5px rgba(0,0,0,.35);
 }
-.tv-stream-health::after{
+.tv-stream-health::after,.radio-stream-health::after{
   content:"";
   width:7px;
   height:7px;
@@ -6188,27 +6259,29 @@ window.jonStreamRecordWatched=name=>{if(!name)return;const a=get(recentKey,[]).f
   display:block;
 }
 .tv-stream-health.testing,
-.tv-stream-health.unknown{
+.tv-stream-health.unknown,
+.radio-stream-health.testing,
+.radio-stream-health.unknown{
   background:#f2c400 !important;
   border-color:#ffe66b !important;
 }
-.tv-stream-health.good{
+.tv-stream-health.good,.radio-stream-health.good{
   background:#19b84a !important;
   border-color:#7dff9c !important;
 }
-.tv-stream-health.bad{
+.tv-stream-health.bad,.radio-stream-health.bad{
   background:#e3262e !important;
   border-color:#ff7b80 !important;
 }
 @media (max-width:600px){
-  .tv-stream-health{
+  .tv-stream-health,.radio-stream-health{
     width:16px;
     height:16px;
     min-width:16px;
     flex-basis:16px;
     margin:0 5px;
   }
-  .tv-stream-health::after{
+  .tv-stream-health::after,.radio-stream-health::after{
     width:6px;
     height:6px;
   }
