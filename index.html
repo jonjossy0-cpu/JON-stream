@@ -8944,7 +8944,8 @@ body.jon-large-text .station-name,body.jon-large-text .tv-name,body.jon-large-te
  am:{quality:['የማጫወቻ ጥራት','የTV ስርጭት የሚደግፈውን የጥራት ደረጃ ይምረጡ።'],data:['የዳታ ቁጠባ','የTV ማጫወቻውን ዝቅተኛ የዳታ አጠቃቀም ሁኔታ ያብሩ ወይም ያጥፉ።'],access:['ተደራሽነት','የጽሑፍ መጠንን ያሳድጉ ወይም ወደ መደበኛው ይመልሱ።'],diag:['የማጫወቻ ምርመራ','የTV ቀጥታ የማጫወቻ ምርመራን ይክፈቱ።'],tracks:['ድምፅ እና ንዑስ ጽሑፍ','ለአሁኑ የTV ስርጭት የድምፅና የንዑስ ጽሑፍ ትራኮችን ይምረጡ።'],cache:['Cache አጽዳ','የbrowser cache ፋይሎችን ብቻ ያጽዱ፤ የመለያ መረጃ አይሰረዝም።']},
  ar:{quality:['جودة التشغيل','اختر جودة بث التلفاز المتاحة.'],data:['توفير البيانات','حوّل مشغل التلفاز إلى وضع استهلاك البيانات المنخفض.'],access:['إمكانية الوصول','زيادة حجم النص أو إعادته إلى حجمه الطبيعي.'],diag:['تشخيص التشغيل','افتح تشخيص التشغيل المباشر للتلفاز.'],tracks:['الصوت والترجمة','اختر مسارات الصوت والترجمة للبث الحالي.'],cache:['مسح ذاكرة التخزين','امسح ملفات ذاكرة المتصفح فقط؛ لن تُحذف بيانات الحساب.']}
  };
- const specs=[['quality','🎞️'],['data','📶'],['access','🔎'],['diag','📊'],['tracks','🔊'],['cache','🧹']];
+ const specs=[['data','📶'],['access','🔎'],['cache','🧹']];
+ ['quality','diag','tracks'].forEach(key=>grid.querySelectorAll('[data-jon-setting="'+key+'"]').forEach(card=>card.remove()));
  const getLang=()=>['am','en','ar'].includes(localStorage.getItem('jonStreamLang'))?localStorage.getItem('jonStreamLang'):'en';
  function refreshLanguage(){const l=getLang(),d=langNames[l]||langNames.en;languageButton.firstElementChild.textContent=d.button;popupTitle.textContent=d.title;popupClose.textContent=d.close;popup.dir=l==='ar'?'rtl':'ltr';popup.querySelectorAll('[data-lang-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.langChoice===l)));specs.forEach(([k])=>{const c=grid.querySelector('[data-jon-setting="'+k+'"]');if(c){const v=(texts[l]||texts.en)[k];c.querySelector('strong').textContent=v[0];c.querySelector('p').textContent=v[1]}})}
  function showPopup(){refreshLanguage();popup.classList.add('open');popup.setAttribute('aria-hidden','false')}
