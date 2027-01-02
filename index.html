@@ -8515,6 +8515,80 @@ function hideJonInboxContact(){
 }
 document.addEventListener("keydown",function(event){if(event.key==="Escape")hideJonInboxContact();});
 </script>
+
+<style id="jon-settings-bottom-nav-css">
+/* JON Stream Settings dock — Preview only; existing app features remain intact. */
+#jonAdvancedBar{display:none!important}
+#jonSettingsDock{position:fixed;left:0;right:0;bottom:0;z-index:9997;display:flex;justify-content:center;padding:8px 14px calc(8px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(180deg,transparent,rgba(3,10,22,.78) 24%,rgba(3,10,22,.96));}
+#jonSettingsOpen{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:9px;min-width:132px;min-height:48px;padding:10px 24px;border:1px solid rgba(77,190,255,.55);border-radius:16px;color:#fff;background:linear-gradient(135deg,#102b4b,#075b91 58%,#9b1c37);box-shadow:0 8px 30px rgba(0,128,220,.24),inset 0 1px rgba(255,255,255,.18);font-weight:900;letter-spacing:.3px;cursor:pointer}
+#jonSettingsOpen .jon-settings-gear{font-size:20px;line-height:1}
+#jonSettingsOpen[aria-expanded="true"]{box-shadow:0 0 0 3px rgba(65,183,255,.18),0 8px 30px rgba(0,128,220,.3)}
+#jonSettingsShade{position:fixed;inset:0;z-index:9998;display:none;align-items:flex-end;justify-content:center;padding:16px 12px calc(72px + env(safe-area-inset-bottom));background:rgba(0,5,14,.62);backdrop-filter:blur(8px)}
+#jonSettingsShade.open{display:flex}
+#jonSettingsPanel{width:min(680px,100%);max-height:min(82vh,760px);overflow:auto;color:#f5f9ff;background:linear-gradient(155deg,#102641 0%,#071321 56%,#190d1a 100%);border:1px solid rgba(88,190,255,.38);border-radius:24px;padding:18px;box-shadow:0 24px 90px rgba(0,0,0,.58),0 0 34px rgba(0,143,255,.12)}
+.jon-settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.jon-settings-brand{display:flex;align-items:center;gap:11px}
+.jon-settings-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#0d8bd2,#142b50 65%,#c21e3a);box-shadow:0 5px 18px rgba(0,132,220,.25);font-size:21px}
+.jon-settings-title{font-size:19px;font-weight:950;letter-spacing:.2px}
+.jon-settings-subtitle{font-size:11px;color:#9cb9d4;margin-top:2px;letter-spacing:1.1px}
+#jonSettingsClose{width:38px;height:38px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(255,255,255,.08);color:#fff;font-size:19px;cursor:pointer}
+.jon-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.jon-settings-card{min-width:0;text-align:left;padding:14px;border:1px solid rgba(133,193,232,.18);border-radius:16px;background:linear-gradient(145deg,rgba(27,57,87,.84),rgba(10,23,40,.9));color:#f6fbff;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}
+.jon-settings-card:active{transform:scale(.985)}
+.jon-settings-card:hover{border-color:rgba(72,190,255,.55);box-shadow:0 5px 20px rgba(0,116,190,.12)}
+.jon-settings-card-top{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+.jon-settings-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:rgba(36,151,220,.18);font-size:18px}
+.jon-settings-card strong{font-size:13px;font-weight:900}
+.jon-settings-card p{margin:0;color:#a9c0d6;font-size:11px;line-height:1.5}
+.jon-settings-note{margin:13px 2px 1px;color:#89a8c4;font-size:10px;line-height:1.5;text-align:center}
+body.jon-native-fullscreen #jonSettingsDock,body.jon-native-fullscreen #jonSettingsShade{display:none!important}
+@media(max-width:520px){#jonSettingsPanel{padding:14px;border-radius:20px}.jon-settings-grid{gap:8px}.jon-settings-card{padding:11px}.jon-settings-card p{font-size:10px}.jon-settings-title{font-size:17px}}
+@media(prefers-reduced-motion:reduce){.jon-settings-card{transition:none}}
+</style>
+<div id="jonSettingsDock" aria-label="Bottom navigation">
+ <button id="jonSettingsOpen" type="button" aria-expanded="false" aria-controls="jonSettingsShade"><span class="jon-settings-gear" aria-hidden="true">⚙</span><span>SETTINGS</span></button>
+</div>
+<div id="jonSettingsShade" aria-hidden="true">
+ <section id="jonSettingsPanel" role="dialog" aria-modal="true" aria-labelledby="jonSettingsTitle">
+  <div class="jon-settings-head">
+   <div class="jon-settings-brand"><div class="jon-settings-mark" aria-hidden="true">⚙</div><div><div class="jon-settings-title" id="jonSettingsTitle">JON Stream Settings</div><div class="jon-settings-subtitle">CONTROL • PERSONALIZE • PROTECT</div></div></div>
+   <button id="jonSettingsClose" type="button" aria-label="Close settings">✕</button>
+  </div>
+  <div class="jon-settings-grid">
+   <button class="jon-settings-card" type="button" data-jon-setting="account"><span class="jon-settings-card-top"><span class="jon-settings-icon">👤</span><strong>Account Settings</strong></span><p>Profile, email, sign-in and sign-out.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="appearance"><span class="jon-settings-card-top"><span class="jon-settings-icon">🎨</span><strong>Appearance</strong></span><p>Dark or light theme and language preferences.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="playback"><span class="jon-settings-card-top"><span class="jon-settings-icon">▶️</span><strong>Playback Settings</strong></span><p>Player tools, audio, subtitles and network saver.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="notifications"><span class="jon-settings-card-top"><span class="jon-settings-icon">🔔</span><strong>Notifications</strong></span><p>Notification preferences for JON services.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="security"><span class="jon-settings-card-top"><span class="jon-settings-icon">🛡️</span><strong>Privacy &amp; Security</strong></span><p>TV parental lock and available account security controls.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="premium"><span class="jon-settings-card-top"><span class="jon-settings-icon">👑</span><strong>Premium</strong></span><p>Subscription, membership and payment details.</p></button>
+   <button class="jon-settings-card" type="button" data-jon-setting="help"><span class="jon-settings-card-top"><span class="jon-settings-icon">ⓘ</span><strong>Help &amp; About</strong></span><p>Support and information about JON Stream.</p></button>
+  </div>
+  <p class="jon-settings-note">JON MEDIA SERVICE • For Advanced Growth</p>
+ </section>
+</div>
+<script id="jon-settings-bottom-nav-js">
+(()=>{'use strict';
+ const dock=document.getElementById('jonSettingsDock'),open=document.getElementById('jonSettingsOpen'),shade=document.getElementById('jonSettingsShade'),close=document.getElementById('jonSettingsClose');
+ if(!dock||!open||!shade||!close)return;
+ const show=()=>{shade.classList.add('open');shade.setAttribute('aria-hidden','false');open.setAttribute('aria-expanded','true');close.focus()};
+ const hide=()=>{shade.classList.remove('open');shade.setAttribute('aria-hidden','true');open.setAttribute('aria-expanded','false');open.focus()};
+ open.addEventListener('click',()=>shade.classList.contains('open')?hide():show());
+ close.addEventListener('click',hide);
+ shade.addEventListener('click',e=>{if(e.target===shade)hide()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&shade.classList.contains('open'))hide()});
+ const info=(title,message)=>{if(typeof window.jonAdvancedInfoDialog==='function')window.jonAdvancedInfoDialog({title,eyebrow:'JON STREAM • SETTINGS',message});else window.alert(title+'\n\n'+message)};
+ document.querySelectorAll('[data-jon-setting]').forEach(card=>card.addEventListener('click',()=>{
+  const key=card.getAttribute('data-jon-setting');
+  if(key==='account'||key==='premium'){hide();if(typeof window.toggleProfilePanel==='function')window.toggleProfilePanel();else document.getElementById('profileToggleBtn')?.click();return}
+  if(key==='appearance'){hide();document.getElementById('themeBtn')?.click();info('APPEARANCE','Theme switched using the existing JON Stream theme control. For language, open More → Amharic / English in the existing player tools.');return}
+  if(key==='playback'){hide();document.getElementById('jonFeaturePanel')?.classList.add('open');return}
+  if(key==='security'){hide();document.getElementById('jonParental')?.click();return}
+  if(key==='notifications'){info('NOTIFICATIONS','Notification preferences are not connected to a settings control yet. No inactive switches have been added.');return}
+  if(key==='help'){info('HELP & ABOUT','JON Stream is a JON MEDIA SERVICE product. For support, use the official JON MEDIA SERVICE contact channels.');return}
+ }));
+})();
+</script>
+
 </body>
 </html>
 
